@@ -63,6 +63,16 @@ public sealed class OrderPaymentStateTests
     }
 
     [Fact]
+    public void CounterOrderCannotExpireOrStartAnOnlineAttempt()
+    {
+        var order = new Order { Status = OrderStatus.PendingPayment, PaymentMethod = OrderPaymentMethod.PayAtSpa };
+
+        order.AcceptsPaymentAttempt(Due).Should().BeFalse();
+        FluentActions.Invoking(order.Expire).Should().Throw<InvalidOperationException>();
+        order.Status.Should().Be(OrderStatus.PendingPayment);
+    }
+
+    [Fact]
     public void ExpiredPaymentCanSucceed()
     {
         var payment = new Payment { Status = PaymentStatus.Expired };

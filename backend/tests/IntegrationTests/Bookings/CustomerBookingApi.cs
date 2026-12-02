@@ -41,9 +41,19 @@ public sealed class CustomerBookingApi : IDisposable
     public void Dispose() => _browser.Dispose();
 
     public Task<(HttpResponseMessage Response, JsonDocument Body)> BookNowAsync(
-        string? token, Guid serviceId, DateOnly date, TimeOnly start, Guid? staffId = null, string? promotionCode = null, string? idempotencyKey = null)
+        string? token, Guid serviceId, DateOnly date, TimeOnly start, Guid? staffId = null, string? promotionCode = null, string? idempotencyKey = null,
+        string? paymentMethod = null, decimal? expectedTotal = null)
     {
-        var content = JsonContent.Create(new { spaServiceId = serviceId, date = BookingApi.D(date), startTime = T(start), staffMemberId = staffId, promotionCode });
+        var fields = new Dictionary<string, object?>
+        {
+            ["spaServiceId"] = serviceId, ["date"] = BookingApi.D(date), ["startTime"] = T(start),
+            ["staffMemberId"] = staffId, ["promotionCode"] = promotionCode,
+        };
+        if (paymentMethod != null)
+            fields["paymentMethod"] = paymentMethod;
+        if (expectedTotal.HasValue)
+            fields["expectedTotal"] = expectedTotal;
+        var content = JsonContent.Create(fields);
         if (idempotencyKey is not null)
             content.Headers.Add("Idempotency-Key", idempotencyKey);
         return Api.SendAsync(HttpMethod.Post, "/api/v1/me/appointments/book-now", content, token);
