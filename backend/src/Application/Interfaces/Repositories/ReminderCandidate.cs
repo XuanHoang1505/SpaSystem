@@ -8,4 +8,5 @@ public sealed record ReminderCandidate(
     bool IsPackageSession,
     DateOnly Date,
     TimeOnly StartTime,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? CustomerPhoneNumber = null);

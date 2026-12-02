@@ -64,14 +64,16 @@ public sealed class NotificationRepository : Repository<Notification>, INotifica
 
     public async Task<IReadOnlyList<ReminderCandidate>> GetReminderCandidatesAsync(DateOnly fromDate, DateOnly toDate, int skip, int take,
         CancellationToken cancellationToken) =>
-        await Context.Appointments.AsNoTracking()
-            .Where(appointment => appointment.Status == AppointmentStatus.Confirmed && appointment.Date >= fromDate && appointment.Date <= toDate)
-            .WithService(Context)
-            .OrderBy(row => row.Appointment.Date).ThenBy(row => row.Appointment.StartTime).ThenBy(row => row.Appointment.Id)
+        await (from row in Context.Appointments.AsNoTracking()
+                    .Where(appointment => appointment.Status == AppointmentStatus.Confirmed && appointment.Date >= fromDate && appointment.Date <= toDate)
+                    .WithService(Context)
+               join user in Context.Set<User>().AsNoTracking() on row.Appointment.CustomerId equals user.Id
+               orderby row.Appointment.Date, row.Appointment.StartTime, row.Appointment.Id
+               select new ReminderCandidate(row.Appointment.Id, row.Appointment.CustomerId, row.Service.Name,
+                   row.Appointment.TreatmentSessionId != null, row.Appointment.Date, row.Appointment.StartTime,
+                   row.Appointment.CreatedAtUtc, user.PhoneNumber))
             .Skip(skip)
             .Take(take)
-            .Select(row => new ReminderCandidate(row.Appointment.Id, row.Appointment.CustomerId, row.Service.Name,
-                row.Appointment.TreatmentSessionId != null, row.Appointment.Date, row.Appointment.StartTime, row.Appointment.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlySet<string>> GetExistingDedupKeysAsync(IReadOnlyCollection<string> dedupKeys, CancellationToken cancellationToken)

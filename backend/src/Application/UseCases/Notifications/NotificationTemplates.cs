@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using NhuNguyetSpa.Domain.Enums;
 
 namespace NhuNguyetSpa.Application.UseCases.Notifications;
@@ -118,6 +119,75 @@ public static class NotificationTemplates
     // NTF-E08
     public static NotificationContent Reminder(string service, DateOnly date, TimeOnly start, bool isPackageSession) =>
         new(VisitType(isPackageSession), "Nhắc lịch hẹn", $"Bạn có lịch hẹn {service} lúc {When(date, start)}. Hẹn gặp bạn tại spa!");
+
+    /// <summary>
+    /// ASCII-only appointment reminder SMS kept within <see cref="SmsMaxLength"/> characters so GSM-7 encoding fits in a single segment.
+    /// </summary>
+    public const int SmsMaxLength = 120;
+
+    public static string ReminderSms(string service, DateOnly date, TimeOnly start)
+    {
+        const string prefix = "Nhu Nguyet Spa: Nhac lich ";
+        var timePart = $" luc {start.ToString("HH:mm", CultureInfo.InvariantCulture)} ngay {Day(date)}.";
+        const string politeTail = " Hen gap ban tai spa!";
+        var cleanService = ToAsciiText(service);
+        if (string.IsNullOrEmpty(cleanService))
+            cleanService = "cham soc";
+
+        var maxServiceWithTail = SmsMaxLength - prefix.Length - timePart.Length - politeTail.Length;
+        if (cleanService.Length <= maxServiceWithTail)
+            return prefix + cleanService + timePart + politeTail;
+
+        var maxServiceOnly = SmsMaxLength - prefix.Length - timePart.Length;
+        if (cleanService.Length > maxServiceOnly)
+        {
+            const string ellipsis = "...";
+            cleanService = cleanService[..Math.Max(1, maxServiceOnly - ellipsis.Length)].TrimEnd() + ellipsis;
+        }
+
+        return prefix + cleanService + timePart;
+    }
+
+    private static string ToAsciiText(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return string.Empty;
+
+        var normalized = input.Trim().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+        var previousSpace = false;
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            var mapped = ch switch
+            {
+                'đ' => 'd',
+                'Đ' => 'D',
+                '–' or '—' => '-',
+                _ => ch,
+            };
+
+            if (char.IsWhiteSpace(mapped))
+            {
+                if (!previousSpace && builder.Length > 0)
+                {
+                    builder.Append(' ');
+                    previousSpace = true;
+                }
+                continue;
+            }
+
+            if (mapped is >= ' ' and <= '~')
+            {
+                builder.Append(mapped);
+                previousSpace = false;
+            }
+        }
+
+        return builder.ToString().Trim();
+    }
 
     // NTF-E10
     public static NotificationContent Completed(string service, DateOnly date, bool isPackageSession) =>
