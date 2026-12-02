@@ -6,6 +6,7 @@ import type { SortDirection } from './index';
 /** `partially_paid`: an installment order whose first installment is paid (docs/specs/order-installments.md). */
 export type OrderStatus = 'pending_payment' | 'partially_paid' | 'paid' | 'expired' | 'cancelled';
 /** `installment`: a one-package order paid in installments (Q-85). */
+export type OrderPaymentMethod = 'vnpay' | 'pay_at_spa';
 export type PaymentPlan = 'full' | 'installment';
 /** `expired` is computed on read for an unpaid installment whose package can no longer be used. */
 export type InstallmentStatus = 'pending' | 'paid' | 'cancelled' | 'expired';
@@ -157,7 +158,8 @@ export interface OrderDetail {
   subtotal: number;
   discountTotal: number;
   grandTotal: number;
-  paymentDueAtUtc: string;
+  paymentDueAtUtc: string | null;
+  paymentMethod: OrderPaymentMethod;
   createdAtUtc: string;
   isPayable: boolean;
   items: readonly OrderItem[];
@@ -182,7 +184,9 @@ export interface MyOrderListItem {
   code: string;
   status: OrderStatus;
   createdAtUtc: string;
-  paymentDueAtUtc: string;
+  paymentDueAtUtc: string | null;
+  paymentMethod: OrderPaymentMethod;
+  remainingAmount: number;
   grandTotal: number;
   itemCount: number;
   productNames: readonly string[];
@@ -221,7 +225,9 @@ export interface OrderListItem {
   code: string;
   status: OrderStatus;
   createdAtUtc: string;
-  paymentDueAtUtc: string;
+  paymentDueAtUtc: string | null;
+  paymentMethod: OrderPaymentMethod;
+  remainingAmount: number;
   grandTotal: number;
   itemCount: number;
   customer: OrderCustomerSummary;
@@ -241,7 +247,9 @@ export interface OwnerOrderPayment {
   requestCode: string;
   providerTransactionId: string | null;
   createdAtUtc: string;
-  expiresAtUtc: string;
+  expiresAtUtc: string | null;
+  collectedByUserId?: string | null;
+  collectedByName?: string | null;
   paidAtUtc: string | null;
   installmentSequenceNumber: number | null;
 }

@@ -33,6 +33,7 @@ export const careErrorCodes = {
   skinProfileRequired: 'skin_profile_required',
   completeTooEarly: 'complete_too_early',
   entitlementStateInvalid: 'entitlement_state_invalid',
+  appointmentPaymentRequired: 'appointment_payment_required',
   allergyExists: 'allergy_exists',
   allergyNotFound: 'allergy_not_found',
   customerNotInCare: 'customer_not_in_care',

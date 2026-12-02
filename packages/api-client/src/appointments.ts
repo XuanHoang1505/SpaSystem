@@ -43,6 +43,11 @@ export const appointmentErrorCodes = {
   staffBusy: 'staff_busy',
   noShowTooEarly: 'no_show_too_early',
   appointmentNotAssigned: 'appointment_not_assigned',
+  orderTotalChanged: 'order_total_changed',
+  idempotencyConflict: 'idempotency_conflict',
+  counterPaymentUnavailable: 'counter_payment_unavailable',
+  appointmentPaymentRequired: 'appointment_payment_required',
+  orderNotPayable: 'order_not_payable',
 } as const;
 
 /** UC-SPA-15, 16: the signed-in customer's appointments. */
@@ -100,6 +105,12 @@ const ownerPath = (id: string, command?: string) =>
 
 /** UC-SPA-17: the owner's view of every appointment and the five owner commands. */
 export class OwnerAppointmentsApi {
+  collectPayment(id: string) {
+    return this.client.post<undefined, ApiResponse<AppointmentDetail>>(
+      `/api/v1/appointments/${encodeURIComponent(id)}/collect-payment`, undefined,
+    );
+  }
+
   constructor(private readonly client: ApiClient) {}
 
   list(params: AppointmentListParams, signal?: AbortSignal) {
