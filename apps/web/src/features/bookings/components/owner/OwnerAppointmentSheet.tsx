@@ -1,10 +1,20 @@
-import { AlertCircleIcon, UserIcon, UserRoundIcon } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircleIcon, BanknoteIcon, UserIcon, UserRoundIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import type { AppointmentDetail } from '@spa/shared-types';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -15,7 +25,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatDateTimeUtc, formatTimeUtc } from '@/lib/formatting/formatters';
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
+import { formatCurrency, formatDateTimeUtc, formatTimeUtc } from '@/lib/formatting/formatters';
 import { durationMinutes, formatLongDate } from '@/lib/formatting/vietnamTime';
 import {
   allergySeverityBadge,
@@ -25,7 +36,9 @@ import {
   ownerAppointmentActions,
   type OwnerAppointmentAction,
 } from '../../appointmentStatus';
+import { bookingErrorKind, errorMessageOf } from '../../errors';
 import { useOwnerAppointment } from '../../hooks/owner/useOwnerAppointment';
+import { useCollectCounterPayment } from '../../hooks/owner/useOwnerAppointmentMutations';
 
 export interface OwnerAppointmentSheetProps {
   appointmentId: string | null;
@@ -39,7 +52,43 @@ export function OwnerAppointmentSheet({
   onAction,
 }: OwnerAppointmentSheetProps) {
   const query = useOwnerAppointment(appointmentId);
+  const collectPayment = useCollectCounterPayment();
+  const [confirmingCollect, setConfirmingCollect] = useState(false);
+  const [collectError, setCollectError] = useState<string | null>(null);
   const detail = query.data;
+
+  const handleConfirmCollect = () => {
+    if (!detail || collectPayment.isPending) return;
+    setCollectError(null);
+    collectPayment.mutate(
+      { id: detail.id },
+      {
+        onSuccess: (updated) => {
+          setConfirmingCollect(false);
+          toast.success(
+            updated.cashReceipt
+              ? `Đã thu ${formatCurrency(updated.cashReceipt.amount)} tại quầy.`
+              : 'Đã ghi nhận thu tiền tại quầy.',
+          );
+        },
+        onError: (error) => {
+          const kind = bookingErrorKind(error);
+          if (kind === 'forbidden') {
+            setCollectError('Bạn không có quyền ghi nhận thu tiền tại quầy.');
+          } else if (kind === 'counter_payment_unavailable' || kind === 'not_found') {
+            setCollectError(
+              errorMessageOf(error) ?? 'Lịch hẹn không còn ở trạng thái có thể thu tiền.',
+            );
+            void query.refetch();
+          } else if (kind === 'network') {
+            setCollectError('Mất kết nối máy chủ. Bạn có thể bấm Xác nhận đã thu để thử lại an toàn.');
+          } else {
+            setCollectError(errorMessageOf(error) ?? 'Không ghi nhận được khoản thu, vui lòng thử lại.');
+          }
+        },
+      },
+    );
+  };
 
   const is404 =
     query.isError &&
@@ -186,6 +235,31 @@ export function OwnerAppointmentSheet({
                 <p className="text-muted-foreground">{formatDateTimeUtc(detail.createdAtUtc)}</p>
               </div>
 
+              {detail.order && (
+                <div className="space-y-1.5 rounded-lg border bg-muted/20 p-3 text-sm">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Thanh toán đơn {detail.order.code}
+                  </p>
+                  <CounterPaymentNote order={detail.order} />
+                  {detail.cashReceipt && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1 text-xs">
+                      <dt className="text-muted-foreground">Số tiền đã thu</dt>
+                      <dd className="font-medium text-foreground">
+                        {formatCurrency(detail.cashReceipt.amount)}
+                      </dd>
+                      <dt className="text-muted-foreground">Người thu</dt>
+                      <dd className="font-medium text-foreground">
+                        {detail.cashReceipt.collectedByName}
+                      </dd>
+                      <dt className="text-muted-foreground">Thời gian thu</dt>
+                      <dd className="text-foreground">
+                        {formatDateTimeUtc(detail.cashReceipt.paidAtUtc)}
+                      </dd>
+                    </dl>
+                  )}
+                </div>
+              )}
+
               {detail.status === 'held' && detail.holdExpiresAtUtc && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
                   <p className="font-semibold">
@@ -212,9 +286,22 @@ export function OwnerAppointmentSheet({
             {/* Actions */}
             {(() => {
               const actions = ownerAppointmentActions(detail.status);
-              if (actions.length === 0) return null;
+              if (actions.length === 0 && !detail.canCollectPayment) return null;
               return (
                 <SheetFooter className="mt-4 flex flex-col gap-2 p-0 sm:flex-col">
+                  {detail.canCollectPayment && (
+                    <Button
+                      type="button"
+                      className="gap-2"
+                      onClick={() => {
+                        setCollectError(null);
+                        setConfirmingCollect(true);
+                      }}
+                    >
+                      <BanknoteIcon className="size-4 shrink-0" aria-hidden="true" />
+                      Thu tiền tại quầy
+                    </Button>
+                  )}
                   {actions.map((action) => {
                     const Icon = ownerActionIcons[action];
                     return (
@@ -245,6 +332,69 @@ export function OwnerAppointmentSheet({
           </div>
         ) : null}
       </SheetContent>
+
+      {detail && (
+        <Dialog
+          open={confirmingCollect}
+          onOpenChange={(open) => {
+            if (!open && !collectPayment.isPending) {
+              setConfirmingCollect(false);
+              setCollectError(null);
+            }
+          }}
+        >
+          <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Xác nhận thu tiền tại quầy</DialogTitle>
+              <DialogDescription>
+                Kiểm tra thông tin khách và số tiền mặt trước khi xác nhận đã thu.
+              </DialogDescription>
+            </DialogHeader>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Khách hàng</dt>
+              <dd className="font-medium text-foreground">{detail.customer.fullName}</dd>
+              <dt className="text-muted-foreground">Dịch vụ</dt>
+              <dd className="font-medium text-foreground">{detail.service.name}</dd>
+              {detail.order && (
+                <>
+                  <dt className="text-muted-foreground">Mã đơn</dt>
+                  <dd className="font-mono text-foreground">{detail.order.code}</dd>
+                  <dt className="text-muted-foreground">Số thực thu</dt>
+                  <dd className="font-semibold text-primary">
+                    {formatCurrency(detail.order.remainingAmount)}
+                  </dd>
+                </>
+              )}
+            </dl>
+            {collectError && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{collectError}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={collectPayment.isPending}
+                onClick={() => {
+                  setConfirmingCollect(false);
+                  setCollectError(null);
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                disabled={collectPayment.isPending}
+                loading={collectPayment.isPending}
+                onClick={handleConfirmCollect}
+              >
+                Xác nhận đã thu
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </Sheet>
   );
 }

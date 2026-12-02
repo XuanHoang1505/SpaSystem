@@ -5,6 +5,7 @@ using NhuNguyetSpa.API.Responses;
 using NhuNguyetSpa.Application.Common.Models;
 using NhuNguyetSpa.Application.DTOs.Bookings;
 using NhuNguyetSpa.Application.Interfaces.Services.Bookings;
+using NhuNguyetSpa.Application.Interfaces.Services.Payments;
 using SecurityRoles = NhuNguyetSpa.Application.Common.Security.Roles;
 
 namespace NhuNguyetSpa.API.Controllers;
@@ -19,8 +20,13 @@ namespace NhuNguyetSpa.API.Controllers;
 public sealed class AppointmentsController : ApiController
 {
     private readonly IAppointmentManagementService _appointments;
+    private readonly ICounterPaymentService _counterPayment;
 
-    public AppointmentsController(IAppointmentManagementService appointments) => _appointments = appointments;
+    public AppointmentsController(IAppointmentManagementService appointments, ICounterPaymentService counterPayment)
+    {
+        _appointments = appointments;
+        _counterPayment = counterPayment;
+    }
 
     [HttpGet]
     [Authorize(Policy = Permissions.AppointmentManage)]
@@ -95,4 +101,15 @@ public sealed class AppointmentsController : ApiController
     [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> MarkNoShow(Guid id, MarkNoShowRequest request, CancellationToken cancellationToken) =>
         HandleResult(await _appointments.MarkNoShowAsync(id, request, cancellationToken));
+
+    /// <summary>BR-BKC-03: owner collects full counter cash payment for a confirmed pay-at-spa booking.</summary>
+    [HttpPost("{id:guid}/collect-payment")]
+    [Authorize(Policy = Permissions.PaymentCollect)]
+    [ProducesResponseType<ApiResponse<AppointmentDetailDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CollectPayment(Guid id, CancellationToken cancellationToken) =>
+        HandleResult(await _counterPayment.CollectAsync(id, cancellationToken));
 }

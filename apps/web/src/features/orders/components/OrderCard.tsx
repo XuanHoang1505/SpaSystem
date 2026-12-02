@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from './CounterPaymentNote';
 import {
   CheckCircle2Icon,
   CircleDashedIcon,
@@ -114,7 +115,7 @@ export function OrderCard({
           <span className="text-muted-foreground">{formatDateTimeUtc(order.createdAtUtc)}</span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {unpaid && <DueCountdown dueAtUtc={order.paymentDueAtUtc} />}
+          {unpaid && order.paymentDueAtUtc && <DueCountdown dueAtUtc={order.paymentDueAtUtc} />}
           <StatusBadge label={badge.label} tone={badge.tone} status={order.status} />
         </div>
       </header>
@@ -139,8 +140,9 @@ export function OrderCard({
               </li>
             ))}
           </ul>
+          <CounterPaymentNote order={order}/>
           {more > 0 && <p className="text-xs text-muted-foreground">và {more} sản phẩm khác</p>}
-          {unpaid && (
+          {unpaid && order.paymentDueAtUtc && (
             <p className="mt-0.5 text-xs font-medium text-status-warning-foreground">
               Hạn thanh toán: {formatDateTimeUtc(order.paymentDueAtUtc)}
             </p>
@@ -158,7 +160,7 @@ export function OrderCard({
         </div>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-muted/20 px-4 py-2.5">
-        <p className={cn('text-xs font-medium', style.note)}>{statusNotes[order.status]}</p>
+        <p className={cn('text-xs font-medium', style.note)}>{order.paymentMethod === 'pay_at_spa' ? '' : statusNotes[order.status]}</p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"

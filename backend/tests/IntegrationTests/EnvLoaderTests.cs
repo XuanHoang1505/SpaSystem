@@ -25,6 +25,13 @@ public sealed class EnvLoaderTests
     [InlineData("PAYMENT_WEB_RETURN_URL", "Payment:ClientReturnUrls:Web")]
     [InlineData("PAYMENT_MOBILE_RETURN_URL", "Payment:ClientReturnUrls:Mobile")]
     [InlineData("GEMINI_API_KEY", "Ai:ApiKey")]
+    [InlineData("SMS_ENABLED", "Sms:Enabled")]
+    [InlineData("SMS_PROVIDER", "Sms:Provider")]
+    [InlineData("SMS_TIMEOUT_SECONDS", "Sms:TimeoutSeconds")]
+    [InlineData("SMS_INFINIREACH_API_KEY", "Sms:InfiniReach:ApiKey")]
+    [InlineData("SMS_INFINIREACH_FROM_NUMBER", "Sms:InfiniReach:FromNumber")]
+    [InlineData("SMS_INFINIREACH_BASE_URL", "Sms:InfiniReach:BaseUrl")]
+    [InlineData("SMS_INFINIREACH_CHANNEL", "Sms:InfiniReach:Channel")]
     [InlineData("PATH", null)]
     [InlineData("JWT_", null)]
     public void MapsUpperSnakeCaseVariablesToConfigurationKeys(string envKey, string? configKey) =>

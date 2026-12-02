@@ -9,12 +9,19 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarDays, Clock, Phone, Sparkles, UserRound, X } from 'lucide-react-native';
+import { ApiClientError, errorCodeOf } from '@spa/api-client';
+import { Banknote, CalendarDays, Clock, Phone, Sparkles, UserRound, X } from 'lucide-react-native';
 import { AppButton } from '@components/common/AppButton';
 import { AppInput } from '@components/common/AppInput';
 import { AppNotice } from '@components/common/AppNotice';
 import { AppText } from '@components/common/AppText';
-import { formatDateTimeUtc, formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
+import { counterPaymentLabel } from '@/features/orders/utils/orderHelpers';
+import {
+  formatCurrency,
+  formatDateTimeUtc,
+  formatLocalDate,
+  formatLocalTime,
+} from '@/lib/formatting/formatters';
 import { toast } from '@/stores/toastStore';
 import { colors, radius, spacing } from '@theme/index';
 import { useOwnerAppointment, useOwnerAppointmentAction } from '../hooks/useOwnerAppointments';
@@ -35,16 +42,22 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
   const detail = useOwnerAppointment(id);
   const action = useOwnerAppointmentAction();
   const [cancelling, setCancelling] = useState(false);
+  const [confirmingCollect, setConfirmingCollect] = useState(false);
+  const [collectError, setCollectError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | undefined>();
 
   useEffect(() => {
     setCancelling(false);
+    setConfirmingCollect(false);
+    setCollectError(null);
     setReason('');
     setReasonError(undefined);
   }, [id]);
 
   const appointment = detail.data;
+  const counterLabel = counterPaymentLabel(appointment?.order);
+  const canCollectPayment = Boolean(appointment?.canCollectPayment);
   const now = getTodayVnNow();
   const started =
     appointment !== undefined &&
@@ -72,6 +85,37 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
     }
     if (!id) return;
     run({ type: 'cancel', id, reason: trimmed }, 'Đã hủy lịch hẹn.', () => setCancelling(false));
+  };
+
+  const submitCollect = () => {
+    if (!appointment || action.isPending) return;
+    setCollectError(null);
+    action.mutate(
+      { type: 'collect_payment', id: appointment.id },
+      {
+        onSuccess: (updated) => {
+          setConfirmingCollect(false);
+          toast.success(
+            updated.cashReceipt
+              ? `Đã thu ${formatCurrency(updated.cashReceipt.amount)} tại quầy.`
+              : 'Đã ghi nhận thu tiền tại quầy.',
+          );
+        },
+        onError: (error) => {
+          const code = errorCodeOf(error);
+          if (error instanceof ApiClientError && error.status === 403) {
+            setCollectError('Bạn không có quyền ghi nhận thu tiền tại quầy.');
+          } else if (code === 'counter_payment_unavailable' || code === 'appointment_not_found') {
+            setCollectError(errorMessage(error));
+            void detail.refetch();
+          } else if (error instanceof ApiClientError && error.status === 0) {
+            setCollectError('Mất kết nối máy chủ. Bạn có thể bấm Xác nhận đã thu để thử lại an toàn.');
+          } else {
+            setCollectError(errorMessage(error));
+          }
+        },
+      },
+    );
   };
 
   return (
@@ -132,6 +176,26 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
                 <Row icon={Sparkles} text={`Kỹ thuật viên: ${appointment.staff.fullName}`} />
               </View>
 
+              {appointment.order && (counterLabel || appointment.cashReceipt) ? (
+                <View style={styles.rows}>
+                  <Row icon={Banknote} text={`Đơn hàng ${appointment.order.code}`} />
+                  {counterLabel ? <AppText style={styles.paymentNote}>{counterLabel}</AppText> : null}
+                  {appointment.cashReceipt ? (
+                    <View style={styles.receiptBox}>
+                      <AppText style={styles.receiptText}>
+                        Đã thu: {formatCurrency(appointment.cashReceipt.amount)}
+                      </AppText>
+                      <AppText style={styles.muted}>
+                        Người thu: {appointment.cashReceipt.collectedByName}
+                      </AppText>
+                      <AppText style={styles.muted}>
+                        Thu lúc: {formatDateTimeUtc(appointment.cashReceipt.paidAtUtc)}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+
               {appointment.note ? (
                 <AppNotice tone="info" title="Ghi chú của khách" message={appointment.note} />
               ) : null}
@@ -149,7 +213,31 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
                 Tạo lúc {formatDateTimeUtc(appointment.createdAtUtc)}
               </AppText>
 
-              {cancelling ? (
+              {confirmingCollect ? (
+                <View style={styles.cancelBox}>
+                  <AppNotice
+                    tone="info"
+                    title="Xác nhận thu tiền tại quầy"
+                    message={`Khách hàng: ${appointment.customer.fullName}\nDịch vụ: ${appointment.service.name}${appointment.order ? `\nMã đơn: ${appointment.order.code}\nSố thực thu: ${formatCurrency(appointment.order.remainingAmount)}` : ''}`}
+                  />
+                  {collectError ? <AppNotice tone="error" message={collectError} /> : null}
+                  <AppButton
+                    title="Xác nhận đã thu"
+                    loading={action.isPending}
+                    disabled={action.isPending}
+                    onPress={submitCollect}
+                  />
+                  <AppButton
+                    title="Quay lại"
+                    variant="outline"
+                    disabled={action.isPending}
+                    onPress={() => {
+                      setConfirmingCollect(false);
+                      setCollectError(null);
+                    }}
+                  />
+                </View>
+              ) : cancelling ? (
                 <View style={styles.cancelBox}>
                   <AppInput
                     label="Lý do hủy"
@@ -176,6 +264,16 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
                 </View>
               ) : (
                 <View style={styles.actions}>
+                  {canCollectPayment ? (
+                    <AppButton
+                      title="Thu tiền tại quầy"
+                      loading={action.isPending}
+                      onPress={() => {
+                        setCollectError(null);
+                        setConfirmingCollect(true);
+                      }}
+                    />
+                  ) : null}
                   {canConfirm ? (
                     <AppButton
                       title="Xác nhận lịch hẹn"
@@ -279,4 +377,7 @@ const styles = StyleSheet.create({
   cancelBox: { gap: spacing.sm },
   actions: { gap: spacing.sm },
   hint: { fontSize: 12, color: colors.muted, textAlign: 'center' },
+  paymentNote: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  receiptBox: { gap: 2, paddingTop: 4 },
+  receiptText: { fontSize: 13, fontWeight: '700', color: colors.success },
 });

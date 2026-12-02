@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { MyAppointmentListItem } from '@spa/shared-types';
 import { Calendar, Clock, Sparkles, User } from 'lucide-react-native';
 import { AppText } from '@components/common/AppText';
+import { counterPaymentLabel } from '@/features/orders/utils/orderHelpers';
 import { formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
 import { colors, radius, spacing } from '@theme/index';
 import { getBookingSourceLabel } from '../utils/bookingHelpers';
@@ -23,6 +24,7 @@ export function AppointmentCard({
   onHoldExpired?: () => void;
 }) {
   const sourceLabel = getBookingSourceLabel(item.source, item.treatmentSession);
+  const counterLabel = counterPaymentLabel(item.order);
   const start = formatLocalTime(item.startTime);
   const end = formatLocalTime(item.endTime);
 
@@ -55,6 +57,8 @@ export function AppointmentCard({
         <AppText style={styles.serviceName} numberOfLines={2}>
           {item.service.name}
         </AppText>
+
+        {counterLabel ? <AppText style={styles.sourceText}>{counterLabel}</AppText> : null}
 
         <View style={styles.metaRow}>
           <Sparkles size={13} color={colors.primary} />

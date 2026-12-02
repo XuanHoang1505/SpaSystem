@@ -14,4 +14,8 @@ public sealed record AssignedAppointmentDto(
     AppointmentServiceDto Service,
     TreatmentSessionRefDto? TreatmentSession,
     bool HasAllergies,
-    bool HasSkinProfile);
+    bool HasSkinProfile)
+{
+    public MyAppointmentOrderDto? Order { get; init; }
+    public bool PaymentRequired { get; init; }
+}

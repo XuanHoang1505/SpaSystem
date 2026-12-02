@@ -16,8 +16,11 @@ public sealed class Order : BaseAuditableEntity
 
     /// <summary><c>Installment</c>: the order is paid in <see cref="Installments"/> (Q-85, docs/specs/order-installments.md).</summary>
     public PaymentPlan PaymentPlan { get; set; }
+
+    /// <summary>Payment method selected at booking/order creation (BR-BKC-01); legacy orders default to VNPay.</summary>
+    public OrderPaymentMethod PaymentMethod { get; set; } = OrderPaymentMethod.Vnpay;
     public string? Note { get; set; }
-    public DateTime PaymentDueAtUtc { get; set; }
+    public DateTime? PaymentDueAtUtc { get; set; }
     public Guid? IdempotencyKey { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
     public string? CancellationReason { get; set; }
@@ -84,8 +87,8 @@ public sealed class Order : BaseAuditableEntity
 
     public void Expire()
     {
-        if (Status != OrderStatus.PendingPayment)
-            throw new InvalidOperationException($"Order {Code} cannot expire in status {Status}.");
+        if (Status != OrderStatus.PendingPayment || PaymentMethod != OrderPaymentMethod.Vnpay)
+            throw new InvalidOperationException($"Order {Code} cannot expire in status {Status} ({PaymentMethod}).");
         Status = OrderStatus.Expired;
     }
 
@@ -103,10 +106,11 @@ public sealed class Order : BaseAuditableEntity
     }
 
     /// <summary>
-    /// Pending order before its due time, or an installment order with an installment left (BR-INS-05, 07). Whether the package
-    /// is still valid is checked by the application.
+    /// Pending online order before its due time, or an installment order with an installment left (BR-INS-05, 07; BR-BKC-02).
+    /// Whether the package is still valid is checked by the application.
     /// </summary>
     public bool AcceptsPaymentAttempt(DateTime nowUtc) =>
-        (Status == OrderStatus.PendingPayment && nowUtc < PaymentDueAtUtc) ||
+        (Status == OrderStatus.PendingPayment && PaymentMethod == OrderPaymentMethod.Vnpay &&
+         PaymentDueAtUtc.HasValue && nowUtc < PaymentDueAtUtc.Value) ||
         (Status == OrderStatus.PartiallyPaid && NextPendingInstallment is not null);
 }

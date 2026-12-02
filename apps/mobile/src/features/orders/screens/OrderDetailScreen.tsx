@@ -28,7 +28,12 @@ import { InstallmentScheduleCard } from '../components/InstallmentPlanCard';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { useCreatePayment } from '../hooks/useCreatePayment';
 import { useOrder } from '../hooks/useOrder';
-import { formatUtcDateTimeVn, getItemTypeLabel, getPaymentStatusMeta } from '../utils/orderHelpers';
+import {
+  counterPaymentLabel,
+  formatUtcDateTimeVn,
+  getItemTypeLabel,
+  getPaymentStatusMeta,
+} from '../utils/orderHelpers';
 
 export function OrderDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -134,13 +139,20 @@ export function OrderDetailScreen() {
               </View>
 
               {/* Pending Payment Warning */}
-              {order.status === 'pending_payment' && order.isPayable && (
+              {order.status === 'pending_payment' && order.isPayable && order.paymentDueAtUtc && (
                 <View style={styles.warningBox}>
                   <Clock size={16} color={colors.warning} />
                   <AppText style={styles.warningText}>
                     Vui lòng hoàn tất thanh toán trước {formatUtcDateTimeVn(order.paymentDueAtUtc)}{' '}
                     để xác nhận đơn hàng và kích hoạt quyền sử dụng.
                   </AppText>
+                </View>
+              )}
+
+              {counterPaymentLabel(order) && (
+                <View style={styles.warningBox}>
+                  <CreditCard size={16} color={colors.primary} />
+                  <AppText style={styles.warningText}>{counterPaymentLabel(order)}</AppText>
                 </View>
               )}
 
@@ -171,12 +183,14 @@ export function OrderDetailScreen() {
                 </View>
               )}
 
-              {/* Held Appointment Box (if book-now order) */}
+              {/* Linked Appointment Box (if book-now order) */}
               {order.appointment && (
                 <View style={styles.heldAppointmentBox}>
                   <View style={styles.heldHeaderRow}>
                     <CalendarCheck size={16} color={colors.primary} />
-                    <AppText style={styles.heldHeaderTitle}>Lịch hẹn giữ chỗ</AppText>
+                    <AppText style={styles.heldHeaderTitle}>
+                      {order.appointment.status === 'held' ? 'Lịch hẹn giữ chỗ' : 'Lịch hẹn đi kèm'}
+                    </AppText>
                   </View>
                   {order.items[0] && (
                     <AppText style={styles.heldServiceName}>{order.items[0].productName}</AppText>
@@ -195,9 +209,11 @@ export function OrderDetailScreen() {
                         : 'Nhân viên bất kỳ'}
                     </AppText>
                   </View>
-                  <AppText style={styles.heldNote}>
-                    Lịch hẹn đang được giữ chỗ tạm thời cho đến khi hoàn tất thanh toán.
-                  </AppText>
+                  {order.appointment.status === 'held' && (
+                    <AppText style={styles.heldNote}>
+                      Lịch hẹn đang được giữ chỗ tạm thời cho đến khi hoàn tất thanh toán.
+                    </AppText>
+                  )}
                 </View>
               )}
             </View>
@@ -293,7 +309,7 @@ export function OrderDetailScreen() {
                       <View key={pmt.id} style={styles.paymentItem}>
                         <View style={styles.pmtHeaderRow}>
                           <AppText style={styles.pmtProvider}>
-                            Cổng VNPay
+                            {pmt.provider === 'cash' ? 'Tiền mặt tại quầy' : 'Cổng VNPay'}
                             {pmt.installmentSequenceNumber !== null
                               ? ` · Đợt ${pmt.installmentSequenceNumber}`
                               : ''}
@@ -330,7 +346,7 @@ export function OrderDetailScreen() {
           <View
             style={[styles.stickyBottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
           >
-            {order.status === 'pending_payment' && order.isPayable ? (
+            {order.status === 'pending_payment' && (order.isPayable || order.canCancel) ? (
               <View style={styles.stickyActionsRow}>
                 {order.canCancel && (
                   <View style={styles.stickyBtnWrap}>
@@ -341,14 +357,16 @@ export function OrderDetailScreen() {
                     />
                   </View>
                 )}
-                <View style={styles.stickyBtnWrap}>
-                  <AppButton
-                    title="Thanh toán lại"
-                    variant="primary"
-                    onPress={handleRepay}
-                    loading={isPaying}
-                  />
-                </View>
+                {order.isPayable && (
+                  <View style={styles.stickyBtnWrap}>
+                    <AppButton
+                      title="Thanh toán lại"
+                      variant="primary"
+                      onPress={handleRepay}
+                      loading={isPaying}
+                    />
+                  </View>
+                )}
               </View>
             ) : order.status === 'partially_paid' && order.isPayable && order.nextInstallment ? (
               <View style={styles.stickyBtnFull}>

@@ -36,16 +36,18 @@ public sealed class CustomerBookingConcurrencyTests : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
-    [Fact]
-    public async Task TwoCustomersSameSlotOnlyOneWins()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("pay_at_spa")]
+    public async Task TwoCustomersSameSlotOnlyOneWins(string? method)
     {
         var (service, staff) = await _api.SeedServiceWithStaffAsync();
         var (first, firstId) = await _api.Booking.LoginCustomerAsync();
         var (second, secondId) = await _api.Booking.LoginCustomerAsync();
 
         var results = await Task.WhenAll(
-            _api.BookNowAsync(first, service.Id, Day, At(9), staff.Id),
-            _api.BookNowAsync(second, service.Id, Day, At(9), staff.Id));
+            _api.BookNowAsync(first, service.Id, Day, At(9), staff.Id, paymentMethod: method),
+            _api.BookNowAsync(second, service.Id, Day, At(9), staff.Id, paymentMethod: method));
 
         results.Select(result => result.Response.StatusCode).Should().BeEquivalentTo([HttpStatusCode.Created, HttpStatusCode.Conflict]);
         CatalogApi.ErrorCode(results.Single(result => result.Response.StatusCode == HttpStatusCode.Conflict).Body).Should().Be("slot_unavailable");

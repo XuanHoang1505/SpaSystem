@@ -1,5 +1,11 @@
 import { colors } from '@theme/index';
-import type { CatalogItemType, OrderStatus, PaymentStatus } from '@spa/shared-types';
+import type {
+  CatalogItemType,
+  OrderPaymentMethod,
+  OrderStatus,
+  PaymentStatus,
+} from '@spa/shared-types';
+import { formatCurrency } from '@/lib/formatting/formatters';
 
 export type StatusBadgeTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
 
@@ -96,5 +102,23 @@ export function formatUtcDateTimeVn(utcIso: string | null | undefined): string {
   const date = new Date(utcIso);
   if (Number.isNaN(date.getTime())) return utcIso;
   return vnDateTimeFormatter.format(date);
+}
+
+export function counterPaymentLabel(
+  order?: {
+    status: OrderStatus;
+    paymentMethod: OrderPaymentMethod;
+    remainingAmount: number;
+    grandTotal: number;
+  } | null,
+): string | null {
+  if (order?.paymentMethod !== 'pay_at_spa' || order.grandTotal === 0) return null;
+  if (order.status === 'pending_payment') {
+    return `Cần trả tại spa ${formatCurrency(order.remainingAmount)}`;
+  }
+  if (order.status === 'paid') {
+    return 'Đã thanh toán tại spa';
+  }
+  return 'Trả tại spa · Đã hủy';
 }
 

@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import {
   CalendarClockIcon,
   CalendarDaysIcon,
@@ -164,6 +165,7 @@ export function AppointmentDetailView({ appointmentId }: { appointmentId: string
               </div>
             </dl>
 
+            <CounterPaymentNote order={appointment.order} />
             {/* Customer Note */}
             {appointment.note && (
               <div className="my-4 space-y-1.5 rounded-xl border bg-muted/40 p-4 text-sm">

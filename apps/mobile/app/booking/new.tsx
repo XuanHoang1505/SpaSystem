@@ -1,5 +1,7 @@
 import { NewBookingScreen } from '@/features/bookings';
+import { useLocalSearchParams } from 'expo-router';
 
 export default function Screen() {
-  return <NewBookingScreen />;
+  const { slotRevision } = useLocalSearchParams<{ slotRevision?: string }>();
+  return <NewBookingScreen key={slotRevision} />;
 }

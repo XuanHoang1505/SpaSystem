@@ -24,6 +24,8 @@ export interface AssignedTreatmentSession {
 
 /** A row of `GET /me/assigned-appointments` (UC-SPA-25), ordered by `date, startTime`, not paged. */
 export interface AssignedAppointment {
+  order?: import('./bookings').MyAppointmentOrder | null;
+  paymentRequired?: boolean;
   id: string;
   date: string;
   startTime: string;

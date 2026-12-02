@@ -490,7 +490,7 @@ public sealed class FullDataSeeder
         {
             hold.Appointment.OrderItemId = expired.Items.First().Id;
             hold.Appointment.CreatedAtUtc = expired.CreatedAtUtc;
-            hold.Appointment.HoldExpiresAtUtc = expired.PaymentDueAtUtc.AddMinutes(5);
+            hold.Appointment.HoldExpiresAtUtc = expired.PaymentDueAtUtc!.Value.AddMinutes(5);
         }
 
         // Cart, AI chat, a promotion notice.
@@ -953,7 +953,7 @@ public sealed class FullDataSeeder
             case OrderStatus.Expired:
                 if (_rng.NextDouble() < 0.6)
                     order.Payments.Add(NewPayment(order, 1, PaymentStatus.Expired, createdAtUtc.AddMinutes(1), null));
-                order.UpdatedAtUtc = order.PaymentDueAtUtc.AddMinutes(5);
+                order.UpdatedAtUtc = order.PaymentDueAtUtc!.Value.AddMinutes(5);
                 break;
             case OrderStatus.Cancelled:
                 order.CancelledAtUtc = createdAtUtc.AddMinutes(_rng.Next(3, 14));

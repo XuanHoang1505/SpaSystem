@@ -66,7 +66,8 @@ public sealed class PromotionRepository : Repository<Promotion>, IPromotionRepos
             .Where(redemption => redemption.PromotionId == promotionId)
             .Where(redemption => customerId == null || redemption.Order.CustomerId == customerId)
             .CountAsync(redemption => redemption.Order.Status == OrderStatus.Paid || redemption.Order.Status == OrderStatus.PartiallyPaid ||
-                                      (redemption.Order.Status == OrderStatus.PendingPayment && redemption.Order.PaymentDueAtUtc > nowUtc),
+                                      (redemption.Order.Status == OrderStatus.PendingPayment &&
+                                       (redemption.Order.PaymentMethod == OrderPaymentMethod.PayAtSpa || redemption.Order.PaymentDueAtUtc > nowUtc)),
                 cancellationToken);
 
     private Expression<Func<Promotion, PromotionDto>> ToDto()
@@ -77,6 +78,7 @@ public sealed class PromotionRepository : Repository<Promotion>, IPromotionRepos
             promotion.MaxDiscountAmount, promotion.StartsAtUtc, promotion.EndsAtUtc, promotion.PerCustomerLimit, promotion.UsageLimit,
             promotion.Status,
             redemptions.Count(redemption => redemption.PromotionId == promotion.Id &&
-                (redemption.Order.Status == OrderStatus.Paid || redemption.Order.Status == OrderStatus.PartiallyPaid)));
+                (redemption.Order.Status == OrderStatus.Paid || redemption.Order.Status == OrderStatus.PartiallyPaid ||
+                 (redemption.Order.Status == OrderStatus.PendingPayment && redemption.Order.PaymentMethod == OrderPaymentMethod.PayAtSpa))));
     }
 }

@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "16ec835c-30d3-4138-8008-4604ddcda175",
+    "_postman_id": "56a5519a-0a5a-483e-81f7-b4deadb74dcf",
     "name": "Nhu Nguyet Spa API",
     "description": "Collection thử API backend Spa Như Nguyệt.\n\n**Chuẩn bị:** `npm run db:up`, `npm run db:migrate`, `npm run db:seed`, rồi chạy API (`dotnet run --project backend/src/API --launch-profile http`, hoặc `--launch-profile https` cho cổng 7001).\n\n**Environment:** chọn `Spa – Local HTTP` (cổng 5000) hoặc `Spa – Local HTTPS` (cổng 7001). Điền **Current value** của `loginPassword` bằng `SEED_OWNER_PASSWORD` trong `backend/src/API/.env` (không lưu vào Initial value để mật khẩu không bị chia sẻ).\n\n**Thứ tự gợi ý:** Auth › Đăng nhập (email) → Làm mới phiên → Đăng xuất. Các request đăng nhập/làm mới tự lưu `accessToken`, `refreshToken` vào environment. Có thể chạy cả folder bằng Collection Runner.\n\n**Đăng ký / Quên mật khẩu (OTP email):** gửi mail thật qua Gmail — cần `MAIL_SETTINGS_*` trong `backend/src/API/.env`. Sau bước gửi OTP, mở hộp thư và dán mã 6 số vào biến `otp`. Mật khẩu (`registerPassword`, `newPassword`): 8–128 ký tự, có chữ và số.\n\n**Catalog (UC-SPA-06, 07, 09):** chạy `Catalog › Đăng nhập chủ spa` trước (lưu `ownerAccessToken`), rồi theo thứ tự trong folder: tạo dịch vụ lưu `serviceId`, tạo gói lưu `packageId`. Request tải ảnh dùng form-data: ở field `file` bấm **Select Files** chọn ảnh JPEG/PNG/WebP ≤ 5 MB. Ảnh cần `CLOUDINARY_*` trong `backend/src/API/.env`, thiếu thì trả 503 `image_storage_unavailable`. Spec: `docs/specs/catalog.md`.\n\n**Staff (UC-SPA-22, 23):** chạy `Catalog › Đăng nhập chủ spa` và `Catalog › Thêm dịch vụ` trước (cần `ownerAccessToken`, `serviceId`). `Thêm nhân viên` gửi mật khẩu tạm qua mail thật (cần `MAIL_SETTINGS_*`); điền `staffEmail` trong environment để nhận mail, bỏ trống thì dùng địa chỉ `@example.com` ngẫu nhiên. Phản hồi không chứa mật khẩu. Ngày ca làm tự tính theo giờ Việt Nam (ngày mai). `Ghi nhận nghỉ việc` để cuối folder vì mỗi nhân viên chỉ ghi được một lần. Spec: `docs/specs/staff.md`.\n\n**Lưu ý:** mọi endpoint `/auth/*` ẩn danh dùng chung giới hạn 10 yêu cầu/phút/IP (429 `rate_limited`). Chạy cả collection bằng Collection Runner thì đặt **Delay = 6500 ms**. Request 'E5 – Dùng lại refresh token cũ' thu hồi mọi phiên → đăng nhập lại sau khi chạy. Spec: `docs/specs/auth.md`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -10279,6 +10279,290 @@
                   "const body = pm.response.json();",
                   "pm.test('Envelope thành công', () => pm.expect(body.success).to.eql(true));",
                   "pm.test('Nguồn book_now', () => pm.expect(body.data.source).to.eql('book_now'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44a Đặt ngay trả tại spa (confirmed ngay, đơn pending_payment)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{counterBookKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/appointments/book-now",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "appointments",
+                "book-now"
+              ]
+            },
+            "description": "BR-BKC-01..02: đơn trả tại spa không có hạn giữ chỗ/hạn thanh toán, không gọi được endpoint VNPay.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lanAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaServiceId\": \"{{demoServiceBasicId}}\",\n  \"date\": \"{{demoDay2}}\",\n  \"startTime\": \"13:30\",\n  \"staffMemberId\": \"{{demoStaffAnId}}\",\n  \"paymentMethod\": \"pay_at_spa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const vn = new Date(Date.now() + 7 * 3600e3);",
+                  "const day = (offset) => new Date(vn.getTime() + offset * 86400e3).toISOString().slice(0, 10);",
+                  "['today', 'yesterday', 'todayPlus60'].forEach((k, i) => pm.environment.set(k, day([0, -1, 60][i])));",
+                  "pm.environment.set('demoTomorrow', day(1));",
+                  "pm.environment.set('demoDay2', day(2));",
+                  "pm.environment.set('demoDay4', day(4));",
+                  "pm.environment.set('demoDay61', day(61));",
+                  "const soon = new Date(Math.floor((vn.getTime() + 19 * 60e3) / 1800e3) * 1800e3);",
+                  "pm.environment.set('soonDate', soon.toISOString().slice(0, 10));",
+                  "pm.environment.set('soonTime', soon.toISOString().slice(11, 16));",
+                  "pm.environment.set('counterBookKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Envelope thành công', () => pm.expect(body.success).to.eql(true));",
+                  "pm.test('Xác nhận ngay, đơn trả tại spa chưa mở VNPay', () => {",
+                  "  pm.expect(body.data.appointment.status).to.eql('confirmed');",
+                  "  pm.expect(body.data.order.paymentMethod).to.eql('pay_at_spa');",
+                  "  pm.expect(body.data.order.isPayable).to.eql(false);",
+                  "});",
+                  "pm.environment.set('counterAppointmentId', body.data.appointment.id);",
+                  "pm.environment.set('counterOrderId', body.data.order.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44b Gọi VNPay trên đơn trả tại spa → 409 order_not_payable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/orders/{{counterOrderId}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "orders",
+                "{{counterOrderId}}",
+                "payments"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lanAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client\": \"web\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.test('Envelope lỗi', () => { pm.expect(body.success).to.eql(false); pm.expect(body.traceId).to.be.a('string'); });",
+                  "pm.test('Mã lỗi order_not_payable', () => pm.expect(body.errors[0].code).to.eql('order_not_payable'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44c Nhân viên thu tiền tại quầy → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/appointments/{{counterAppointmentId}}/collect-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "appointments",
+                "{{counterAppointmentId}}",
+                "collect-payment"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffAnAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "const body = pm.response.json();",
+                  "pm.test('Envelope lỗi', () => { pm.expect(body.success).to.eql(false); pm.expect(body.traceId).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44d Chủ spa thu tiền tại quầy (200)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/appointments/{{counterAppointmentId}}/collect-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "appointments",
+                "{{counterAppointmentId}}",
+                "collect-payment"
+              ]
+            },
+            "description": "Quyền payment.collect (Q-97): ghi payment cash, chuyển đơn sang paid, cấp ServiceEntitlement(booked) gắn lịch; gọi lại trả 200 idempotent.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Envelope thành công', () => pm.expect(body.success).to.eql(true));",
+                  "pm.test('Đã thu, không còn canCollectPayment', () => {",
+                  "  pm.expect(body.data.canCollectPayment).to.eql(false);",
+                  "  pm.expect(body.data.cashReceipt).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44e Chủ spa gửi lại thu tiền tại quầy (idempotent 200)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/appointments/{{counterAppointmentId}}/collect-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "appointments",
+                "{{counterAppointmentId}}",
+                "collect-payment"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Envelope thành công', () => pm.expect(body.success).to.eql(true));"
                 ]
               }
             }

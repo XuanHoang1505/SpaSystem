@@ -58,7 +58,7 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                             : installment.Status == InstallmentStatus.Cancelled ? InstallmentState.Cancelled : InstallmentState.Pending,
                         installment.PaidAtUtc))
                     .ToList(),
-                0, 0, null))
+                0, 0, null, order.PaymentMethod))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -82,6 +82,7 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                 order.PaymentDueAtUtc,
                 order.GrandTotal,
                 order.PaymentPlan,
+                order.PaymentMethod,
                 PaidAmount = order.PaymentPlan == PaymentPlan.Installment
                     ? order.Installments.Where(installment => installment.Status == InstallmentStatus.Paid).Sum(installment => installment.Amount)
                     : order.Status == OrderStatus.Paid ? order.GrandTotal : 0,
@@ -91,13 +92,21 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                 PaymentCount = order.Payments.Count,
                 LatestPending = order.Payments.Where(payment => payment.Status == PaymentStatus.Pending)
                     .Max(payment => (DateTime?)payment.CreatedAtUtc),
+                CounterAppointment = order.PaymentMethod == OrderPaymentMethod.PayAtSpa
+                    ? Context.Appointments.Where(appointment => appointment.OrderItem != null && appointment.OrderItem.OrderId == order.Id)
+                        .OrderByDescending(appointment => appointment.CreatedAtUtc)
+                        .Select(appointment => new OrderCounterAppointmentFacts(appointment.Status, appointment.Date, appointment.StartTime))
+                        .FirstOrDefault()
+                    : null,
             })
             .ToListAsync(cancellationToken);
         var items = rows.Select(row => (
             new MyOrderListItemDto(row.Id, row.Code, row.Status, row.CreatedAtUtc, row.PaymentDueAtUtc, row.GrandTotal, row.Names.Count, row.Names,
                 false, false, row.PaymentPlan, row.PaidAmount,
-                row.Status is OrderStatus.PendingPayment or OrderStatus.PartiallyPaid ? row.NextAmount : null),
-            new OrderActionFacts(row.Status, row.PaymentDueAtUtc, row.PaymentCount, row.LatestPending)));
+                row.Status is OrderStatus.PendingPayment or OrderStatus.PartiallyPaid ? row.NextAmount : null,
+                row.PaymentMethod,
+                row.Status is OrderStatus.PendingPayment or OrderStatus.PartiallyPaid ? row.GrandTotal - row.PaidAmount : 0),
+            new OrderActionFacts(row.Status, row.PaymentDueAtUtc, row.PaymentCount, row.LatestPending, null, row.PaymentMethod, row.CounterAppointment)));
         return new PagedResult<(MyOrderListItemDto Item, OrderActionFacts Facts)>(items, criteria.PageNumber, criteria.PageSize, total);
     }
 
@@ -141,7 +150,13 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                 order.PaymentPlan,
                 order.PaymentPlan == PaymentPlan.Installment
                     ? order.Installments.Where(installment => installment.Status == InstallmentStatus.Paid).Sum(installment => installment.Amount)
-                    : order.Status == OrderStatus.Paid ? order.GrandTotal : 0))
+                    : order.Status == OrderStatus.Paid ? order.GrandTotal : 0,
+                order.PaymentMethod,
+                order.Status == OrderStatus.PendingPayment || order.Status == OrderStatus.PartiallyPaid
+                    ? order.GrandTotal - (order.PaymentPlan == PaymentPlan.Installment
+                        ? order.Installments.Where(installment => installment.Status == InstallmentStatus.Paid).Sum(installment => installment.Amount)
+                        : order.Status == OrderStatus.Paid ? order.GrandTotal : 0)
+                    : 0))
             .ToListAsync(cancellationToken);
         return new PagedResult<OrderListItemDto>(items, criteria.PageNumber, criteria.PageSize, total);
     }
@@ -167,7 +182,9 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                 order.Payments.OrderBy(payment => payment.CreatedAtUtc).ThenBy(payment => payment.RequestCode)
                     .Select(payment => new OwnerOrderPaymentDto(payment.Id, payment.Provider, payment.Amount, payment.Status, payment.RequestCode,
                         payment.ProviderTransactionId, payment.CreatedAtUtc, payment.ExpiresAtUtc, payment.PaidAtUtc,
-                        payment.Installment != null ? payment.Installment.SequenceNumber : null))
+                        payment.Installment != null ? payment.Installment.SequenceNumber : null,
+                        payment.CollectedByUserId,
+                        payment.CollectedByUser != null ? payment.CollectedByUser.FullName : null))
                     .ToList(),
                 redemptions.Where(redemption => redemption.OrderId == order.Id)
                     .Select(redemption => new AppliedPromotionDto(redemption.PromotionCode, redemption.DiscountAmount))
@@ -187,7 +204,7 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                             : installment.Status == InstallmentStatus.Cancelled ? InstallmentState.Cancelled : InstallmentState.Pending,
                         installment.PaidAtUtc))
                     .ToList(),
-                0, 0, null))
+                0, 0, null, order.PaymentMethod))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -318,7 +335,7 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
         var ids = await Context.Database
             .SqlQuery<Guid>($"""
                 SELECT id AS "Value" FROM orders
-                WHERE status = 'pending_payment' AND payment_due_at_utc <= {cutoffUtc}
+                WHERE status = 'pending_payment' AND payment_method = 'vnpay' AND payment_due_at_utc IS NOT NULL AND payment_due_at_utc <= {cutoffUtc}
                 ORDER BY payment_due_at_utc
                 LIMIT {batchSize}
                 FOR UPDATE SKIP LOCKED
@@ -338,7 +355,7 @@ public sealed class OrderRepository : Repository<Order>, IOrderRepository
                 SELECT o.id AS "Value" FROM orders o
                 WHERE o.status <> 'pending_payment'
                   AND EXISTS (SELECT 1 FROM payments p
-                              WHERE p.order_id = o.id AND p.status = 'pending' AND p.expires_at_utc <= {cutoffUtc})
+                              WHERE p.order_id = o.id AND p.status = 'pending' AND p.expires_at_utc IS NOT NULL AND p.expires_at_utc <= {cutoffUtc})
                 ORDER BY o.id
                 LIMIT {batchSize}
                 FOR UPDATE OF o SKIP LOCKED

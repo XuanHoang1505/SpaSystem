@@ -20,4 +20,12 @@ public sealed record AppointmentDetailDto(
     IReadOnlyList<CustomerAllergyDto> Allergies,
     TreatmentSessionRefDto? TreatmentSession,
     bool HasSkinProfile,
-    Guid? SkinProfileId);
+    Guid? SkinProfileId)
+{
+    public MyAppointmentOrderDto? Order { get; init; }
+    public bool PaymentRequired { get; init; }
+    public bool CanCollectPayment { get; init; }
+    public CashReceiptDto? CashReceipt { get; init; }
+}
+
+public sealed record CashReceiptDto(decimal Amount, Guid CollectedByUserId, string CollectedByName, DateTime PaidAtUtc);

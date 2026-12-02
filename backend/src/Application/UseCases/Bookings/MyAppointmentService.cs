@@ -10,6 +10,7 @@ using NhuNguyetSpa.Application.Interfaces.Services.Bookings;
 using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.UseCases.Notifications;
 using NhuNguyetSpa.Domain.Entities;
+using NhuNguyetSpa.Domain.Enums;
 using NhuNguyetSpa.Domain.Exceptions;
 
 namespace NhuNguyetSpa.Application.UseCases.Bookings;
@@ -133,8 +134,12 @@ public sealed class MyAppointmentService : IMyAppointmentService
             var nowUtc = _clock.UtcNow;
             AppointmentChangePolicy.EnsureCanChange(appointment.Status, appointment.Date, appointment.StartTime, nowUtc,
                 _options.Value.CustomerChangeCutoffHours);
+            var trimmed = request.Reason!.Trim();
             appointment.ReleaseBookedSource();
-            appointment.Cancel(request.Reason!.Trim(), nowUtc);
+            appointment.Cancel(trimmed, nowUtc);
+            // BR-BKC-05: cancelling an unpaid pay-at-spa booking closes its pending order in the same transaction.
+            if (appointment.OrderItem?.Order is { PaymentMethod: OrderPaymentMethod.PayAtSpa, Status: OrderStatus.PendingPayment } order)
+                order.Cancel($"Hủy lịch hẹn: {trimmed}", nowUtc);
             await _notifications.AppointmentChangedByCustomerAsync(AppointmentNotice.Of(appointment, spaServiceId), null, customerId, token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);

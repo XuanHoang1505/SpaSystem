@@ -1,4 +1,5 @@
 using NhuNguyetSpa.Application.DTOs.Orders;
+using NhuNguyetSpa.Application.UseCases.Bookings;
 using NhuNguyetSpa.Application.UseCases.Purchases;
 using NhuNguyetSpa.Domain.Enums;
 
@@ -20,7 +21,11 @@ public static class OrderActionPolicy
         if (facts.Status == OrderStatus.PartiallyPaid)
             return facts.Installment is { NextSequenceNumber: not null } installment && installment.NextAttemptCount < maxAttempts &&
                    PackageUsable(installment, nowUtc);
-        return facts.Status == OrderStatus.PendingPayment && nowUtc < facts.PaymentDueAtUtc && facts.PaymentCount < maxAttempts;
+        return facts.Status == OrderStatus.PendingPayment &&
+               facts.PaymentMethod == OrderPaymentMethod.Vnpay &&
+               facts.PaymentDueAtUtc.HasValue &&
+               nowUtc < facts.PaymentDueAtUtc.Value &&
+               facts.PaymentCount < maxAttempts;
     }
 
     /// <summary>BR-INS-07: later installments can be paid while the package is active and its plan not cancelled.</summary>
@@ -43,7 +48,8 @@ public static class OrderActionPolicy
         if (installments.Count == 0)
         {
             var paidInFull = status == OrderStatus.Paid ? grandTotal : 0;
-            return ([], paidInFull, grandTotal - paidInFull, null);
+            var remainingInFull = status == OrderStatus.PendingPayment ? grandTotal : 0;
+            return ([], paidInFull, remainingInFull, null);
         }
         var expired = status == OrderStatus.PartiallyPaid && facts is not null && !PackageUsable(facts, nowUtc);
         var shown = installments
@@ -55,7 +61,8 @@ public static class OrderActionPolicy
                 .Select(item => new NextInstallmentDto(item.Id, item.SequenceNumber, item.Amount, item.FirstSessionNumber, item.LastSessionNumber))
                 .FirstOrDefault()
             : null;
-        return (shown, paid, grandTotal - paid, next);
+        var remaining = status is OrderStatus.PendingPayment or OrderStatus.PartiallyPaid ? grandTotal - paid : 0;
+        return (shown, paid, remaining, next);
     }
 
     /// <summary>Q-44: how long the customer still has to wait after the latest pending attempt, or null when not blocked.</summary>
@@ -68,10 +75,14 @@ public static class OrderActionPolicy
         return remaining > TimeSpan.Zero ? remaining : null;
     }
 
-    public static bool CustomerCanCancel(OrderActionFacts facts, DateTime nowUtc, int blockMinutes)
+    public static bool CustomerCanCancel(OrderActionFacts facts, DateTime nowUtc, int blockMinutes, int bookingCutoffHours = 0)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return OwnerCanCancel(facts.Status) && CustomerCancelBlockedFor(facts, nowUtc, blockMinutes) is null;
+        if (!OwnerCanCancel(facts.Status) || CustomerCancelBlockedFor(facts, nowUtc, blockMinutes) is not null)
+            return false;
+        if (facts.PaymentMethod == OrderPaymentMethod.PayAtSpa && facts.CounterAppointment is { } visit)
+            return AppointmentChangePolicy.CanChange(visit.Status, visit.Date, visit.StartTime, nowUtc, bookingCutoffHours);
+        return true;
     }
 
     /// <summary>BR-ORD-04: only an unpaid order, also past its due time while the expiry job has not run.</summary>

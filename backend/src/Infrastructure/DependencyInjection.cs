@@ -202,6 +202,20 @@ public static class DependencyInjection
             .Validate(NotificationOptions.IsValid,
                 "Notifications:AppointmentReminderHoursBefore must be 0–72, ReminderJob:IntervalSeconds 30–3600, ReminderJob:BatchSize 1–1000.")
             .ValidateOnStart();
+        // SMS provider credentials are checked per send so the API still starts without SMS_* keys.
+        services.AddOptions<SmsOptions>()
+            .Bind(configuration.GetSection(SmsOptions.SectionName))
+            .Validate(SmsOptions.IsValid,
+                "Sms:Provider must be 'log' or 'infinireach', TimeoutSeconds 3–60 and Sms:InfiniReach:BaseUrl must be an absolute URL.")
+            .ValidateOnStart();
+        services.AddSingleton<LoggingSmsSender>();
+        services.AddHttpClient<InfiniReachSmsSender>((provider, client) =>
+        {
+            var sms = provider.GetRequiredService<IOptions<SmsOptions>>().Value;
+            client.BaseAddress = new Uri(sms.InfiniReach.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(sms.TimeoutSeconds);
+        });
+        services.AddTransient<ISmsSender, RoutingSmsSender>();
         services.AddHostedService<AppointmentReminderJob>();
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DevelopmentSeeder>();

@@ -95,6 +95,9 @@ public sealed class PaymentService : IPaymentService
             if (attempts >= max)
                 throw PaymentErrors.AttemptsExceeded(max);
 
+            var expiresAtUtc = order.Status == OrderStatus.PartiallyPaid
+                ? now.AddMinutes(_orderOptions.Value.PaymentTimeoutMinutes)
+                : order.PaymentDueAtUtc ?? throw OrderErrors.OrderNotPayable();
             payment = new Payment
             {
                 OrderId = order.Id,
@@ -104,16 +107,14 @@ public sealed class PaymentService : IPaymentService
                 Status = PaymentStatus.Pending,
                 RequestCode = OrderCodeGenerator.PaymentRequestCode(order.Code, order.Payments.Count + 1),
                 // The gateway stops taking money at the order's due time; a later installment has none, so a fresh window.
-                ExpiresAtUtc = order.Status == OrderStatus.PartiallyPaid
-                    ? now.AddMinutes(_orderOptions.Value.PaymentTimeoutMinutes)
-                    : order.PaymentDueAtUtc,
+                ExpiresAtUtc = expiresAtUtc,
             };
             payment.PaymentUrl = _gateway.CreatePaymentUrl(new PaymentUrlRequest(
-                payment.RequestCode, payment.Amount, order.Code, now, payment.ExpiresAtUtc, clientIp, request.Client ?? PaymentClient.Web));
+                payment.RequestCode, payment.Amount, order.Code, now, expiresAtUtc, clientIp, request.Client ?? PaymentClient.Web));
             await _payments.AddAsync(payment, token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);
-        return OperationResult<PaymentAttemptDto>.Success(new PaymentAttemptDto(payment.Id, payment.PaymentUrl!, payment.ExpiresAtUtc,
+        return OperationResult<PaymentAttemptDto>.Success(new PaymentAttemptDto(payment.Id, payment.PaymentUrl!, payment.ExpiresAtUtc!.Value,
             payment.Amount, sequenceNumber));
     }
 

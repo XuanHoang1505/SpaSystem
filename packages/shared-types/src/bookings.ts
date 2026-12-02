@@ -1,4 +1,4 @@
-import type { OrderDetail, OrderStatus } from './orders';
+import type { OrderDetail, OrderPaymentMethod, OrderStatus } from './orders';
 
 /** Appointment contracts (docs/specs/bookings.md). Dates `yyyy-MM-dd` and times `HH:mm` are Vietnam local time (ADR-0003). */
 export type AppointmentStatus =
@@ -33,10 +33,14 @@ export interface MyAppointmentOrder {
   id: string;
   code: string;
   status: OrderStatus;
+  paymentMethod: OrderPaymentMethod;
+  remainingAmount: number;
+  grandTotal: number;
 }
 
 /** A row of `GET /me/appointments`; the flags come from the API (UC-SPA-16), the client never recomputes them. */
 export interface MyAppointmentListItem {
+  order?: MyAppointmentOrder | null;
   id: string;
   date: string;
   startTime: string;
@@ -74,6 +78,8 @@ export interface MyAppointmentListParams {
 
 /** No `staffMemberId` means "any staff" (Q-26). */
 export interface BookNowRequest {
+  paymentMethod?: OrderPaymentMethod;
+  expectedTotal?: number;
   spaServiceId: string;
   date: string;
   startTime: string;
@@ -133,6 +139,8 @@ export interface TreatmentSessionRef {
 
 /** A row of `GET /appointments` (owner); the server orders rows by `date, startTime`. */
 export interface AppointmentListItem {
+  order?: MyAppointmentOrder | null;
+  canCollectPayment?: boolean;
   id: string;
   date: string;
   startTime: string;
@@ -145,6 +153,9 @@ export interface AppointmentListItem {
 
 /** `GET /appointments/{id}` and the result of every owner command. */
 export interface AppointmentDetail extends AppointmentListItem {
+  order?: MyAppointmentOrder | null;
+  paymentRequired?: boolean;
+  cashReceipt?: { amount: number; collectedByUserId: string; collectedByName: string; paidAtUtc: string } | null;
   holdExpiresAtUtc: string | null;
   cancelledAtUtc: string | null;
   cancellationReason: string | null;

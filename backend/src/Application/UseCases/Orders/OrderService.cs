@@ -32,6 +32,7 @@ public sealed class OrderService : IOrderService
     private readonly ICurrentUserService _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly IOptions<OrderOptions> _orderOptions;
+    private readonly IOptions<BookingOptions> _bookingOptions;
     private readonly IOptions<PaymentOptions> _paymentOptions;
     private readonly IValidator<OrderRequest> _validator;
     private readonly OrderCancellation _cancellation;
@@ -52,6 +53,7 @@ public sealed class OrderService : IOrderService
         ICurrentUserService currentUser,
         IDateTimeProvider clock,
         IOptions<OrderOptions> orderOptions,
+        IOptions<BookingOptions> bookingOptions,
         IOptions<PaymentOptions> paymentOptions,
         IValidator<OrderRequest> validator,
         OrderCancellation cancellation,
@@ -69,6 +71,7 @@ public sealed class OrderService : IOrderService
         _currentUser = currentUser;
         _clock = clock;
         _orderOptions = orderOptions;
+        _bookingOptions = bookingOptions;
         _paymentOptions = paymentOptions;
         _validator = validator;
         _cancellation = cancellation;
@@ -142,14 +145,21 @@ public sealed class OrderService : IOrderService
         var installment = order.PaymentPlan == PaymentPlan.Installment
             ? (await _orders.GetInstallmentFactsAsync([order.Id], cancellationToken)).GetValueOrDefault(order.Id)
             : null;
-        var facts = OrderActionFacts.From(order.Status, order.PaymentDueAtUtc, order.Payments) with { Installment = installment };
+        var counterAppointment = order.PaymentMethod == OrderPaymentMethod.PayAtSpa && order.Appointment is { } visit
+            ? new OrderCounterAppointmentFacts(visit.Status, visit.Date, visit.StartTime)
+            : null;
+        var facts = OrderActionFacts.From(order.Status, order.PaymentDueAtUtc, order.Payments, order.PaymentMethod, counterAppointment) with
+        {
+            Installment = installment,
+        };
         var now = _clock.UtcNow;
         var (installments, paid, remaining, next) =
             OrderActionPolicy.Installments(order.Installments ?? [], order.Status, order.GrandTotal, installment, now);
         var detail = order with
         {
             IsPayable = OrderActionPolicy.IsPayable(facts, now, _paymentOptions.Value.MaxAttemptsPerOrder),
-            CanCancel = OrderActionPolicy.CustomerCanCancel(facts, now, _orderOptions.Value.CancelBlockMinutesAfterPaymentStart),
+            CanCancel = OrderActionPolicy.CustomerCanCancel(facts, now, _orderOptions.Value.CancelBlockMinutesAfterPaymentStart,
+                _bookingOptions.Value.CustomerChangeCutoffHours),
             Installments = installments,
             PaidAmount = paid,
             RemainingAmount = remaining,
@@ -181,11 +191,12 @@ public sealed class OrderService : IOrderService
         var now = _clock.UtcNow;
         var maxAttempts = _paymentOptions.Value.MaxAttemptsPerOrder;
         var blockMinutes = _orderOptions.Value.CancelBlockMinutesAfterPaymentStart;
+        var cutoffHours = _bookingOptions.Value.CustomerChangeCutoffHours;
         var items = page.Items.Select(row => row.Item with
         {
             IsPayable = OrderActionPolicy.IsPayable(row.Facts with { Installment = installmentFacts.GetValueOrDefault(row.Item.Id) }, now,
                 maxAttempts),
-            CanCancel = OrderActionPolicy.CustomerCanCancel(row.Facts, now, blockMinutes),
+            CanCancel = OrderActionPolicy.CustomerCanCancel(row.Facts, now, blockMinutes, cutoffHours),
         });
         return OperationResult<PagedResult<MyOrderListItemDto>>.Success(
             new PagedResult<MyOrderListItemDto>(items, page.PageNumber, page.PageSize, page.TotalCount));

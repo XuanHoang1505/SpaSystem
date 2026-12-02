@@ -68,7 +68,7 @@ export function BookingSummaryCard({
         <ShieldCheck size={16} color={colors.primary} />
         <AppText style={styles.policyText}>
           {isBookNowFlow
-            ? 'Lịch hẹn sẽ được giữ chỗ 15 phút để thanh toán.'
+            ? 'Bạn sẽ xem lại lịch, áp dụng mã ưu đãi và chọn cách thanh toán ở bước tiếp theo.'
             : 'Lịch hẹn sẽ được xác nhận ngay mà không cần thanh toán thêm. Hỗ trợ đổi hoặc hủy trực tuyến trước giờ hẹn tối thiểu 24 giờ.'}
         </AppText>
       </View>

@@ -70,7 +70,7 @@ public sealed class OrderExpiryService : IOrderExpiryService
     {
         var count = 0;
         foreach (var payment in orders.SelectMany(order => order.Payments)
-                     .Where(payment => payment.Status == PaymentStatus.Pending && payment.ExpiresAtUtc <= cutoffUtc))
+                     .Where(payment => payment.Status == PaymentStatus.Pending && payment.ExpiresAtUtc.HasValue && payment.ExpiresAtUtc.Value <= cutoffUtc))
         {
             payment.Expire();
             count++;

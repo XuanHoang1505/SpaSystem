@@ -5,7 +5,7 @@ import { AppButton } from '@components/common/AppButton';
 import { AppText } from '@components/common/AppText';
 import { formatCurrency } from '@/lib/formatting/formatters';
 import { colors, radius, shadows, spacing } from '@theme/index';
-import { formatUtcDateTimeVn } from '../utils/orderHelpers';
+import { counterPaymentLabel, formatUtcDateTimeVn } from '../utils/orderHelpers';
 import { OrderStatusBadge } from './OrderStatusBadge';
 
 export interface MyOrderCardProps {
@@ -24,6 +24,7 @@ export function MyOrderCard({
   isPaying = false,
 }: MyOrderCardProps) {
   const isPendingPayable = order.status === 'pending_payment' && order.isPayable;
+  const counterLabel = counterPaymentLabel(order);
   const productsSummary =
     order.productNames && order.productNames.length > 0
       ? order.productNames.join(' · ')
@@ -58,12 +59,20 @@ export function MyOrderCard({
         </AppText>
       </View>
 
-      {/* Due Date Warning if Pending */}
-      {isPendingPayable && (
+      {/* Due Date Warning if Pending Online */}
+      {isPendingPayable && order.paymentDueAtUtc && (
         <View style={styles.dueBox}>
           <Clock size={13} color={colors.warning} />
           <AppText style={styles.dueText} numberOfLines={1}>
             Hạn thanh toán: {formatUtcDateTimeVn(order.paymentDueAtUtc)}
+          </AppText>
+        </View>
+      )}
+
+      {counterLabel && (
+        <View style={styles.dueBox}>
+          <AppText style={styles.dueText} numberOfLines={2}>
+            {counterLabel}
           </AppText>
         </View>
       )}
@@ -74,8 +83,8 @@ export function MyOrderCard({
         <AppText style={styles.totalValue}>{formatCurrency(order.grandTotal)}</AppText>
       </View>
 
-      {/* Action Buttons for Pending Payable Orders */}
-      {isPendingPayable && (onPressCancel || onPressPay) ? (
+      {/* Action Buttons for Pending Orders */}
+      {(isPendingPayable || order.canCancel) && (onPressCancel || (isPendingPayable && onPressPay)) ? (
         <View style={styles.actionsRow}>
           {onPressCancel && order.canCancel && (
             <View style={styles.actionBtnHalf}>
@@ -86,7 +95,7 @@ export function MyOrderCard({
               />
             </View>
           )}
-          {onPressPay && (
+          {isPendingPayable && onPressPay && (
             <View style={styles.actionBtnHalf}>
               <AppButton
                 title="Thanh toán lại"

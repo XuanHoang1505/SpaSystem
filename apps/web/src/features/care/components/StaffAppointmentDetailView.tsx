@@ -97,7 +97,7 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
         className="border-b pb-4"
         actions={
           appointment.status === 'confirmed' && (
-            <Button type="button" onClick={() => setCompleting(true)}>
+            <Button type="button" disabled={appointment.paymentRequired} onClick={() => setCompleting(true)}>
               <CheckCircle2Icon aria-hidden="true" />
               Xác nhận hoàn thành
             </Button>
@@ -105,6 +105,7 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
         }
       />
 
+      {appointment.paymentRequired && <p role="status">Cần thu tiền tại quầy trước khi hoàn tất buổi.</p>}
       <AllergyHighlight allergies={appointment.allergies} />
 
       <Tabs

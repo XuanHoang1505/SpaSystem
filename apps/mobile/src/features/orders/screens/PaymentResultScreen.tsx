@@ -236,7 +236,9 @@ export function PaymentResultScreen() {
 
               <View style={styles.detailRow}>
                 <AppText style={styles.detailLabel}>Phương thức</AppText>
-                <AppText style={styles.detailValue}>Cổng VNPay</AppText>
+                <AppText style={styles.detailValue}>
+                  {order.paymentMethod === 'pay_at_spa' ? 'Trả tại spa' : 'Cổng VNPay'}
+                </AppText>
               </View>
 
               {latestAttempt?.paidAtUtc && (

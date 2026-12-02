@@ -1,4 +1,6 @@
+using NhuNguyetSpa.Application.DTOs.Bookings;
 using NhuNguyetSpa.Domain.Entities;
+using NhuNguyetSpa.Domain.Enums;
 using NhuNguyetSpa.Infrastructure.Persistence;
 
 namespace NhuNguyetSpa.Infrastructure.Repositories;
@@ -18,11 +20,23 @@ internal static class AppointmentServiceSource
                 ? appointment.ServiceEntitlement!.OrderItem.SpaServiceId
                 : appointment.OrderItem!.SpaServiceId
         join service in context.SpaServices on serviceId equals (Guid?)service.Id
-        select new AppointmentWithService { Appointment = appointment, Service = service };
+        let order = appointment.OrderItem!.Order
+        select new AppointmentWithService
+        {
+            Appointment = appointment,
+            Service = service,
+            Order = appointment.OrderItemId == null ? null : new MyAppointmentOrderDto(
+                order.Id, order.Code, order.Status, order.PaymentMethod, order.GrandTotal,
+                order.Status == OrderStatus.PendingPayment ? order.GrandTotal : 0),
+            PaymentRequired = appointment.Status == AppointmentStatus.Confirmed && appointment.ServiceEntitlementId == null &&
+                              order.PaymentMethod == OrderPaymentMethod.PayAtSpa && order.Status == OrderStatus.PendingPayment && order.GrandTotal > 0,
+        };
 }
 
 internal sealed class AppointmentWithService
 {
     public required Appointment Appointment { get; init; }
     public required SpaService Service { get; init; }
+    public MyAppointmentOrderDto? Order { get; init; }
+    public bool PaymentRequired { get; init; }
 }

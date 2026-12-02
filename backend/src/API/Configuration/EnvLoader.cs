@@ -54,6 +54,18 @@ public static class EnvLoader
             ["HASH_SECRET"] = "HashSecret",
         };
 
+    private static readonly IReadOnlyDictionary<string, string> SmsKeyAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ENABLED"] = "Enabled",
+            ["PROVIDER"] = "Provider",
+            ["TIMEOUT_SECONDS"] = "TimeoutSeconds",
+            ["INFINIREACH_BASE_URL"] = "InfiniReach:BaseUrl",
+            ["INFINIREACH_API_KEY"] = "InfiniReach:ApiKey",
+            ["INFINIREACH_FROM_NUMBER"] = "InfiniReach:FromNumber",
+            ["INFINIREACH_CHANNEL"] = "InfiniReach:Channel",
+        };
+
     private static readonly IReadOnlyDictionary<string, string> NoAliases = new Dictionary<string, string>();
 
     public static void Load(WebApplicationBuilder builder)
@@ -108,6 +120,7 @@ public static class EnvLoader
         if (TryResolvePrefixedKey(envKey, "SEED_", "Seed", NoAliases, out var seedKey)) return seedKey;
         if (TryResolvePrefixedKey(envKey, "CLOUDINARY_", "Cloudinary", CloudinaryKeyAliases, out var cloudinaryKey)) return cloudinaryKey;
         if (TryResolvePrefixedKey(envKey, "VNPAY_", "Vnpay", VnpayKeyAliases, out var vnpayKey)) return vnpayKey;
+        if (TryResolvePrefixedKey(envKey, "SMS_", "Sms", SmsKeyAliases, out var smsKey)) return smsKey;
         return null;
     }
 

@@ -45,13 +45,14 @@ public sealed class EntitlementIssuer
         _logger = logger;
     }
 
-    public async Task IssueAsync(Order order, DateTime paidAtUtc, CancellationToken cancellationToken)
+    public async Task IssueAsync(Order order, DateTime paidAtUtc, CancellationToken cancellationToken,
+        Appointment? counterAppointment = null)
     {
         ArgumentNullException.ThrowIfNull(order);
         var serviceLines = order.Items.Where(item => item.SpaServiceId != null).ToList();
         var packageLines = order.Items.Where(item => item.ServicePackageId != null).ToList();
 
-        // Book now (UC-SPA-15): a service line may carry a held appointment.
+        // Book now (UC-SPA-15): a service line may carry a held appointment, or a confirmed pay-at-spa appointment.
         var holds = serviceLines.Count > 0 ? await _appointments.GetHoldsForOrdersAsync([order.Id], cancellationToken) : [];
         AppointmentNotice? holdNotice = null;
         var holdExpired = false;
@@ -64,20 +65,30 @@ public sealed class EntitlementIssuer
                 OrderItemId = line.Id,
                 Status = EntitlementStatus.Available,
             };
-            var hold = holds.FirstOrDefault(appointment => appointment.OrderItemId == line.Id);
-            if (hold?.Status == AppointmentStatus.Held)
+            if (counterAppointment is not null && counterAppointment.OrderItemId == line.Id &&
+                counterAppointment.Status == AppointmentStatus.Confirmed && counterAppointment.ServiceEntitlementId is null)
             {
-                // BR-BKG-06: still held (the EXCLUDE constraint kept the slot even past its hold time), so the visit is confirmed.
+                // BR-BKC-03: already confirmed at booking; bind the booked entitlement and send payment-received notice only.
                 entitlement.Status = EntitlementStatus.Booked;
-                hold.ConfirmPaidHold(entitlement.Id);
-                holdNotice ??= AppointmentNotice.Of(hold, line.SpaServiceId!.Value);
+                counterAppointment.AttachCollectedEntitlement(entitlement.Id);
             }
-            else if (hold?.Status == AppointmentStatus.HoldExpired)
+            else
             {
-                if (holdNotice is null)
-                    (holdNotice, holdExpired) = (AppointmentNotice.Of(hold, line.SpaServiceId!.Value), true);
-                // Q-27: the slot may be someone else's now; the customer keeps the bought service and books again.
-                _logger.LogWarning("Order {OrderCode} paid after hold {AppointmentId} expired; entitlement left available.", order.Code, hold.Id);
+                var hold = holds.FirstOrDefault(appointment => appointment.OrderItemId == line.Id);
+                if (hold?.Status == AppointmentStatus.Held)
+                {
+                    // BR-BKG-06: still held (the EXCLUDE constraint kept the slot even past its hold time), so the visit is confirmed.
+                    entitlement.Status = EntitlementStatus.Booked;
+                    hold.ConfirmPaidHold(entitlement.Id);
+                    holdNotice ??= AppointmentNotice.Of(hold, line.SpaServiceId!.Value);
+                }
+                else if (hold?.Status == AppointmentStatus.HoldExpired)
+                {
+                    if (holdNotice is null)
+                        (holdNotice, holdExpired) = (AppointmentNotice.Of(hold, line.SpaServiceId!.Value), true);
+                    // Q-27: the slot may be someone else's now; the customer keeps the bought service and books again.
+                    _logger.LogWarning("Order {OrderCode} paid after hold {AppointmentId} expired; entitlement left available.", order.Code, hold.Id);
+                }
             }
             await _entitlements.AddAsync(entitlement, cancellationToken);
         }

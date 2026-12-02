@@ -20,6 +20,7 @@ import { AppScreen } from '@components/common/AppScreen';
 import { AppText } from '@components/common/AppText';
 import { errorCodeOf } from '@spa/api-client';
 import { useCreatePayment } from '@/features/orders';
+import { counterPaymentLabel } from '@/features/orders/utils/orderHelpers';
 import { formatDateTimeUtc, formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
 import { colors, radius, spacing } from '@theme/index';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
@@ -88,7 +89,9 @@ export function BookingDetailScreen() {
   const isHeldPayable =
     appointment?.status === 'held' &&
     appointment.order?.status === 'pending_payment' &&
+    appointment.order?.paymentMethod !== 'pay_at_spa' &&
     !holdElapsed;
+  const counterLabel = counterPaymentLabel(appointment?.order);
 
   const isActivePastCutoff =
     (appointment?.status === 'pending_confirmation' || appointment?.status === 'confirmed') &&
@@ -169,6 +172,8 @@ export function BookingDetailScreen() {
               </View>
 
               <AppText style={styles.serviceTitle}>{appointment.service.name}</AppText>
+
+              {counterLabel ? <AppNotice tone="info" message={counterLabel} /> : null}
 
               <View style={styles.dateTimeBox}>
                 <View style={styles.infoRow}>

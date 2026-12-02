@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import type { ReactNode } from 'react';
 import {
   CalendarClockIcon,
@@ -255,6 +256,7 @@ function OrderTab({ detail }: { detail: OwnerOrderDetail }) {
         </div>
       </Section>
 
+      <CounterPaymentNote order={detail} />
       <InstallmentSchedule
         installments={detail.installments}
         paidAmount={detail.paidAmount}
@@ -264,7 +266,7 @@ function OrderTab({ detail }: { detail: OwnerOrderDetail }) {
       {(detail.status === 'pending_payment' || detail.promotion) && (
         <Section title="Thanh toán" icon={ClockIcon}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            {detail.status === 'pending_payment' && (
+            {detail.status === 'pending_payment' && detail.paymentDueAtUtc && (
               <>
                 <dt className="text-muted-foreground">Hạn thanh toán</dt>
                 <dd>{formatDateTimeUtc(detail.paymentDueAtUtc)}</dd>

@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from './CounterPaymentNote';
 import { ShieldCheckIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -106,11 +107,11 @@ export function ExistingOrderCheckout({ orderId }: { orderId: string }) {
           </CheckoutSection>
         )}
         <CustomerInfoCard step={order.installments.length > 0 ? 3 : 2} />
-        <PaymentMethodCard step={order.installments.length > 0 ? 4 : 3} />
+        {order.paymentMethod === 'pay_at_spa' ? <CounterPaymentNote order={order} /> : <PaymentMethodCard step={order.installments.length > 0 ? 4 : 3} />}
       </div>
       <Card className="lg:sticky lg:top-24">
         <CardContent className="space-y-4">
-          {order.status === 'pending_payment' && (
+          {order.status === 'pending_payment' && order.paymentDueAtUtc && (
             <HoldNotice>
               Hạn thanh toán: {formatDateTimeUtc(order.paymentDueAtUtc)}
               {order.isPayable && secondsLeft > 0 && ` (còn ${clock(secondsLeft)})`}
@@ -123,7 +124,9 @@ export function ExistingOrderCheckout({ orderId }: { orderId: string }) {
             grandTotal={order.grandTotal}
             promotion={order.promotion}
           />
-          {order.status === 'partially_paid' ? (
+          {order.paymentMethod === 'pay_at_spa' && order.appointment ? (
+            <Button asChild variant="outline"><Link to={`/my-bookings/${order.appointment.id}`}>Xem lịch hẹn</Link></Button>
+          ) : order.status === 'partially_paid' ? (
             <>
               {exceeded && (
                 <Alert variant="destructive" role="alert">

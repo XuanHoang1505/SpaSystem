@@ -27,6 +27,7 @@ import { bookingNoteSchema } from '../schemas';
 import {
   anyStaffTimes,
   classifyBookingError,
+  createIdempotencyKey,
   findEndTimeForStartTime,
   getTodayVnNow,
   parseBookingSourceParams,
@@ -49,6 +50,8 @@ export function NewBookingScreen() {
     date?: string;
     startTime?: string;
     staffMemberId?: string;
+    bookingNote?: string;
+    bookingFlowId?: string;
   }>();
 
   const parsedSource = useMemo(
@@ -74,6 +77,7 @@ export function NewBookingScreen() {
   );
 
   const [today] = useState(() => getTodayVnNow());
+  const [bookingFlowId] = useState(() => rawParams.bookingFlowId || createIdempotencyKey());
 
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     resolveInitialBookingDate(
@@ -92,7 +96,7 @@ export function NewBookingScreen() {
         }
       : null,
   );
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(rawParams.bookingNote ?? '');
   const [noteError, setNoteError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -178,12 +182,13 @@ export function NewBookingScreen() {
 
     const trimmedNote = noteValidation.data || undefined;
 
-    // Flow 1 (service): navigate to CheckoutScreen where customer can apply promo code and pay via VNPay
+    // Review the price and payment method before reserving the slot.
     if (parsedSource.kind === 'service') {
       const params = new URLSearchParams({
         source: 'buy_now',
         spaServiceId: parsedSource.serviceId,
         bookingDate: selectedDate,
+        bookingFlowId,
         bookingStartTime: validSlot.startTime,
         bookingStaffName: selectedStaffName,
       });
@@ -451,7 +456,7 @@ export function NewBookingScreen() {
                     isSubmitting
                       ? 'Đang xử lý...'
                       : isBookNowFlow
-                        ? 'Tiếp tục thanh toán'
+                        ? 'Tiếp tục'
                         : 'Xác nhận đặt lịch'
                   }
                   onPress={() => void handleSubmit()}

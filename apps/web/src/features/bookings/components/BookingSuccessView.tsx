@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import { CircleCheckIcon, PhoneIcon } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import type { MyAppointment } from '@spa/shared-types';
@@ -85,6 +86,7 @@ function Success({ appointmentId }: { appointmentId: string }) {
             <span>{sourceLabel(appointment)}</span>
           </div>
           <h2 className="font-heading text-2xl">{appointment.service.name}</h2>
+          <CounterPaymentNote order={appointment.order} />
           <dl className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-muted/50 p-4">
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

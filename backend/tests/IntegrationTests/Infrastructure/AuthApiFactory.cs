@@ -56,6 +56,8 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
 
     public FakeEmailSender Mail { get; } = new();
 
+    public FakeSmsSender Sms { get; } = new();
+
     public FakeFileStorage Files { get; } = new();
 
     public TestClock Clock { get; } = new();
@@ -83,6 +85,11 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Ai:ApiKey", string.Empty);
         builder.UseSetting("Ai:RateLimit:PermitLimit", "100000");
         builder.UseSetting("Ai:RateLimit:DailyLimit", "100000");
+        // Never use the developer's real SMS gateway credentials from .env in tests.
+        builder.UseSetting("Sms:Enabled", "false");
+        builder.UseSetting("Sms:Provider", "log");
+        builder.UseSetting("Sms:InfiniReach:ApiKey", string.Empty);
+        builder.UseSetting("Sms:InfiniReach:FromNumber", string.Empty);
         foreach (var (key, value) in _settings)
             builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
@@ -93,6 +100,7 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IDateTimeProvider>(Clock);
             if (!_useRealMailSender)
                 services.AddSingleton<IEmailSender>(Mail);
+            services.AddSingleton<ISmsSender>(Sms);
             if (!_useRealFileStorage)
                 services.AddSingleton<IFileStorage>(Files);
         });

@@ -19,6 +19,8 @@ export function useAssignedAppointments(params: AssignedAppointmentListParams | 
 export function useCareAppointment(id: string) {
   return useQuery({
     queryKey: careQueryKeys.appointment(id),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     queryFn: ({ signal }) => callCare((api) => api.getAppointment(id, signal)),
     retry: ordersRetry,
   });

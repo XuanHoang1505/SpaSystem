@@ -10,6 +10,7 @@ export function useCareAppointment(id: string) {
     queryFn: ({ signal }) => callCare((api) => api.getAppointment(id, signal)),
     enabled: Boolean(id),
     retry: bookingsRetry,
+    refetchOnMount: 'always',
   });
 }
 

@@ -77,6 +77,10 @@ function CompleteForm({
       case 'validation':
         form.setError('result', { message: careErrorMessage(error) ?? 'Kết quả không hợp lệ.' });
         return;
+      case 'payment_required':
+        toast.error(careErrorMessage(error) ?? 'Cần thu tiền tại quầy trước khi hoàn tất buổi.');
+        onClose();
+        return;
       case 'status_invalid':
       case 'entitlement':
       case 'not_assigned':

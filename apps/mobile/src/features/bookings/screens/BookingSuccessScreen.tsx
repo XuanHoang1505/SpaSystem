@@ -7,6 +7,7 @@ import { AppNotice } from '@components/common/AppNotice';
 import { AppScreen } from '@components/common/AppScreen';
 import { AppText } from '@components/common/AppText';
 import { formatDateTimeUtc, formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
+import { counterPaymentLabel } from '@/features/orders/utils/orderHelpers';
 import { colors, radius, spacing } from '@theme/index';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
 import { useMyAppointmentDetail } from '../hooks/useMyAppointmentDetail';
@@ -97,6 +98,10 @@ export function BookingSuccessScreen() {
             <View style={styles.statusWrap}>
               <AppointmentStatusBadge status={appointment.status} />
             </View>
+
+            {counterPaymentLabel(appointment.order) ? (
+              <AppNotice tone="info" message={counterPaymentLabel(appointment.order)!} />
+            ) : null}
 
             <View style={styles.detailsBox}>
               <View style={styles.detailRow}>
