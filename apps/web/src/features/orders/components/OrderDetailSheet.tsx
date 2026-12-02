@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -79,6 +80,7 @@ function OrderDetailBody({ orderId }: { orderId: string }) {
         grandTotal={order.grandTotal}
         promotion={order.promotion}
       />
+      <CounterPaymentNote order={order} />
       <InstallmentSchedule
         installments={order.installments}
         paidAmount={order.paidAmount}

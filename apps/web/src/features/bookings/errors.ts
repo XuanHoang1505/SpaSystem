@@ -10,10 +10,16 @@ export type BookingErrorKind =
   | 'not_eligible'
   | 'service_gone'
   | 'promotion'
+  | 'price_changed'
+  | 'idempotency_conflict'
+  | 'counter_payment_unavailable'
+  | 'payment_required'
+  | 'order_not_payable'
   | 'amount_too_small'
   | 'change_window'
   | 'status_invalid'
   | 'not_found'
+  | 'forbidden'
   | 'validation'
   | 'staff_unavailable'
   | 'no_show_too_early'
@@ -21,6 +27,11 @@ export type BookingErrorKind =
   | 'other';
 
 const kinds: Record<string, BookingErrorKind> = {
+  [codes.orderTotalChanged]: 'price_changed',
+  [codes.idempotencyConflict]: 'idempotency_conflict',
+  [codes.counterPaymentUnavailable]: 'counter_payment_unavailable',
+  [codes.appointmentPaymentRequired]: 'payment_required',
+  [codes.orderNotPayable]: 'order_not_payable',
   [codes.staffBusy]: 'staff_unavailable',
   [codes.staffNotOnShift]: 'staff_unavailable',
   [codes.noShowTooEarly]: 'no_show_too_early',
@@ -50,6 +61,7 @@ const kinds: Record<string, BookingErrorKind> = {
 export function bookingErrorKind(error: unknown): BookingErrorKind {
   if (!(error instanceof ApiClientError)) return 'other';
   if (error.status === 0) return 'network';
+  if (error.status === 403) return 'forbidden';
   const code = error.errors[0]?.code;
   return (code && kinds[code]) || 'other';
 }

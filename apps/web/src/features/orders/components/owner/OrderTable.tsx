@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import { EyeIcon } from 'lucide-react';
 import type { OrderListItem } from '@spa/shared-types';
 import {
@@ -52,6 +53,7 @@ const columns: readonly DataTableColumn<OrderListItem>[] = [
     cell: (row) => (
       <div className="space-y-0.5">
         <p className="font-medium text-foreground">{formatCurrency(row.grandTotal)}</p>
+        <CounterPaymentNote order={row} />
         {row.promotionCode && (
           <Badge className="border-transparent bg-status-success font-mono text-[11px] text-status-success-foreground">
             {row.promotionCode}

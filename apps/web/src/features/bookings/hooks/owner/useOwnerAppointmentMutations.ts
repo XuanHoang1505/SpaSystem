@@ -1,27 +1,41 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { availabilityQueryKeys, ownerAppointmentsQueryKeys } from '@spa/api-client';
+import {
+  availabilityQueryKeys,
+  careQueryKeys,
+  ordersQueryKeys,
+  ownerAppointmentsQueryKeys,
+  purchasesQueryKeys,
+  reportsQueryKeys,
+} from '@spa/api-client';
 import type { AppointmentDetail, OwnerRescheduleAppointmentRequest } from '@spa/shared-types';
 import { callOwnerAppointments } from '@/lib/api/appointments';
 
-/** Every owner command can move an appointment: reload the lists, the details and the free slots. */
-export function invalidateOwnerAppointments(queryClient: QueryClient) {
-  return Promise.all(
-    [ownerAppointmentsQueryKeys.all, availabilityQueryKeys.all].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
-    ),
-  );
+/** Every owner command can move an appointment or close its counter order: reload lists, details, slots and orders. */
+export function invalidateOwnerAppointments(queryClient: QueryClient, includeFinance = false) {
+  const keys = includeFinance
+    ? [
+        ownerAppointmentsQueryKeys.all,
+        availabilityQueryKeys.all,
+        ordersQueryKeys.all,
+        purchasesQueryKeys.all,
+        careQueryKeys.all,
+        reportsQueryKeys.all,
+      ]
+    : [ownerAppointmentsQueryKeys.all, availabilityQueryKeys.all, ordersQueryKeys.all];
+  return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
-/** Shared shape of the five commands: write the returned detail, then reload either way. */
+/** Shared shape of owner appointment commands: write the returned detail, then reload either way. */
 function useOwnerCommand<TVariables extends { id: string }>(
   run: (variables: TVariables) => Promise<AppointmentDetail>,
+  includeFinance = false,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
     onSuccess: (detail, variables) =>
       queryClient.setQueryData(ownerAppointmentsQueryKeys.detail(variables.id), detail),
-    onSettled: () => invalidateOwnerAppointments(queryClient),
+    onSettled: () => invalidateOwnerAppointments(queryClient, includeFinance),
   });
 }
 
@@ -52,5 +66,12 @@ export function useOwnerCancelAppointment() {
 export function useMarkNoShow() {
   return useOwnerCommand(({ id, note }: { id: string; note?: string }) =>
     callOwnerAppointments((api) => api.markNoShow(id, note)),
+  );
+}
+
+export function useCollectCounterPayment() {
+  return useOwnerCommand(
+    ({ id }: { id: string }) => callOwnerAppointments((api) => api.collectPayment(id)),
+    true,
   );
 }

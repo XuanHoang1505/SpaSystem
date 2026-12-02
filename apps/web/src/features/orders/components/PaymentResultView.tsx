@@ -195,11 +195,15 @@ function ResultCard({
   } else if (order.status === 'cancelled') {
     title = 'Đơn hàng đã bị hủy';
     actions = homeButton;
+  } else if (order.paymentMethod === 'pay_at_spa' && order.appointment) {
+    title = 'Đã xác nhận lịch hẹn';
+    note = `Cần trả tại spa ${formatCurrency(order.remainingAmount)}`;
+    actions = <Button asChild><Link to={`/my-bookings/${order.appointment.id}`}>Xem lịch hẹn</Link></Button>;
   } else if (latest?.status === 'failed') {
     icon = XCircleIcon;
     tone = 'danger';
     title = 'Thanh toán chưa thành công';
-    note = `Đơn của bạn vẫn được giữ đến ${formatDateTimeUtc(order.paymentDueAtUtc)}.`;
+    note = order.paymentDueAtUtc ? `Đơn của bạn vẫn được giữ đến ${formatDateTimeUtc(order.paymentDueAtUtc)}.` : undefined;
     actions = (
       <>
         {order.isPayable && (

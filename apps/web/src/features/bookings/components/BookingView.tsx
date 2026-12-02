@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { AvailabilitySource } from '@spa/api-client';
-import type { BookNowRequest, OrderRequest } from '@spa/shared-types';
+import type { BookNowRequest, OrderPaymentMethod, OrderRequest } from '@spa/shared-types';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { ImageWithFallback } from '@/components/shared/ImageWithFallback/ImageWithFallback';
@@ -34,6 +34,7 @@ import { useBookAppointment } from '../hooks/useBookAppointment';
 import { useBookNow } from '../hooks/useBookNow';
 import { useBookingSource, type ResolvedSource } from '../hooks/useBookingSource';
 import { anyStaffTimes } from '../slots';
+import { BookingPaymentDialog } from './BookingPaymentDialog';
 import { BookingConflictDialog } from './BookingConflictDialog';
 import { BookingSummaryCard } from './BookingSummaryCard';
 import { DateStrip } from './DateStrip';
@@ -276,6 +277,8 @@ function BookingForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [note, setNote] = useState('');
+  const [reviewTotal, setReviewTotal] = useState<number | null>(null);
+  const reviewTrigger = useRef<HTMLElement | null>(null);
   const busy = useRef(false);
   const keyRef = useRef<{ signature: string; key: string } | null>(null);
 
@@ -325,10 +328,21 @@ function BookingForm({
   const dropSlot = () => setPicked(null);
 
   const fail = (error: unknown) => {
+    setReviewTotal(null);
     busy.current = false;
     const kind = bookingErrorKind(error);
     const message = errorMessageOf(error);
     switch (kind) {
+      case 'price_changed':
+        keyRef.current = null;
+        setSubmitError(message ?? 'Giá dịch vụ đã thay đổi. Vui lòng xem lại số tiền trước khi xác nhận.');
+        void preview.refetch();
+        break;
+      case 'idempotency_conflict':
+        keyRef.current = null;
+        setSubmitError(message ?? 'Yêu cầu trước đó dùng phương thức khác. Vui lòng xác nhận lại.');
+        void preview.refetch();
+        break;
       case 'slot_taken':
         setConflict(true);
         break;
@@ -338,7 +352,11 @@ function BookingForm({
         reloadSlots();
         break;
       case 'too_soon':
-        toast.error(message ?? 'Giờ này quá gần, vui lòng chọn giờ muộn hơn.');
+        setSubmitError(
+          message
+            ? `${message} Bạn cũng có thể chọn Trả tại spa nếu lịch còn trống.`
+            : 'Giờ này quá gần cho thanh toán VNPay. Bạn có thể chọn giờ muộn hơn hoặc chọn Trả tại spa.',
+        );
         reloadSlots();
         break;
       case 'staff':
@@ -362,7 +380,11 @@ function BookingForm({
         void preview.refetch();
         break;
       case 'amount_too_small':
-        setSubmitError(message ?? 'Giá trị thanh toán tối thiểu là 5.000 đ.');
+        setSubmitError(
+          message
+            ? `${message} Bạn có thể chọn Trả tại spa để tiếp tục đặt lịch.`
+            : 'Giá trị thanh toán trực tuyến tối thiểu là 5.000 đ. Bạn có thể chọn Trả tại spa.',
+        );
         break;
       case 'validation':
         toast.error('Dữ liệu không hợp lệ');
@@ -376,7 +398,7 @@ function BookingForm({
     }
   };
 
-  const confirm = async () => {
+  const confirm = async (paymentMethod?: OrderPaymentMethod) => {
     if (busy.current || !slot) return;
     busy.current = true;
     setSubmitError(null);
@@ -405,6 +427,8 @@ function BookingForm({
       return;
     }
     const body: BookNowRequest = {
+      ...(paymentMethod ? { paymentMethod } : {}),
+      expectedTotal: reviewTotal ?? preview.data?.grandTotal,
       spaServiceId: resolved.spaServiceId,
       ...base,
       ...(effectiveCode ? { promotionCode: effectiveCode } : {}),
@@ -416,7 +440,7 @@ function BookingForm({
       fail(error);
       return;
     }
-    if (result.order.status === 'paid') {
+    if (result.order.status === 'paid' || result.order.paymentMethod === 'pay_at_spa') {
       navigate(`/booking/success?appointmentId=${result.appointment.id}`);
       return;
     }
@@ -464,8 +488,14 @@ function BookingForm({
       }
       error={submitError ?? undefined}
       submitting={bookNow.isPending || book.isPending || startPayment.isPending}
-      disabled={!resolved.canBook}
-      onConfirm={() => void confirm()}
+      disabled={!resolved.canBook || (flow === 'book_now' && (!preview.data || preview.isFetching))}
+      onConfirm={() => {
+        if (flow === 'book_now' && preview.data && preview.data.grandTotal > 0) {
+          reviewTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setSubmitError(null);
+          setReviewTotal(preview.data.grandTotal);
+        } else void confirm();
+      }}
     />
   );
 
@@ -581,6 +611,14 @@ function BookingForm({
         )}
       </div>
       {card}
+      {reviewTotal !== null && (
+        <BookingPaymentDialog open service={resolved.name} date={date} time={picked?.startTime ?? ''}
+          staff={staffName ?? 'Hệ thống chọn giúp bạn'} total={reviewTotal}
+          pending={bookNow.isPending || startPayment.isPending}
+          onClose={() => { setReviewTotal(null); requestAnimationFrame(() => reviewTrigger.current?.focus()); }}
+          onConfirm={method => { void confirm(method); }}
+        />
+      )}
       <BookingConflictDialog
         open={conflict}
         onChoose={() => {

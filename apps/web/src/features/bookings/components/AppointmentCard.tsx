@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import {
   CalendarDaysIcon,
   ChevronRightIcon,
@@ -69,6 +70,7 @@ export function AppointmentCard({
           {sourceLabel(appointment)}
         </p>
         <h3 className="font-heading text-xl">{appointment.service.name}</h3>
+        <CounterPaymentNote order={appointment.order} />
         {!compact && (
           <p className="flex items-center gap-2 pt-1 text-sm text-muted-foreground">
             <UserRoundIcon className="size-4 shrink-0" aria-hidden="true" />
