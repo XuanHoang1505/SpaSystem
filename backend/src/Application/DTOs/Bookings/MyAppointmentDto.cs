@@ -39,4 +39,5 @@ public sealed record MyAppointmentRow(MyAppointmentDto Appointment, AppointmentC
 
 public sealed record MyTreatmentSessionRefDto(Guid Id, int SequenceNumber, Guid CustomerPackageId, string PackageName);
 
-public sealed record MyAppointmentOrderDto(Guid Id, string Code, OrderStatus Status);
+public sealed record MyAppointmentOrderDto(Guid Id, string Code, OrderStatus Status,
+    OrderPaymentMethod PaymentMethod, decimal GrandTotal, decimal RemainingAmount);

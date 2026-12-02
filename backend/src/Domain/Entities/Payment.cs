@@ -18,8 +18,12 @@ public sealed class Payment : BaseAuditableEntity
     public string RequestCode { get; set; } = string.Empty;
     public string? ProviderTransactionId { get; set; }
     public string? PaymentUrl { get; set; }
-    public DateTime ExpiresAtUtc { get; set; }
+    public DateTime? ExpiresAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
+
+    /// <summary>The authenticated user who collected a counter cash payment (BR-BKC-03); null for online gateway attempts.</summary>
+    public Guid? CollectedByUserId { get; set; }
+    public User? CollectedByUser { get; set; }
 
     /// <summary>A gateway result still changes this attempt: pending, or expired by OrderExpiryJob before the result came (Q-20).</summary>
     public bool IsOpen => Status is PaymentStatus.Pending or PaymentStatus.Expired;

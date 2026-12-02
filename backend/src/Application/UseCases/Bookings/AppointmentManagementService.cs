@@ -87,9 +87,10 @@ public sealed class AppointmentManagementService : IAppointmentManagementService
 
     public async Task<OperationResult<AppointmentDetailDto>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var detail = await _appointments.GetDetailAsync(id, cancellationToken) ?? throw BookingErrors.AppointmentNotFound();
+        var isOwner = HasRole(Roles.Owner);
+        var detail = await _appointments.GetDetailAsync(id, cancellationToken, forOwner: isOwner) ?? throw BookingErrors.AppointmentNotFound();
         // BR-SEC-01: staff read only the appointments assigned to them (UC-SPA-25 view).
-        if (!HasRole(Roles.Owner) && !(HasRole(Roles.Staff) && _currentUser.UserId == detail.Staff.Id))
+        if (!isOwner && !(HasRole(Roles.Staff) && _currentUser.UserId == detail.Staff.Id))
             throw BookingErrors.NotAssigned();
         return OperationResult<AppointmentDetailDto>.Success(detail);
     }
@@ -181,20 +182,26 @@ public sealed class AppointmentManagementService : IAppointmentManagementService
     {
         ArgumentNullException.ThrowIfNull(request);
         await _cancelValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var trimmed = request.Reason!.Trim();
         return await ChangeAsync(id, (appointment, _, _) =>
         {
             EnsureManageable(appointment);
+            var nowUtc = _clock.UtcNow;
             appointment.ReleaseBookedSource();
-            appointment.Cancel(request.Reason!.Trim(), _clock.UtcNow);
+            appointment.Cancel(trimmed, nowUtc);
+            // BR-BKC-05: cancelling an unpaid pay-at-spa booking closes its pending order in the same transaction.
+            if (appointment.OrderItem?.Order is { PaymentMethod: OrderPaymentMethod.PayAtSpa, Status: OrderStatus.PendingPayment } order)
+                order.Cancel($"Hủy lịch hẹn: {trimmed}", nowUtc);
             return Task.CompletedTask;
         }, cancellationToken, (before, _, token) =>
-            _notifications.AppointmentCancelledByOwnerAsync(before, request.Reason!.Trim(), _currentUser.UserId, token));
+            _notifications.AppointmentCancelledByOwnerAsync(before, trimmed, _currentUser.UserId, token));
     }
 
     public async Task<OperationResult<AppointmentDetailDto>> MarkNoShowAsync(Guid id, MarkNoShowRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         await _noShowValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var trimmedNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         return await ChangeAsync(id, (appointment, _, _) =>
         {
             if (appointment.Status != AppointmentStatus.Confirmed)
@@ -211,7 +218,10 @@ public sealed class AppointmentManagementService : IAppointmentManagementService
                 appointment.ReleaseBookedSource();
             }
 
-            appointment.MarkNoShow(string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim());
+            appointment.MarkNoShow(trimmedNote);
+            // BR-BKC-05: marking an unpaid pay-at-spa booking as no-show closes its pending order.
+            if (appointment.OrderItem?.Order is { PaymentMethod: OrderPaymentMethod.PayAtSpa, Status: OrderStatus.PendingPayment } order)
+                order.Cancel(trimmedNote is null ? "Khách không đến lịch hẹn." : $"Khách không đến: {trimmedNote}", _clock.UtcNow);
             return Task.CompletedTask;
         }, cancellationToken);
     }
@@ -231,7 +241,7 @@ public sealed class AppointmentManagementService : IAppointmentManagementService
                 await notify(before, AppointmentNotice.Of(appointment, spaServiceId), token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);
-        var detail = await _appointments.GetDetailAsync(id, cancellationToken) ?? throw BookingErrors.AppointmentNotFound();
+        var detail = await _appointments.GetDetailAsync(id, cancellationToken, forOwner: true) ?? throw BookingErrors.AppointmentNotFound();
         return OperationResult<AppointmentDetailDto>.Success(detail);
     }
 

@@ -77,7 +77,7 @@ public sealed class OrderManagementService : IOrderManagementService
         var installment = order.PaymentPlan == PaymentPlan.Installment
             ? (await _orders.GetInstallmentFactsAsync([order.Id], cancellationToken)).GetValueOrDefault(order.Id)
             : null;
-        var facts = new OrderActionFacts(order.Status, order.PaymentDueAtUtc, order.Payments.Count, null, installment);
+        var facts = new OrderActionFacts(order.Status, order.PaymentDueAtUtc, order.Payments.Count, null, installment, order.PaymentMethod);
         var now = _clock.UtcNow;
         var (installments, paid, remaining, next) =
             OrderActionPolicy.Installments(order.Installments ?? [], order.Status, order.GrandTotal, installment, now);

@@ -494,9 +494,15 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("note");
 
-                    b.Property<DateTime>("PaymentDueAtUtc")
+                    b.Property<DateTime?>("PaymentDueAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("payment_due_at_utc");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("payment_method");
 
                     b.Property<string>("PaymentPlan")
                         .IsRequired()
@@ -538,7 +544,7 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PaymentDueAtUtc")
                         .HasDatabaseName("ix_orders_pending_payment_due")
-                        .HasFilter("status = 'pending_payment'");
+                        .HasFilter("status = 'pending_payment' AND payment_due_at_utc IS NOT NULL");
 
                     b.HasIndex("CustomerId", "IdempotencyKey")
                         .IsUnique()
@@ -553,7 +559,9 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_orders_grand_total", "grand_total = subtotal - discount_total");
 
-                            t.HasCheckConstraint("ck_orders_payment_due_after_created", "payment_due_at_utc > created_at_utc");
+                            t.HasCheckConstraint("ck_orders_payment_due_after_created", "(payment_method = 'vnpay' AND payment_due_at_utc IS NOT NULL AND payment_due_at_utc > created_at_utc) OR (payment_method = 'pay_at_spa' AND payment_due_at_utc IS NULL)");
+
+                            t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('vnpay', 'pay_at_spa')");
 
                             t.HasCheckConstraint("ck_orders_payment_plan", "payment_plan IN ('full', 'installment')");
 
@@ -772,6 +780,10 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,0)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CollectedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collected_by_user_id");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -780,7 +792,7 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<DateTime>("ExpiresAtUtc")
+                    b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
 
@@ -835,11 +847,16 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_payments");
 
+                    b.HasIndex("CollectedByUserId")
+                        .HasDatabaseName("ix_payments_collected_by_user_id");
+
                     b.HasIndex("InstallmentId")
                         .HasDatabaseName("ix_payments_installment_id");
 
                     b.HasIndex("OrderId")
-                        .HasDatabaseName("ix_payments_order_id");
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_order_id_cash_succeeded")
+                        .HasFilter("provider = 'cash' AND status = 'succeeded'");
 
                     b.HasIndex("PaidAtUtc")
                         .HasDatabaseName("ix_payments_paid_at_utc");
@@ -851,6 +868,8 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_non_negative", "amount >= 0");
+
+                            t.HasCheckConstraint("ck_payments_cash_collection", "(provider <> 'cash' AND expires_at_utc IS NOT NULL AND collected_by_user_id IS NULL) OR (provider = 'cash' AND status = 'succeeded' AND collected_by_user_id IS NOT NULL AND paid_at_utc IS NOT NULL AND amount > 0 AND expires_at_utc IS NULL)");
 
                             t.HasCheckConstraint("ck_payments_status", "status IN ('pending', 'succeeded', 'failed', 'expired')");
                         });
@@ -2269,6 +2288,12 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Payment", b =>
                 {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.User", "CollectedByUser")
+                        .WithMany()
+                        .HasForeignKey("CollectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_users_collected_by_user_id");
+
                     b.HasOne("NhuNguyetSpa.Domain.Entities.OrderInstallment", "Installment")
                         .WithMany()
                         .HasForeignKey("InstallmentId")
@@ -2281,6 +2306,8 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payments_orders_order_id");
+
+                    b.Navigation("CollectedByUser");
 
                     b.Navigation("Installment");
 

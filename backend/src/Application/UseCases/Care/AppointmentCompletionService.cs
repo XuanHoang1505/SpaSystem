@@ -69,6 +69,12 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
                 throw BookingErrors.NotAssigned();
             var nowUtc = _clock.UtcNow;
             CareRules.EnsureCompletable(appointment.Status, appointment.Date, appointment.StartTime, nowUtc);
+            // BR-BKC-06: block completion until counter payment has been collected, before missing-entitlement/skin-profile checks.
+            if (appointment.ServiceEntitlement is null && appointment.TreatmentSession is null &&
+                appointment.OrderItem?.Order is { PaymentMethod: OrderPaymentMethod.PayAtSpa, Status: OrderStatus.PendingPayment, GrandTotal: > 0 })
+            {
+                throw CareErrors.AppointmentPaymentRequired();
+            }
             if (_options.Value.RequireSkinProfileToComplete && !await _appointments.HasSkinProfileAsync(appointment.Id, token))
                 throw CareErrors.SkinProfileRequired();
 

@@ -13,6 +13,8 @@ public static class OrderErrors
     public const string NotCancellableCode = "order_not_cancellable";
     public const string PaymentInProgressCode = "order_payment_in_progress";
     public const string InstallmentNotAvailableCode = "installment_not_available";
+    public const string OrderTotalChangedCode = "order_total_changed";
+    public const string IdempotencyConflictCode = "idempotency_conflict";
 
     public static BusinessRuleException CartEmpty()
     {
@@ -52,5 +54,15 @@ public static class OrderErrors
     public static ConflictException PaymentInProgress(int minutes)
     {
         return new($"Bạn vừa mở thanh toán cho đơn hàng này. Vui lòng thử hủy lại sau {minutes} phút hoặc liên hệ spa.", PaymentInProgressCode);
+    }
+
+    public static ConflictException OrderTotalChanged()
+    {
+        return new("Giá đơn hàng hoặc ưu đãi đã thay đổi. Vui lòng kiểm tra lại tổng thanh toán trước khi xác nhận.", OrderTotalChangedCode);
+    }
+
+    public static ConflictException IdempotencyConflict()
+    {
+        return new("Yêu cầu đặt lịch trùng khóa với phương thức thanh toán khác.", IdempotencyConflictCode);
     }
 }

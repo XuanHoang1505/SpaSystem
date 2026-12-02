@@ -9,7 +9,7 @@ public sealed record OrderListItemDto(
     string Code,
     OrderStatus Status,
     DateTime CreatedAtUtc,
-    DateTime PaymentDueAtUtc,
+    DateTime? PaymentDueAtUtc,
     decimal GrandTotal,
     int ItemCount,
     AppointmentCustomerDto Customer,
@@ -17,4 +17,6 @@ public sealed record OrderListItemDto(
     PaymentStatus? LatestPaymentStatus,
     string? PromotionCode,
     PaymentPlan PaymentPlan = PaymentPlan.Full,
-    decimal PaidAmount = 0);
+    decimal PaidAmount = 0,
+    OrderPaymentMethod PaymentMethod = OrderPaymentMethod.Vnpay,
+    decimal RemainingAmount = 0);

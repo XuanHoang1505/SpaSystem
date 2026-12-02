@@ -17,4 +17,5 @@ public sealed record MyAppointmentListItemDto(
 {
     public bool CanReschedule { get; init; }
     public bool CanCancel { get; init; }
+    public MyAppointmentOrderDto? Order { get; init; }
 }

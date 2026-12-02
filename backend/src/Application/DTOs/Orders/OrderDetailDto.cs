@@ -17,7 +17,7 @@ public sealed record OrderDetailDto(
     decimal Subtotal,
     decimal DiscountTotal,
     decimal GrandTotal,
-    DateTime PaymentDueAtUtc,
+    DateTime? PaymentDueAtUtc,
     DateTime CreatedAtUtc,
     bool IsPayable,
     IReadOnlyList<OrderItemDto> Items,
@@ -31,7 +31,8 @@ public sealed record OrderDetailDto(
     IReadOnlyList<OrderInstallmentDto>? Installments = null,
     decimal PaidAmount = 0,
     decimal RemainingAmount = 0,
-    NextInstallmentDto? NextInstallment = null);
+    NextInstallmentDto? NextInstallment = null,
+    OrderPaymentMethod PaymentMethod = OrderPaymentMethod.Vnpay);
 
 public sealed record OrderItemDto(
     Guid Id, CatalogItemType Type, Guid ProductId, string ProductName, decimal UnitPrice, decimal DiscountAmount, decimal LineTotal);

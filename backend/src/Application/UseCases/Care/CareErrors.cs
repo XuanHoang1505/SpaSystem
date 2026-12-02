@@ -16,6 +16,7 @@ public static class CareErrors
     public const string AllergyExistsCode = "allergy_exists";
     public const string CompleteTooEarlyCode = "complete_too_early";
     public const string EntitlementStateInvalidCode = "entitlement_state_invalid";
+    public const string AppointmentPaymentRequiredCode = "appointment_payment_required";
 
     public const string SkinProfileExistsMessage = "Lịch hẹn này đã có hồ sơ da.";
 
@@ -45,4 +46,8 @@ public static class CareErrors
 
     /// <summary>The entitlement, session, package or plan behind the appointment no longer allows completion; <paramref name="reason"/> is shown.</summary>
     public static ConflictException EntitlementStateInvalid(string reason) => new(reason, EntitlementStateInvalidCode);
+
+    /// <summary>BR-BKC-06: a pay-at-spa appointment must be collected before staff can mark it completed.</summary>
+    public static ConflictException AppointmentPaymentRequired() =>
+        new("Cần thu tiền tại quầy trước khi hoàn tất buổi.", AppointmentPaymentRequiredCode);
 }

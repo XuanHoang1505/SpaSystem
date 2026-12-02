@@ -11,4 +11,8 @@ public sealed record AppointmentListItemDto(
     AppointmentStatus Status,
     AppointmentCustomerDto Customer,
     AppointmentStaffDto Staff,
-    AppointmentServiceDto Service);
+    AppointmentServiceDto Service)
+{
+    public MyAppointmentOrderDto? Order { get; init; }
+    public bool CanCollectPayment { get; init; }
+}
