@@ -1,4 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  availabilityQueryKeys,
+  careQueryKeys,
+  ordersQueryKeys,
+  purchasesQueryKeys,
+  reportsQueryKeys,
+} from '@spa/api-client';
 import type { AppointmentListParams } from '@spa/shared-types';
 import { callOwnerAppointments, ownerAppointmentsQueryKeys } from '@/lib/api/owner';
 
@@ -23,9 +30,10 @@ export function useOwnerAppointment(id: string | null) {
 export type OwnerAppointmentAction =
   | { type: 'confirm'; id: string }
   | { type: 'cancel'; id: string; reason: string }
-  | { type: 'no_show'; id: string };
+  | { type: 'no_show'; id: string }
+  | { type: 'collect_payment'; id: string };
 
-/** Confirm, cancel or mark a no-show; the list and the detail reload afterwards. */
+/** Confirm, cancel, mark a no-show or collect counter payment; related caches reload afterwards. */
 export function useOwnerAppointmentAction() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -33,8 +41,23 @@ export function useOwnerAppointmentAction() {
       callOwnerAppointments((api) => {
         if (action.type === 'confirm') return api.confirm(action.id);
         if (action.type === 'cancel') return api.cancel(action.id, action.reason);
+        if (action.type === 'collect_payment') return api.collectPayment(action.id);
         return api.markNoShow(action.id);
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ownerAppointmentsQueryKeys.all }),
+    onSuccess: (detail, action) => {
+      queryClient.setQueryData(ownerAppointmentsQueryKeys.detail(action.id), detail);
+      const keys =
+        action.type === 'collect_payment'
+          ? [
+              ownerAppointmentsQueryKeys.all,
+              availabilityQueryKeys.all,
+              ordersQueryKeys.all,
+              purchasesQueryKeys.all,
+              careQueryKeys.all,
+              reportsQueryKeys.all,
+            ]
+          : [ownerAppointmentsQueryKeys.all, availabilityQueryKeys.all, ordersQueryKeys.all];
+      return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
   });
 }

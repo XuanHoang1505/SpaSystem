@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError } from '@spa/api-client';
 import { AppScreen } from '@components/common/AppScreen';
+import { AppNotice } from '@components/common/AppNotice';
 import { AppText } from '@components/common/AppText';
 import { AppLoader } from '@components/common/AppLoader';
 import { ErrorState } from '@components/common/ErrorState';
@@ -73,6 +74,10 @@ export function StaffAppointmentDetailScreen() {
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         const code = err.errors[0]?.code;
+        if (code === 'appointment_payment_required') {
+          void refetchAppointment();
+          throw new Error('Cần thu tiền tại quầy trước khi hoàn tất buổi.');
+        }
         if (code === 'complete_too_early') {
           throw new Error('Chưa tới giờ bắt đầu lịch hẹn, chưa thể xác nhận hoàn thành.');
         }
@@ -172,6 +177,16 @@ export function StaffAppointmentDetailScreen() {
             </View>
           </View>
         </View>
+
+        {/* Counter payment required notice */}
+        {appointment.paymentRequired ? (
+          <View style={styles.paymentNoticeWrap}>
+            <AppNotice
+              tone="info"
+              message="Cần thu tiền tại quầy trước khi hoàn tất buổi."
+            />
+          </View>
+        ) : null}
 
         {/* Allergy Highlight Card */}
         <AllergyHighlightCard allergies={allergies} />
@@ -363,5 +378,9 @@ const styles = StyleSheet.create({
   activeTabText: {
     color: colors.onPrimary,
     fontWeight: '700',
+  },
+  paymentNoticeWrap: {
+    marginHorizontal: 16,
+    marginTop: 8,
   },
 });

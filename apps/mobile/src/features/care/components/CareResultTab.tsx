@@ -22,12 +22,15 @@ export function CareResultTab({ appointment, onOpenCompleteModal }: Props) {
             <AppText style={styles.statusTitle}>Buổi chăm sóc đang thực hiện</AppText>
           </View>
           <AppText style={styles.desc}>
-            Sau khi hoàn tất quy trình chăm sóc cho khách hàng, hãy nhấn nút bên dưới để ghi nhận kết quả và hoàn thành buổi.
+            {appointment.paymentRequired
+              ? 'Cần thu tiền tại quầy trước khi hoàn tất buổi.'
+              : 'Sau khi hoàn tất quy trình chăm sóc cho khách hàng, hãy nhấn nút bên dưới để ghi nhận kết quả và hoàn thành buổi.'}
           </AppText>
 
           <View style={styles.actionWrap}>
             <AppButton
               title="Xác nhận hoàn thành buổi chăm sóc"
+              disabled={Boolean(appointment.paymentRequired)}
               onPress={onOpenCompleteModal}
               accessibilityLabel="Xác nhận hoàn thành buổi chăm sóc"
             />

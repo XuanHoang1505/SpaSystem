@@ -1,4 +1,5 @@
-import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import type { OrderPaymentMethod } from '@spa/shared-types';
 import { CheckCircle2, Circle, CreditCard, ShieldCheck } from 'lucide-react-native';
 import { AppText } from '@components/common/AppText';
 import { colors, radius, spacing } from '@theme/index';
@@ -73,7 +74,15 @@ function PaymentLogo({ method }: { method: PaymentMethod }) {
   );
 }
 
-export function PaymentMethodSelector() {
+export function PaymentMethodSelector({
+  bookingMethod,
+  onSelect,
+  disabled = false,
+}: {
+  bookingMethod?: OrderPaymentMethod;
+  onSelect?: (method: OrderPaymentMethod) => void;
+  disabled?: boolean;
+}) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -81,7 +90,34 @@ export function PaymentMethodSelector() {
         <AppText style={styles.title}>Phương thức thanh toán</AppText>
       </View>
 
-      {paymentMethods.map((method) => (
+      {bookingMethod ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Phương thức thanh toán">
+          {([
+            ['pay_at_spa', 'Trả tại spa', 'Xác nhận lịch ngay, thanh toán tiền mặt khi đến spa.'],
+            ['vnpay', 'VNPay', 'Thanh toán trực tuyến để xác nhận lịch.'],
+          ] as const).map(([method, title, description]) => {
+            const checked = method === bookingMethod;
+            return (
+              <Pressable
+                key={method}
+                accessibilityRole="radio"
+                accessibilityLabel={title}
+                accessibilityHint={description}
+                accessibilityState={{ checked, disabled }}
+                onPress={() => onSelect?.(method)}
+                disabled={disabled}
+                style={[styles.methodItem, checked && styles.methodItemActive]}
+              >
+                {checked ? <CheckCircle2 size={20} color={colors.primary} /> : <Circle size={20} color={colors.muted} />}
+                <View style={styles.infoCol}>
+                  <AppText style={styles.methodName}>{title}</AppText>
+                  <AppText style={styles.methodDesc}>{description}</AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : paymentMethods.map((method) => (
         <View
           key={method.id}
           style={[
@@ -142,6 +178,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   methodItem: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
@@ -153,7 +190,7 @@ const styles = StyleSheet.create({
   },
   methodItemActive: {
     borderColor: colors.primary,
-    backgroundColor: '#fdf8f6',
+    backgroundColor: colors.primarySoft,
   },
   methodItemDisabled: {
     backgroundColor: '#fafafa',
