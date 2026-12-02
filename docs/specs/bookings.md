@@ -931,3 +931,73 @@ Mọi nhánh lỗi đều phân loại dựa trên `errorCodeOf(error)` (`ApiCli
 | **BKG-M-UI-T15** | Điểm vào từ Catalog: bấm `"Đặt lịch ngay"` trên `ServiceDetailScreen` (hoặc thẻ dịch vụ) chuyển tới `/booking/new?serviceId=` khi đã đăng nhập hoặc `/(public)/login?redirect=` khi chưa đăng nhập. |
 | **BKG-M-UI-T16** | Không còn `PlaceholderScreen` tại `app/(customer)/bookings/index.tsx` và `app/(customer)/bookings/[bookingId].tsx`. |
 
+## Bổ sung đề xuất ngày 29/11/2026 — Đặt dịch vụ lẻ, trả tại spa
+
+**Trạng thái:** Đã triển khai backend, web và mobile ngày 30/11/2026 theo [kế hoạch](../superpowers/plans/2026-11-30-uc-spa-11-15-17-counter-payment-web-mobile.md) (migration `AddCounterBookingPayment`, dùng mặc định Q-97: quyền `payment.collect` cho chủ spa). UC chính là UC-SPA-15 (đặt lịch), UC-SPA-11 (thanh toán) và UC-SPA-17 (quản lý lịch). Các luồng liên quan gồm UC-SPA-12/13 (đơn), UC-SPA-16 (lịch của khách), UC-SPA-28 (hoàn tất buổi), báo cáo và thông báo. Bản bổ sung áp dụng cho lần đặt một dịch vụ lẻ từ `serviceId`, kể cả khi giờ hoặc nhân viên đã được điền sẵn. Khách đặt bằng lượt đã mua hoặc buổi liệu trình dùng luồng hiện hành. Giỏ hàng, mua gói và đóng kỳ trả góp thuộc phạm vi hiện có của [đặc tả đơn hàng](orders.md).
+
+### Luồng nghiệp vụ và phân quyền đề xuất
+
+1. Khách chọn ngày, giờ, nhân viên và xem giá sau khuyến mãi. Khách bấm **Tiếp tục** để xem lại lịch. Đến đây khung giờ vẫn có thể được khách khác đặt.
+2. Với số tiền dương, khách chọn **Trả tại spa** hoặc **VNPay**. Khi bấm nút cuối, backend kiểm tra lại khung giờ, ca làm, giá và mã khuyến mãi. Giá cuối khác giá khách vừa xác nhận thì yêu cầu duyệt lại giá. Hai người cùng chọn một chỗ thì chỉ một người đặt thành công.
+3. Với **Trả tại spa**, backend tạo một đơn `pending_payment` và lịch `confirmed` gắn dòng đơn trong cùng giao dịch. Lịch chiếm chỗ ngay, không có hạn giữ chỗ. Gửi thông báo xác nhận lịch một lần. Màn thành công hiển thị **Đã xác nhận lịch** và **Cần trả tại spa** kèm số tiền.
+4. Khi khách đến, chủ spa mở chi tiết lịch, kiểm tra khách và số tiền, nhận tiền rồi bấm **Xác nhận đã thu**. Backend lấy số tiền từ đơn, ghi giao dịch thành công, người thu và giờ thu, chuyển đơn sang `paid`, tạo lượt dịch vụ ở trạng thái `booked` và liên kết lượt với chính lịch này trong một giao dịch. Gửi thông báo đã thanh toán một lần. Kỹ thuật viên có thể hoàn tất buổi và lượt dịch vụ chuyển thành đã dùng.
+5. Với **VNPay**, tạo lịch `held` và đơn có hạn thanh toán. Mở cổng thanh toán, xử lý callback, thử lại và giải phóng chỗ theo đặc tả hiện hành. Với giá cuối **0 đ**, xác nhận lịch và cấp lượt theo luồng đơn miễn phí hiện có, bỏ qua lựa chọn và thao tác thu.
+
+| Mã | Quy tắc đề xuất | Nơi thực thi |
+| --- | --- | --- |
+| BR-BKC-01 | Một lịch đặt ngay có một đơn nguồn. Giữ nguyên số tiền sau giảm và phương thức khi đổi giờ hoặc đổi người phục vụ. Migration gán phương thức online cho đơn cũ. Client cũ bỏ qua trường phương thức vẫn đi VNPay. | Application, CSDL |
+| BR-BKC-02 | Hạn nộp tiền, thời gian chờ callback và mức tiền tối thiểu VNPay chỉ áp dụng cho VNPay. Lịch trả tại spa phải còn ở tương lai và hợp lệ theo ca, sức chứa và các quy tắc đặt lịch chung. Quota khuyến mãi tính cả đơn tại quầy đang chờ thu, được giải phóng khi hủy. | Booking, Orders, Promotions, job hết hạn |
+| BR-BKC-03 | Cho thu toàn bộ số tiền của đơn dịch vụ lẻ trả tại spa trên lịch đã xác nhận khi khách đến. Phiên bản đầu ghi nhận tiền mặt bằng quyền mới `payment.collect`, mặc định gán cho chủ spa theo mô hình vai trò hiện tại. Backend xác thực người thu. | RBAC, Application |
+| BR-BKC-04 | Retry sau mất mạng và hai thiết bị cùng xác nhận chỉ tạo một khoản thu, một lượt dịch vụ và một thông báo. Khóa và kiểm tra lại trạng thái của đơn và lịch cùng giao dịch với thay đổi. Ghi thu và hủy đồng thời phải có duy nhất một kết quả hợp lệ. | Application, ràng buộc duy nhất cho khoản thu tại quầy theo đơn |
+| BR-BKC-05 | Khi hủy lịch chưa thu hoặc đánh dấu khách không đến, hủy đơn kèm theo. Khi hủy từ phía đơn, hủy lịch trong cùng giao dịch, áp cùng quyền và hạn hủy lịch của khách ở cả hai lối vào. Lịch đã thu áp dụng chính sách hiện hành cho lịch có lượt đã mua. | Domain, Application |
+| BR-BKC-06 | Doanh thu ghi vào ngày thực thu theo `paidAtUtc`. Hoàn thành lịch khi chưa thu trả lỗi nghiệp vụ có thông báo hướng dẫn. Hành động thu, thanh toán online và hoàn tất do backend quyết định. | Payments, Care, báo cáo |
+
+### Hợp đồng backend cần bổ sung
+
+Đường dẫn dưới đây dùng tiền tố `/api/v1`. Các trường và mã lỗi ghi là mới là đề xuất cho backend trước khi nối FE.
+
+| Điểm vào | Hợp đồng đề xuất |
+| --- | --- |
+| `POST /me/appointments/book-now` (khách) | Mở rộng body hiện tại bằng `paymentMethod?: vnpay \| pay_at_spa` và `expectedTotal?: number` (web/app gửi giá đang hiển thị). Dùng lại `Idempotency-Key` và kết quả `{ appointment, order, created }` (201 lần đầu, 200 khi gửi lại). Cùng khóa với phương thức khác trả 409 `idempotency_conflict` (mới). Giá đã thay đổi trả 409 `order_total_changed` (mới), rollback trước khi giữ chỗ. |
+| `POST /appointments/{id}/collect-payment` (quyền `payment.collect`, mới) | Body rỗng. Trả 200 chi tiết lịch đã cập nhật khi thu thành công hoặc gửi lại cho cùng lịch đã thu. 401 chưa đăng nhập, 403 thiếu quyền, 404 `appointment_not_found`, 409 `counter_payment_unavailable` khi lịch/đơn không đủ điều kiện. |
+| Đọc lịch, đơn và checkout | Bổ sung phương thức, số tiền còn thu và trạng thái đơn vào projection trả cho màn cần hiển thị. Chi tiết quản lý có `canCollectPayment` tính theo quyền và trạng thái, dữ liệu giao dịch cho chủ spa có người thu và giờ thu. `isPayable` điều khiển nút VNPay. Booking preview phải cung cấp giá sau giảm cả khi thấp hơn ngưỡng VNPay. |
+| Tạo giao dịch online, hủy, đổi giờ và hoàn tất | API tạo VNPay từ chối đơn tại quầy với 409 `order_not_payable` kể cả khi gọi trực tiếp. Endpoint hủy/đổi giờ hiện có áp BR-BKC-05. Hoàn tất lịch chưa thu trả 409 `appointment_payment_required` (mới). |
+
+**Dữ liệu.** Đề xuất thêm `orders.payment_method`, cho phép `payment_due_at_utc` rỗng với đơn tại quầy và cập nhật các DTO/SQL đang so sánh hạn này. Dùng bảng `payments` hiện có, `provider = cash` cho khoản thu tiền mặt, lưu FK người thu và `paid_at_utc`, cho phép hạn giao dịch rỗng với khoản thu này. Tạo unique index có điều kiện cho khoản thu tiền mặt thành công theo đơn. Giữ lịch gắn `order_item_id` cả trước và sau thu. Dùng lại phần cấp quyền trong giao dịch thanh toán thành công, hỗ trợ gắn lượt với lịch `confirmed` và tách thông báo xác nhận lịch khỏi thông báo thu tiền. Cập nhật nguồn schema, migration, DTO và client sinh tài liệu theo quy ước repo khi triển khai. Không cần biến môi trường mới.
+
+### Giao diện web và mobile
+
+| Màn và vai trò | Hành động, trạng thái và dữ liệu |
+| --- | --- |
+| SCR-W13, khách, `/booking/new` | Đặt dịch vụ lẻ dùng nút **Tiếp tục**. Dialog cùng trang hiển thị dịch vụ, ngày giờ, nhân viên, tổng tiền sau giảm, lựa chọn phương thức. Với tại quầy dùng **Xác nhận đặt lịch**, với VNPay dùng **Đến VNPay** và hiện thời hạn giữ chỗ. Đóng dialog quay về đúng lựa chọn trước đó. |
+| SCR-M18 → SCR-M19b, khách, `/booking/new` → `/checkout` | Dùng checkout sẵn có ở chế độ đặt lịch. Hiển thị cùng dữ liệu, nhãn và hai lựa chọn như web. Khách có thể chỉnh mã khuyến mãi tại checkout. Gửi BookNow ở nút cuối. Với đơn tại quầy chuyển thẳng đến `/booking/success`. |
+| Thành công, danh sách và chi tiết lịch của khách, web `/booking/success`, `/my-bookings`; app SCR-M18b/M11/M12 | Từ dữ liệu API hiển thị riêng tình trạng lịch và khoản tiền phải thu. Ví dụ **Đã xác nhận lịch · Cần trả tại spa 650.000 đ**. Sau khi thu hiển thị **Đã thanh toán tại spa**. Hủy/no-show hiển thị trạng thái cuối. Đếm ngược, nút thử lại VNPay và lời nhắc trả online chỉ dành cho nhánh VNPay. |
+| SCR-W19/W37, SCR-M20a/M20b, đơn hàng khách/chủ spa | Các màn đơn hiện có hiển thị phương thức và số còn thu, chi tiết quản lý thêm người thu/giờ thu khi có. Dùng `isPayable` và `canCancel` của API. Mở lại checkout qua đường dẫn đơn cũng phải nhận đúng phương thức. |
+| SCR-W34/SCR-M31, chủ spa, `/owner/bookings` và `app/(owner)/bookings.tsx` | Dùng sheet chi tiết hiện có. Khi `canCollectPayment` đúng, hiển thị **Thu tiền tại quầy**. Hộp xác nhận có tên khách, dịch vụ, mã đơn, số thực thu và nút **Xác nhận đã thu**. Sau thành công hiển thị số đã thu và người thu. |
+| Chi tiết buổi của kỹ thuật viên, web và app | Với lịch chưa thu, giải thích **Cần thu tiền tại quầy trước khi hoàn tất buổi**. Tải lại lịch sau khi chủ spa thu cho phép hoàn tất theo quyền và điều kiện chăm sóc hiện tại. |
+
+**Dữ liệu và tương tác.** Mở dialog xem lại không gọi mutation. Dùng `appointmentsQueryKeys`, `availabilityQueryKeys`, `ordersQueryKeys` và query quản lý tương ứng. Sau đặt/hủy/đổi/thu làm mới lịch, giờ trống và đơn liên quan; sau thu làm mới cả quyền đã mua, lịch nhân viên và doanh thu trong cache của thiết bị. Khi mở lại màn trên thiết bị khác, lấy lại trạng thái từ API. Giữ bộ lọc, thứ tự, trang và tab hiện tại. Khóa nút trong khi gửi; khi mất phản hồi cho phép thử lại an toàn. Hiển thị skeleton lúc tải, lỗi đọc có **Thử lại**, danh sách trống dùng trạng thái rỗng hiện có. Web 320px dùng dialog một cột, hỗ trợ bàn phím và trả focus về **Tiếp tục**. App dùng nhóm lựa chọn có nhãn đọc màn hình, vùng chạm từ 48dp và nút cuối cuộn tới được.
+
+| Phản hồi từ API | Xử lý ở cả hai nền tảng |
+| --- | --- |
+| 409 `slot_unavailable`, `customer_busy`, `outside_work_schedule` | Quay lại chọn giờ, giữ ngày và dịch vụ, tải lại giờ trống. |
+| 400 `promotion_invalid`, `promotion_not_applicable`; 409 `order_total_changed` | Cho sửa mã hoặc tải lại giá, yêu cầu khách xác nhận lại số tiền. |
+| 400 `order_amount_too_small`, `slot_too_soon` riêng VNPay | Giải thích điều kiện VNPay và cho khách chọn trả tại spa nếu lịch còn hợp lệ. |
+| 409 `counter_payment_unavailable`, `appointment_payment_required`, `idempotency_conflict`, `order_not_payable` | Đọc lại lịch/đơn trước khi cho thao tác tiếp. Hiện nguyên nhân theo hành động, giữ nút hoàn tất khóa trong lúc chờ thu. |
+| 401, 403, 404 | Đăng nhập lại, hiển thị thiếu quyền hoặc lịch không còn khả dụng theo phản hồi thực tế. |
+
+### Kiểm thử nghiệm thu
+
+| Mã | Tình huống và kết quả mong đợi |
+| --- | --- |
+| BKC-T01 | Đặt lịch tại quầy cho ngày mai, chạy job sau hạn VNPay. Lịch vẫn chiếm chỗ và thu được đúng giá sau giảm. Hai khách tranh cùng chỗ chỉ có một lịch thành công. |
+| BKC-T02 | Thu thành công, thu đồng thời, retry sau mất phản hồi. Một giao dịch, một lượt đã gắn lịch, một thông báo đã thu. Đối chiếu doanh thu vào ngày thu, kỹ thuật viên hoàn tất được buổi. |
+| BKC-T03 | Hủy từ lịch, từ đơn, đổi lịch, no-show và hủy đồng thời với thu. Kiểm tra hạn hủy phía khách, trạng thái hai chiều, chỗ trống và quota khuyến mãi. |
+| BKC-T04 | Thu với khách/nhân viên thường/token hết hạn, gọi VNPay trên đơn tại quầy, hoàn tất trước thu. Đối chiếu 401/403/409 và xác nhận dữ liệu còn nhất quán. |
+| BKC-T05 | Client cũ, migration dữ liệu cũ, callback VNPay trễ, giá sau giảm 0 đ, giá dương dưới mức tối thiểu VNPay, đặt bằng lượt/gói và thanh toán kỳ. Chạy lại suite hiện có và `PersistenceModelTests`. |
+| BKC-UI-T01 | Trên web và app kiểm tra màn xem lại, sửa mã, đổi ý/quay lại, 0 đ, từng CTA, hộp thoại ở 320px và điều hướng bằng bàn phím/trình đọc màn hình. |
+| BKC-UI-T02 | Khách xem lịch và đơn từ liên kết trực tiếp ở các trạng thái chờ thu, đã thu, đã hủy. Kiểm tra tải/lỗi/rỗng/có dữ liệu, tab, bộ lọc và trang sau khi tải lại. |
+| BKC-UI-T03 | Chủ spa thu từ sheet trên cả hai nền tảng; nhân viên thường mở lịch chỉ thấy trạng thái. Kiểm tra lỗi quyền, xung đột chỗ, thay đổi giá và mất mạng khi gửi. |
+
+**Quyết định cần duyệt.** Mặc định đề xuất cho lần đầu là thu đủ bằng tiền mặt khi khách đến, chủ spa ghi nhận trên web hoặc app, kỹ thuật viên hoàn tất buổi sau khi thu. Nếu nghiệp vụ lễ tân cần được thu, cần chốt phạm vi xem lịch và ghi thu của nhân viên trước khi lập kế hoạch.
+
