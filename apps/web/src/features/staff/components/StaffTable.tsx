@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, PencilIcon, SparklesIcon, UserMinusIcon } from 'lucide-react';
 import type { StaffListItem } from '@spa/shared-types';
 import {
@@ -16,6 +16,7 @@ import { staffAccountBadge, staffWorkingBadge } from '../staffStatus';
 
 export interface StaffTableProps {
   data: readonly StaffListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -34,6 +35,7 @@ export interface StaffTableProps {
 
 export function StaffTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -54,6 +56,7 @@ export function StaffTable({
       {
         id: 'name',
         header: 'Nhân viên',
+        hideable: false,
         cell: (row) => {
           const initials = row.fullName
             .split(' ')
@@ -198,6 +201,9 @@ export function StaffTable({
       columns={columns}
       getRowId={(row) => row.id}
       caption="Danh sách nhân viên"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-staff' }}
+      stickyHeader
       page={page}
       isLoading={isLoading}
       isFetching={isFetching}

@@ -91,19 +91,22 @@ export function OwnerTreatmentsView() {
         className="border-b pb-4"
       />
 
-      <div className="space-y-4 pt-1">
-        <TreatmentFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          staffId={staffId}
-          onStaffIdChange={(id) => setFilter('staffId', id || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-        />
-
+      <div className="pt-1">
         <TreatmentTable
+          toolbar={
+            <TreatmentFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              staffId={staffId}
+              onStaffIdChange={(id) => setFilter('staffId', id || null)}
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void treatmentsQuery.refetch()}
+              isRefreshing={treatmentsQuery.isFetching && !treatmentsQuery.isLoading}
+            />
+          }
           data={treatmentsQuery.data?.items}
           page={
             treatmentsQuery.data

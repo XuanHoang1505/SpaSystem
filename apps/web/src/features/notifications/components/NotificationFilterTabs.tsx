@@ -1,4 +1,5 @@
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { NotificationType } from '@spa/shared-types';
+import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -6,9 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { notificationTypeLabels } from '../types';
-import type { NotificationType } from '@spa/shared-types';
 
 interface NotificationFilterTabsProps {
   unreadOnly: boolean;
@@ -35,36 +35,53 @@ export function NotificationFilterTabs({
   unreadCount,
 }: NotificationFilterTabsProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      {/* Tabs */}
-      <Tabs
-        value={unreadOnly ? 'unread' : 'all'}
-        onValueChange={(val) => onUnreadOnlyChange(val === 'unread')}
-        className="w-full sm:w-auto"
-      >
-        <TabsList className="grid grid-cols-2 w-full sm:w-auto">
-          <TabsTrigger value="all">Tất cả</TabsTrigger>
-          <TabsTrigger value="unread" className="flex items-center gap-1.5">
-            <span>Chưa đọc</span>
-            {unreadCount > 0 && (
-              <Badge
-                variant="secondary"
-                className="ml-1 text-[11px] px-1.5 py-0 h-4 min-w-4 flex items-center justify-center rounded-full"
-              >
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </Badge>
-            )}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+    <div className="flex flex-col gap-3 border-b sm:flex-row sm:items-end sm:justify-between">
+      <div role="group" aria-label="Lọc trạng thái đọc" className="flex gap-6">
+        <button
+          type="button"
+          aria-pressed={!unreadOnly}
+          onClick={() => onUnreadOnlyChange(false)}
+          className={cn(
+            '-mb-px border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+            !unreadOnly
+              ? 'border-primary font-semibold text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
+          Tất cả
+        </button>
 
-      {/* Type Filter */}
-      <div className="w-full sm:w-48">
+        <button
+          type="button"
+          aria-pressed={unreadOnly}
+          onClick={() => onUnreadOnlyChange(true)}
+          className={cn(
+            '-mb-px inline-flex items-center gap-1.5 border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+            unreadOnly
+              ? 'border-primary font-semibold text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <span>Chưa đọc</span>
+          {unreadCount > 0 && (
+            <Badge
+              variant="secondary"
+              className="flex h-4 min-w-4 items-center justify-center rounded-full px-1.5 py-0 text-[11px]"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </Badge>
+          )}
+        </button>
+      </div>
+
+      <div className="w-full pb-2 sm:w-48">
         <Select
           value={type ?? 'all'}
-          onValueChange={(val) => onTypeChange(val === 'all' ? undefined : (val as NotificationType))}
+          onValueChange={(val) =>
+            onTypeChange(val === 'all' ? undefined : (val as NotificationType))
+          }
         >
-          <SelectTrigger className="h-9 text-xs">
+          <SelectTrigger aria-label="Lọc theo loại thông báo" className="h-9 text-xs">
             <SelectValue placeholder="Lọc theo loại" />
           </SelectTrigger>
           <SelectContent>

@@ -65,7 +65,7 @@ export function OwnerAppointmentsView() {
     : null;
 
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
+    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
       <OrdersBreadcrumb
         trail={[
           { label: 'Trang chủ', to: '/' },
@@ -77,7 +77,7 @@ export function OwnerAppointmentsView() {
       <Tabs
         value={filters.view}
         onValueChange={(val) => filters.setView(val as OwnerAppointmentsViewMode)}
-        className="space-y-4"
+        className="space-y-6"
       >
         <PageHeader
           title="Lịch hẹn"
@@ -91,10 +91,15 @@ export function OwnerAppointmentsView() {
           }
         />
 
-        <OwnerAppointmentFilters filters={filters} />
-
         <TabsContent value="list" className="space-y-4 pt-1">
           <OwnerAppointmentsTable
+            toolbar={
+              <OwnerAppointmentFilters
+                filters={filters}
+                onRefresh={() => void query.refetch()}
+                isRefreshing={query.isFetching && !query.isLoading}
+              />
+            }
             data={query.data?.items}
             page={
               query.data
@@ -120,6 +125,11 @@ export function OwnerAppointmentsView() {
         </TabsContent>
 
         <TabsContent value="day" className="space-y-4 pt-1">
+          <OwnerAppointmentFilters
+            filters={filters}
+            onRefresh={() => void query.refetch()}
+            isRefreshing={query.isFetching && !query.isLoading}
+          />
           <DayCalendar
             date={filters.date}
             today={vietnamNow()}

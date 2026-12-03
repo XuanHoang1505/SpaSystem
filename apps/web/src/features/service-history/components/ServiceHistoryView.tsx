@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { EyeIcon, HistoryIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type { AppointmentStatus, ServiceHistoryItem } from '@spa/shared-types';
 import { AccountPage } from '@/components/layout/AccountLayout/AccountPage';
+import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
+import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
-import { DataTable } from '@/components/shared/DataTable/DataTable';
-import type { DataTableColumn } from '@/components/shared/DataTable/dataTable.types';
 import { Button } from '@/components/ui/button';
 import { OrderDetailSheet } from '@/features/orders';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -36,8 +37,14 @@ export function ServiceHistoryView() {
     [fromDate, toDate, spaServiceId, status],
   );
 
+  const isDateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
+  const hasFilters = Boolean(fromDate || toDate || spaServiceId || status);
+
   const { data, isLoading, isFetching, isError, refetch } = useServiceHistory({
-    ...filters,
+    fromDate: isDateRangeInvalid ? undefined : fromDate,
+    toDate: isDateRangeInvalid ? undefined : toDate,
+    spaServiceId,
+    status,
     pageNumber,
     pageSize,
   });
@@ -91,6 +98,7 @@ export function ServiceHistoryView() {
       {
         id: 'time',
         header: 'Thời gian',
+        hideable: false,
         cell: (row) => (
           <div className="space-y-0.5">
             <div className="font-medium text-foreground">{formatLocalDate(row.date)}</div>
@@ -137,25 +145,6 @@ export function ServiceHistoryView() {
           return <StatusBadge label={badge.label} tone={badge.tone} status={row.status} />;
         },
       },
-      {
-        id: 'actions',
-        header: '',
-        align: 'end',
-        cell: (row) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedAppointmentId(row.appointmentId);
-            }}
-            className="text-xs font-medium text-primary hover:text-primary/90"
-          >
-            Chi tiết
-          </Button>
-        ),
-      },
     ],
     [],
   );
@@ -168,25 +157,35 @@ export function ServiceHistoryView() {
         { label: 'Lịch sử sử dụng' },
       ]}
       title="Lịch sử sử dụng dịch vụ"
-      filters={
-        <ServiceHistoryFilterToolbar
-          filters={filters}
-          onChange={handleFilterChange}
-          onReset={handleResetFilters}
-        />
-      }
-      activeFilterCount={Object.values(filters).filter(Boolean).length}
     >
       <DataTable<ServiceHistoryItem>
         caption="Bảng lịch sử sử dụng dịch vụ"
         columns={columns}
         data={data?.items}
         getRowId={(row) => row.appointmentId}
+        toolbar={
+          <ServiceHistoryFilterToolbar
+            filters={filters}
+            onChange={handleFilterChange}
+            onReset={handleResetFilters}
+            onRefresh={() => void refetch()}
+            isRefreshing={isFetching && !isLoading}
+          />
+        }
+        columnSettings={{ storageKey: 'customer-service-history' }}
+        stickyHeader
         isLoading={isLoading}
         isFetching={isFetching}
         error={isError ? 'Không thể tải lịch sử sử dụng dịch vụ. Vui lòng thử lại.' : null}
         onRetry={() => refetch()}
         onRowClick={(row) => setSelectedAppointmentId(row.appointmentId)}
+        rowActions={(row) => [
+          {
+            label: 'Xem chi tiết',
+            icon: EyeIcon,
+            onSelect: () => setSelectedAppointmentId(row.appointmentId),
+          },
+        ]}
         page={
           data
             ? {
@@ -200,11 +199,26 @@ export function ServiceHistoryView() {
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
         empty={
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            {filters.fromDate || filters.toDate || filters.spaServiceId || filters.status
-              ? 'Không có lần sử dụng dịch vụ nào khớp với bộ lọc.'
-              : 'Bạn chưa có lịch sử sử dụng dịch vụ nào.'}
-          </div>
+          <EmptyState
+            icon={HistoryIcon}
+            title={
+              hasFilters
+                ? 'Không có lịch sử sử dụng phù hợp'
+                : 'Bạn chưa có lịch sử sử dụng dịch vụ nào'
+            }
+            description={
+              hasFilters
+                ? 'Thử thay đổi khoảng ngày, dịch vụ hoặc trạng thái.'
+                : 'Các buổi dịch vụ đã hoàn thành của bạn sẽ hiển thị tại đây.'
+            }
+            action={
+              hasFilters ? (
+                <Button variant="outline" size="sm" onClick={handleResetFilters}>
+                  Đặt lại bộ lọc
+                </Button>
+              ) : undefined
+            }
+          />
         }
       />
 

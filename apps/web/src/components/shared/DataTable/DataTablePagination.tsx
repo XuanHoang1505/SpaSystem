@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import type { DataTablePage } from './dataTable.types';
 
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
@@ -21,6 +22,7 @@ export interface DataTablePaginationProps extends DataTablePage {
   onPageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: readonly number[];
   disabled?: boolean;
+  className?: string;
 }
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
@@ -34,6 +36,7 @@ export function DataTablePagination({
   onPageSizeChange,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   disabled = false,
+  className,
 }: DataTablePaginationProps) {
   const lastPage = Math.max(totalPages, 1);
   const from = totalCount === 0 ? 0 : (pageNumber - 1) * pageSize + 1;
@@ -44,7 +47,10 @@ export function DataTablePagination({
   return (
     <nav
       aria-label="Phân trang"
-      className="flex flex-col-reverse items-center justify-between gap-3 px-1 py-3 text-sm sm:flex-row"
+      className={cn(
+        'flex flex-col-reverse items-center justify-between gap-3 px-1 py-3 text-sm sm:flex-row',
+        className,
+      )}
     >
       <p className="text-muted-foreground" aria-live="polite">
         Hiển thị {numberFormat.format(from)}–{numberFormat.format(to)} trong{' '}

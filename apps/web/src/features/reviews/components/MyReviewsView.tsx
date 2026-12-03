@@ -1,20 +1,15 @@
 import { useState } from 'react';
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  MessageSquareCheckIcon,
-  SparklesIcon,
-  StarIcon,
-} from 'lucide-react';
+import { ClockIcon, MessageSquareCheckIcon, SparklesIcon, StarIcon } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { MyReview, ReviewableProduct } from '@spa/shared-types';
-import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { AccountPage } from '@/components/layout/AccountLayout/AccountPage';
+import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
+import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
+import { SimplePager } from '@/components/shared/SimplePager/SimplePager';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 import { useMyReviewMutations } from '../hooks/useMyReviewMutations';
 import { useMyReviews } from '../hooks/useMyReviews';
 import { useReviewableProducts } from '../hooks/useReviewableProducts';
@@ -23,9 +18,19 @@ import { ReviewableProductCard } from './ReviewableProductCard';
 import { ReviewFormDialog, type ReviewDialogProduct } from './ReviewFormDialog';
 import { ReviewImageDialog } from './ReviewImageDialog';
 
+type ReviewsTab = 'pending' | 'reviewed';
+
+const parseTab = (value: string | null): ReviewsTab =>
+  value === 'reviewed' ? 'reviewed' : 'pending';
+const parsePage = (value: string | null) => {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+};
+
 export function MyReviewsView() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'reviewed'>('pending');
-  const [reviewedPage, setReviewedPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseTab(searchParams.get('tab'));
+  const reviewedPage = parsePage(searchParams.get('page'));
 
   // Dialog & preview states
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -33,10 +38,20 @@ export function MyReviewsView() {
   const [editingReview, setEditingReview] = useState<MyReview | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
+  const updateUrl = (next: { tab: ReviewsTab; page?: number }) => {
+    const params = new URLSearchParams();
+    if (next.tab === 'reviewed') {
+      params.set('tab', 'reviewed');
+      if (next.page && next.page > 1) params.set('page', String(next.page));
+    }
+    setSearchParams(params);
+  };
+
   // Data queries
   const {
     data: pendingProducts = [],
     isLoading: isLoadingPending,
+    isFetching: isFetchingPending,
     isError: isPendingError,
     refetch: refetchPending,
   } = useReviewableProducts();
@@ -44,6 +59,7 @@ export function MyReviewsView() {
   const {
     data: myReviewsPage,
     isLoading: isLoadingReviews,
+    isFetching: isFetchingReviews,
     isError: isReviewsError,
     refetch: refetchReviews,
   } = useMyReviews({ pageNumber: reviewedPage, pageSize: 10 });
@@ -106,7 +122,7 @@ export function MyReviewsView() {
           imageFile: values.imageFile,
         });
         toast.success('Cảm ơn bạn đã gửi đánh giá!');
-        setActiveTab('reviewed');
+        updateUrl({ tab: 'reviewed', page: 1 });
       }
       setIsDialogOpen(false);
     } catch (err: unknown) {
@@ -127,149 +143,133 @@ export function MyReviewsView() {
         { label: 'Đánh giá của tôi' },
       ]}
       title="Đánh giá của tôi"
-    >
-      <Tabs
-        value={activeTab}
-        onValueChange={(val) => setActiveTab(val as 'pending' | 'reviewed')}
-        className="w-full space-y-6"
-      >
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="pending" className="flex items-center gap-2">
+      toolbar={
+        <div role="group" aria-label="Nhóm đánh giá" className="flex gap-6 border-b">
+          <button
+            type="button"
+            aria-pressed={activeTab === 'pending'}
+            onClick={() => updateUrl({ tab: 'pending' })}
+            className={cn(
+              '-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+              activeTab === 'pending'
+                ? 'border-primary font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
             <ClockIcon className="size-4" aria-hidden="true" />
             <span>Chờ đánh giá</span>
             {pendingEligibleCount > 0 && (
-              <Badge variant="secondary" className="px-1.5 py-0 text-xs">
+              <Badge variant="secondary" className="h-5 px-1.5 py-0 text-xs">
                 {pendingEligibleCount}
               </Badge>
             )}
-          </TabsTrigger>
+          </button>
 
-          <TabsTrigger value="reviewed" className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={activeTab === 'reviewed'}
+            onClick={() => updateUrl({ tab: 'reviewed', page: 1 })}
+            className={cn(
+              '-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+              activeTab === 'reviewed'
+                ? 'border-primary font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
             <MessageSquareCheckIcon className="size-4" aria-hidden="true" />
             <span>Đã đánh giá</span>
             {totalReviewed > 0 && (
-              <Badge variant="secondary" className="px-1.5 py-0 text-xs">
+              <Badge variant="secondary" className="h-5 px-1.5 py-0 text-xs">
                 {totalReviewed}
               </Badge>
             )}
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Tab 1: Pending reviews */}
-        <TabsContent value="pending" className="space-y-4 focus-visible:outline-none">
-          {isLoadingPending ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="space-y-3 rounded-2xl border p-5">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="size-16 rounded-xl" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-5 w-48" />
-                    </div>
+          </button>
+        </div>
+      }
+    >
+      {activeTab === 'pending' ? (
+        isLoadingPending ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="space-y-3 rounded-2xl border p-5">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-16 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-5 w-48" />
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : isPendingError ? (
-            <div className="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center">
-              <p className="text-sm text-destructive">
-                Không thể tải danh sách dịch vụ chờ đánh giá.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => void refetchPending()}>
-                Thử lại
-              </Button>
-            </div>
-          ) : pendingProducts.length === 0 ? (
-            <EmptyState
-              icon={SparklesIcon}
-              title="Không có dịch vụ chờ đánh giá"
-              description="Sau khi hoàn thành buổi dịch vụ hoặc liệu trình, bạn có thể quay lại đây để chia sẻ trải nghiệm."
-            />
-          ) : (
-            <div className="space-y-3">
-              {pendingProducts.map((product) => (
-                <ReviewableProductCard
-                  key={`${product.productType}-${product.productId}`}
-                  product={product}
-                  onReviewClick={handleStartReview}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        {/* Tab 2: Submitted reviews */}
-        <TabsContent value="reviewed" className="space-y-4 focus-visible:outline-none">
-          {isLoadingReviews ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="space-y-3 rounded-2xl border p-5">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-5 w-24" />
-                    <Skeleton className="h-5 w-16" />
-                  </div>
-                  <Skeleton className="h-5 w-48" />
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-12 w-full" />
-                </div>
-              ))}
-            </div>
-          ) : isReviewsError ? (
-            <div className="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center">
-              <p className="text-sm text-destructive">Không thể tải danh sách đánh giá của bạn.</p>
-              <Button variant="outline" size="sm" onClick={() => void refetchReviews()}>
-                Thử lại
-              </Button>
-            </div>
-          ) : !myReviewsPage?.items || myReviewsPage.items.length === 0 ? (
-            <EmptyState
-              icon={StarIcon}
-              title="Bạn chưa có đánh giá nào"
-              description="Hãy chia sẻ cảm nhận về các dịch vụ đã trải nghiệm ở tab 'Chờ đánh giá'."
-            />
-          ) : (
-            <>
-              <div className="space-y-4">
-                {myReviewsPage.items.map((review) => (
-                  <MyReviewCard
-                    key={review.id}
-                    review={review}
-                    onEdit={handleEditReview}
-                    onImageClick={(url) => setPreviewImageUrl(url)}
-                  />
-                ))}
               </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 pt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={reviewedPage <= 1}
-                    onClick={() => setReviewedPage((p) => Math.max(1, p - 1))}
-                    aria-label="Trang trước"
-                  >
-                    <ChevronLeftIcon className="size-4" />
-                  </Button>
-                  <span className="text-sm text-muted-foreground">
-                    Trang {reviewedPage} / {totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={reviewedPage >= totalPages}
-                    onClick={() => setReviewedPage((p) => Math.min(totalPages, p + 1))}
-                    aria-label="Trang kế tiếp"
-                  >
-                    <ChevronRightIcon className="size-4" />
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </TabsContent>
-      </Tabs>
+            ))}
+          </div>
+        ) : isPendingError ? (
+          <ErrorState
+            title="Không thể tải danh sách dịch vụ chờ đánh giá"
+            message="Vui lòng kiểm tra kết nối mạng và thử lại."
+            onRetry={() => void refetchPending()}
+            retrying={isFetchingPending}
+          />
+        ) : pendingProducts.length === 0 ? (
+          <EmptyState
+            icon={SparklesIcon}
+            title="Không có dịch vụ chờ đánh giá"
+            description="Sau khi hoàn thành buổi dịch vụ hoặc liệu trình, bạn có thể quay lại đây để chia sẻ trải nghiệm."
+          />
+        ) : (
+          <div className="space-y-3">
+            {pendingProducts.map((product) => (
+              <ReviewableProductCard
+                key={`${product.productType}-${product.productId}`}
+                product={product}
+                onReviewClick={handleStartReview}
+              />
+            ))}
+          </div>
+        )
+      ) : isLoadingReviews ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="space-y-3 rounded-2xl border p-5">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-5 w-16" />
+              </div>
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : isReviewsError ? (
+        <ErrorState
+          title="Không thể tải danh sách đánh giá"
+          message="Vui lòng kiểm tra kết nối mạng và thử lại."
+          onRetry={() => void refetchReviews()}
+          retrying={isFetchingReviews}
+        />
+      ) : !myReviewsPage?.items || myReviewsPage.items.length === 0 ? (
+        <EmptyState
+          icon={StarIcon}
+          title="Bạn chưa có đánh giá nào"
+          description="Hãy chia sẻ cảm nhận về các dịch vụ đã trải nghiệm ở tab 'Chờ đánh giá'."
+        />
+      ) : (
+        <div className="space-y-4">
+          {myReviewsPage.items.map((review) => (
+            <MyReviewCard
+              key={review.id}
+              review={review}
+              onEdit={handleEditReview}
+              onImageClick={(url) => setPreviewImageUrl(url)}
+            />
+          ))}
+          <SimplePager
+            pageNumber={reviewedPage}
+            totalPages={totalPages}
+            onPageChange={(page) => updateUrl({ tab: 'reviewed', page })}
+          />
+        </div>
+      )}
 
       {/* Review Dialog (Create or Edit) */}
       <ReviewFormDialog

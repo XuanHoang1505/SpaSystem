@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
-import { AlertCircleIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { useMemo } from 'react';
+import { AlertCircleIcon, PlusIcon } from 'lucide-react';
 import type { PromotionStatus } from '@spa/shared-types';
+import {
+  DataTableDateRangeFilter,
+  DataTableToolbar,
+  type DataTableDateRangePreset,
+} from '@/components/shared/DataTable';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -11,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { addDays, vietnamNow } from '@/lib/formatting/vietnamTime';
 
 export interface PromotionFilterToolbarProps {
   search?: string;
@@ -21,9 +25,12 @@ export interface PromotionFilterToolbarProps {
   onFromDateChange: (date: string) => void;
   toDate: string;
   onToDateChange: (date: string) => void;
+  onDateRangeChange?: (fromDate: string, toDate: string) => void;
   hasFilters: boolean;
   onReset: () => void;
   onOpenCreate: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 export function PromotionFilterToolbar({
@@ -35,50 +42,55 @@ export function PromotionFilterToolbar({
   onFromDateChange,
   toDate,
   onToDateChange,
+  onDateRangeChange,
   hasFilters,
   onReset,
   onOpenCreate,
+  onRefresh,
+  isRefreshing = false,
 }: PromotionFilterToolbarProps) {
-  const [searchInput, setSearchInput] = useState(search);
-
-  useEffect(() => {
-    setSearchInput(search);
-  }, [search]);
-
-  useEffect(() => {
-    if (!onSearchChange) return;
-    const timer = setTimeout(() => {
-      if (searchInput !== search) {
-        onSearchChange(searchInput);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput, search, onSearchChange]);
-
   const isDateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          {/* Search box if enabled */}
-          {onSearchChange && (
-            <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
-              <SearchIcon
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                aria-label="Tìm kiếm khuyến mãi"
-                placeholder="Tìm mã hoặc mô tả..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="h-9 pl-9 text-sm"
-              />
-            </div>
-          )}
+  const presets = useMemo<readonly DataTableDateRangePreset[]>(() => {
+    const today = vietnamNow().date;
+    const monthStart = `${today.slice(0, 8)}01`;
+    return [
+      { id: 'today', label: 'Hôm nay', fromDate: today, toDate: today },
+      { id: 'thisMonth', label: 'Tháng này', fromDate: monthStart, toDate: today },
+      { id: 'next30', label: '30 ngày tới', fromDate: today, toDate: addDays(today, 29) },
+    ];
+  }, []);
 
-          {/* Status filter */}
+  const activeFilterCount = [
+    Boolean(search),
+    Boolean(status),
+    Boolean(fromDate || toDate),
+  ].filter(Boolean).length;
+
+  const handleDateChange = (next: { fromDate: string; toDate: string }) => {
+    if (onDateRangeChange) {
+      onDateRangeChange(next.fromDate, next.toDate);
+      return;
+    }
+    if (next.fromDate !== fromDate) onFromDateChange(next.fromDate);
+    if (next.toDate !== toDate) onToDateChange(next.toDate);
+  };
+
+  return (
+    <DataTableToolbar
+      search={
+        onSearchChange
+          ? {
+              value: search,
+              onChange: onSearchChange,
+              ariaLabel: 'Tìm kiếm khuyến mãi',
+              placeholder: 'Tìm mã hoặc mô tả...',
+              className: 'min-w-[180px]',
+            }
+          : undefined
+      }
+      filters={
+        <>
           <Select
             value={status || 'all'}
             onValueChange={(val) => onStatusChange(val === 'all' ? '' : (val as PromotionStatus))}
@@ -93,63 +105,41 @@ export function PromotionFilterToolbar({
             </SelectContent>
           </Select>
 
-          {/* From date */}
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="promotions-from-date" className="text-xs text-muted-foreground shrink-0">
-              Từ ngày
-            </Label>
-            <Input
-              id="promotions-from-date"
-              type="date"
-              value={fromDate}
-              onChange={(e) => onFromDateChange(e.target.value)}
-              className="h-9 w-[145px] text-xs"
-              aria-label="Từ ngày"
-            />
-          </div>
-
-          {/* To date */}
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="promotions-to-date" className="text-xs text-muted-foreground shrink-0">
-              Đến ngày
-            </Label>
-            <Input
-              id="promotions-to-date"
-              type="date"
-              value={toDate}
-              onChange={(e) => onToDateChange(e.target.value)}
-              className="h-9 w-[145px] text-xs"
-              aria-label="Đến ngày"
-            />
-          </div>
-
-          {/* Reset button */}
-          {hasFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onReset}
-              className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-              <span>Đặt lại</span>
-            </Button>
-          )}
-        </div>
-
-        {/* CTA create promotion */}
+          <DataTableDateRangeFilter
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={handleDateChange}
+            presets={presets}
+            placeholder="Thời gian áp dụng"
+            invalid={isDateRangeInvalid}
+            errorMessage={
+              isDateRangeInvalid ? 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.' : null
+            }
+            fromInputId="promotions-from-date"
+            toInputId="promotions-to-date"
+            ariaLabel="Chọn khoảng ngày áp dụng khuyến mãi"
+          />
+        </>
+      }
+      hasFilters={hasFilters}
+      activeFilterCount={activeFilterCount}
+      onReset={onReset}
+      onRefresh={onRefresh}
+      isRefreshing={isRefreshing}
+      actions={
         <Button onClick={onOpenCreate} className="h-9 gap-1.5 text-sm">
           <PlusIcon className="size-4" />
           <span>Tạo khuyến mãi</span>
         </Button>
-      </div>
-
-      {isDateRangeInvalid && (
-        <div className="flex items-center gap-1.5 text-xs text-destructive">
-          <AlertCircleIcon className="size-3.5" />
-          <span>Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.</span>
-        </div>
-      )}
-    </div>
+      }
+      validationMessage={
+        isDateRangeInvalid && (
+          <div className="flex items-center gap-1.5 text-xs text-destructive">
+            <AlertCircleIcon className="size-3.5" aria-hidden="true" />
+            <span>Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.</span>
+          </div>
+        )
+      }
+    />
   );
 }

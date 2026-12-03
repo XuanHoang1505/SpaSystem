@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon } from 'lucide-react';
 import type { AppointmentListItem } from '@spa/shared-types';
 import {
@@ -21,6 +21,7 @@ import {
 
 export interface OwnerAppointmentsTableProps {
   data: readonly AppointmentListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -37,6 +38,7 @@ export interface OwnerAppointmentsTableProps {
 
 export function OwnerAppointmentsTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -55,6 +57,7 @@ export function OwnerAppointmentsTable({
       {
         id: 'time',
         header: 'Thời gian',
+        hideable: false,
         cell: (row) => (
           <div className="flex flex-col">
             <span className="font-semibold">{formatLocalDate(row.date)}</span>
@@ -129,6 +132,9 @@ export function OwnerAppointmentsTable({
       data={data}
       getRowId={(row) => row.id}
       caption="Danh sách lịch hẹn"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-appointments' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

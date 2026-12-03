@@ -6,12 +6,14 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
   TableCaption,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -19,12 +21,21 @@ import {
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { cn } from '@/lib/utils';
+import { DataTableBulkActionBar } from './DataTableBulkActionBar';
+import { DataTableCellBoundary } from './DataTableCellBoundary';
+import { DataTableColumnsButton, DataTableColumnsDrawer } from './DataTableColumnsDrawer';
 import { DataTablePagination } from './DataTablePagination';
 import { DataTableRowActions } from './DataTableRowActions';
+import {
+  useColumnPreferences,
+  type UseColumnPreferencesResult,
+} from './useColumnPreferences';
 import type {
   DataTableColumn,
+  DataTableColumnSettingsConfig,
   DataTablePage,
   DataTableRowAction,
+  DataTableRowSelection,
   DataTableSort,
 } from './dataTable.types';
 
@@ -36,6 +47,18 @@ export interface DataTableProps<TData> {
   getRowId: (row: TData) => string;
   /** Tên bảng cho trình đọc màn hình. */
   caption: string;
+  /** Thanh công cụ phía trên bảng (thường dùng `DataTableToolbar`). */
+  toolbar?: ReactNode;
+  /** Bật drawer tùy chỉnh ẩn/hiện & thứ tự cột; truyền `{ storageKey }` để lưu `localStorage`. */
+  columnSettings?: boolean | DataTableColumnSettingsConfig;
+  /** Tùy chọn truyền state `useColumnPreferences` từ bên ngoài khi muốn tự đặt nút `Cột` (ví dụ trong `CardHeader`). */
+  columnPreferences?: UseColumnPreferencesResult<TData>;
+  /** Bật chọn nhiều dòng + thanh thao tác hàng loạt (tùy chọn). */
+  rowSelection?: DataTableRowSelection<TData>;
+  /** Ghim cố định phần tiêu đề cột `<thead>` khi cuộn dọc bảng nhiều dòng. */
+  stickyHeader?: boolean;
+  /** Chiều cao tối đa vùng cuộn khi bật `stickyHeader` (mặc định `max-h-[65vh]`). */
+  maxHeight?: string;
   /** Lần tải đầu, chưa có dữ liệu: hiện skeleton. */
   isLoading?: boolean;
   /** Đang tải lại khi đã có dữ liệu (đổi trang, lọc): giữ dữ liệu cũ, làm mờ. */
@@ -58,6 +81,7 @@ export interface DataTableProps<TData> {
   className?: string;
 }
 
+const SELECTION_COLUMN_ID = '__select';
 const ACTIONS_COLUMN_ID = '__actions';
 const alignClass = { start: 'text-left', center: 'text-center', end: 'text-right' } as const;
 // Viết đủ tên class để Tailwind quét được.
@@ -84,8 +108,9 @@ function useCardLayout() {
   return cards;
 }
 
-function columnClass<TData>(column: DataTableColumn<TData> | undefined) {
-  if (!column) return 'w-12 text-right';
+function columnClass<TData>(columnId: string, column: DataTableColumn<TData> | undefined) {
+  if (columnId === SELECTION_COLUMN_ID) return 'w-10 text-center';
+  if (columnId === ACTIONS_COLUMN_ID || !column) return 'w-12 text-right';
   return cn(
     alignClass[column.align ?? 'start'],
     column.hideBelow && hideBelowClass[column.hideBelow],
@@ -102,11 +127,25 @@ function nextSort(
   return current.sortDirection === 'asc' ? { sortBy: sortKey, sortDirection: 'desc' } : null;
 }
 
+function renderFooterContent<TData>(
+  column: DataTableColumn<TData>,
+  rows: readonly TData[],
+): ReactNode {
+  if (column.footer === undefined) return null;
+  return typeof column.footer === 'function' ? column.footer(rows) : column.footer;
+}
+
 export function DataTable<TData>({
   columns,
   data,
   getRowId,
   caption,
+  toolbar,
+  columnSettings,
+  columnPreferences,
+  rowSelection,
+  stickyHeader = false,
+  maxHeight = 'max-h-[65vh]',
   isLoading = false,
   isFetching = false,
   error,
@@ -123,20 +162,128 @@ export function DataTable<TData>({
   loadingRowCount,
   className,
 }: DataTableProps<TData>) {
+  const columnSettingsEnabled = Boolean(columnSettings) && !columnPreferences;
+  const columnSettingsConfig: DataTableColumnSettingsConfig | undefined =
+    typeof columnSettings === 'object' ? columnSettings : undefined;
+
+  const [columnsDrawerOpen, setColumnsDrawerOpen] = useState(false);
+
+  const internalColumnPrefs = useColumnPreferences({
+    columns,
+    storageKey: columnSettingsEnabled ? columnSettingsConfig?.storageKey : undefined,
+    schemaVersion: columnSettingsConfig?.schemaVersion,
+    sort,
+    onSortChange,
+  });
+
+  const columnPrefs = columnPreferences ?? internalColumnPrefs;
+  const activeColumns =
+    columnPreferences || columnSettingsEnabled ? columnPrefs.visibleColumns : columns;
+
   const columnsById = useMemo(
-    () => new Map(columns.map((column) => [column.id, column])),
-    [columns],
+    () => new Map(activeColumns.map((column) => [column.id, column])),
+    [activeColumns],
   );
+
+  const rows = useMemo(() => (data ? [...data] : []), [data]);
+
+  const selectedIdSet = useMemo(
+    () => new Set(rowSelection?.selectedRowIds ?? []),
+    [rowSelection?.selectedRowIds],
+  );
+
+  const selectableRows = useMemo(() => {
+    if (!rowSelection) return [];
+    const predicate = rowSelection.isRowSelectable;
+    return predicate ? rows.filter((row) => predicate(row)) : rows;
+  }, [rowSelection, rows]);
+
+  const allPageSelected =
+    selectableRows.length > 0 && selectableRows.every((row) => selectedIdSet.has(getRowId(row)));
+  const somePageSelected = selectableRows.some((row) => selectedIdSet.has(getRowId(row)));
+
+  const handleToggleAllPage = () => {
+    if (!rowSelection || selectableRows.length === 0) return;
+    const pageIds = selectableRows.map((row) => getRowId(row));
+    if (allPageSelected) {
+      const pageIdSet = new Set(pageIds);
+      rowSelection.onSelectedRowIdsChange(
+        rowSelection.selectedRowIds.filter((id) => !pageIdSet.has(id)),
+      );
+      return;
+    }
+    const merged = new Set(rowSelection.selectedRowIds);
+    for (const id of pageIds) merged.add(id);
+    rowSelection.onSelectedRowIdsChange(Array.from(merged));
+  };
+
+  const handleToggleRow = (rowId: string) => {
+    if (!rowSelection) return;
+    if (selectedIdSet.has(rowId)) {
+      rowSelection.onSelectedRowIdsChange(
+        rowSelection.selectedRowIds.filter((id) => id !== rowId),
+      );
+    } else {
+      rowSelection.onSelectedRowIdsChange([...rowSelection.selectedRowIds, rowId]);
+    }
+  };
+
+  const selectedRowsOnPage = useMemo(() => {
+    if (!rowSelection || rowSelection.selectedRowIds.length === 0) return [];
+    return rows.filter((row) => selectedIdSet.has(getRowId(row)));
+  }, [rowSelection, rows, selectedIdSet, getRowId]);
 
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<TData>();
-    const defs = columns.map((column) =>
+    const defs = activeColumns.map((column) =>
       helper.display({
         id: column.id,
         header: column.header,
         cell: (context) => column.cell(context.row.original),
       }),
     );
+
+    if (rowSelection) {
+      defs.unshift(
+        helper.display({
+          id: SELECTION_COLUMN_ID,
+          header: () => (
+            <div
+              className="flex items-center justify-center"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Checkbox
+                checked={allPageSelected ? true : somePageSelected ? 'indeterminate' : false}
+                disabled={selectableRows.length === 0}
+                aria-label="Chọn tất cả dòng trên trang này"
+                onCheckedChange={handleToggleAllPage}
+              />
+            </div>
+          ),
+          cell: (context) => {
+            const row = context.row.original;
+            const rowId = getRowId(row);
+            const selectable = rowSelection.isRowSelectable
+              ? rowSelection.isRowSelectable(row)
+              : true;
+            return (
+              <div
+                className="flex items-center justify-center"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <Checkbox
+                  checked={selectedIdSet.has(rowId)}
+                  disabled={!selectable}
+                  aria-label="Chọn dòng này"
+                  onCheckedChange={() => handleToggleRow(rowId)}
+                />
+              </div>
+            );
+          },
+        }),
+      );
+    }
+
     if (rowActions) {
       defs.push(
         helper.display({
@@ -152,9 +299,18 @@ export function DataTable<TData>({
       );
     }
     return defs;
-  }, [columns, rowActions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers derive from rowSelection, rows, and selectedIdSet.
+  }, [
+    activeColumns,
+    rowActions,
+    rowSelection,
+    allPageSelected,
+    somePageSelected,
+    selectableRows.length,
+    selectedIdSet,
+    getRowId,
+  ]);
 
-  const rows = useMemo(() => (data ? [...data] : []), [data]);
   const table = useReactTable({
     data: rows,
     columns: tableColumns,
@@ -171,6 +327,12 @@ export function DataTable<TData>({
   const showEmpty = !showSkeleton && !showError && rows.length === 0;
   const skeletonRows = loadingRowCount ?? Math.min(page?.pageSize ?? 5, 10);
 
+  const footerColumns = useMemo(
+    () => activeColumns.filter((column) => column.footer !== undefined),
+    [activeColumns],
+  );
+  const showFooter = footerColumns.length > 0 && !showSkeleton && !showError && rows.length > 0;
+
   const cardLayout = useCardLayout();
 
   const handleRowKeyDown = (event: KeyboardEvent<HTMLElement>, row: TData) => {
@@ -181,21 +343,66 @@ export function DataTable<TData>({
     }
   };
 
-  const pagination = page && onPageChange && !showError && (page.totalCount > 0 || !showEmpty) && (
-    <DataTablePagination
-      {...page}
-      onPageChange={onPageChange}
-      onPageSizeChange={onPageSizeChange}
-      pageSizeOptions={pageSizeOptions}
-      disabled={isLoading || isFetching}
+  const showPagination = Boolean(
+    page && onPageChange && !showError && (page.totalCount > 0 || !showEmpty),
+  );
+  const renderPagination = (paginationClassName?: string) =>
+    showPagination && page && onPageChange ? (
+      <DataTablePagination
+        {...page}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        pageSizeOptions={pageSizeOptions}
+        disabled={isLoading || isFetching}
+        className={paginationClassName}
+      />
+    ) : null;
+
+  const topBar = (toolbar || columnSettingsEnabled) && (
+    <div
+      className={cn(
+        'mb-3 flex flex-wrap items-start gap-2.5',
+        toolbar ? 'justify-between' : 'justify-end',
+      )}
+    >
+      {toolbar && <div className="min-w-0 flex-1">{toolbar}</div>}
+      {columnSettingsEnabled && (
+        <DataTableColumnsButton
+          visibleCount={columnPrefs.visibleCount}
+          totalCount={columnPrefs.totalCount}
+          isCustomized={columnPrefs.isCustomized}
+          onClick={() => setColumnsDrawerOpen(true)}
+        />
+      )}
+    </div>
+  );
+
+  const bulkActionBar = rowSelection && rowSelection.selectedRowIds.length > 0 && (
+    <DataTableBulkActionBar
+      selectedCount={rowSelection.selectedRowIds.length}
+      label={rowSelection.selectionLabel?.(rowSelection.selectedRowIds.length)}
+      actions={rowSelection.bulkActions?.(selectedRowsOnPage, rowSelection.selectedRowIds)}
+      onClear={() => rowSelection.onSelectedRowIdsChange([])}
+    />
+  );
+
+  const columnsDrawer = columnSettingsEnabled && (
+    <DataTableColumnsDrawer
+      open={columnsDrawerOpen}
+      onOpenChange={setColumnsDrawerOpen}
+      columns={columns}
+      preferences={columnPrefs.preferences}
+      onApply={columnPrefs.applyPreferences}
     />
   );
 
   if (cardLayout) {
     // Phone layout: the first column is the card title, the others are label/value pairs, actions sit top right.
-    const [titleColumn, ...detailColumns] = columns;
+    const [titleColumn, ...detailColumns] = activeColumns;
     return (
       <div className={cn('flex flex-col', className)}>
+        {topBar}
+        {bulkActionBar}
         <div
           aria-busy={isLoading || isFetching || undefined}
           className={cn('transition-opacity', isFetching && !showSkeleton && 'opacity-60')}
@@ -226,59 +433,124 @@ export function DataTable<TData>({
           )}
           {!showSkeleton && !showError && rows.length > 0 && (
             <ul className="space-y-3">
-              {rows.map((row) => (
-                <li
-                  key={getRowId(row)}
-                  tabIndex={onRowClick ? 0 : undefined}
-                  className={cn(
-                    'space-y-3 rounded-xl border bg-card p-4 shadow-2xs',
-                    onRowClick &&
-                      'cursor-pointer transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  )}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 text-sm">{titleColumn?.cell(row)}</div>
-                    {rowActions && (
-                      <div className="-mt-1 -mr-2 shrink-0">
-                        <DataTableRowActions row={row} actions={rowActions(row)} />
-                      </div>
+              {rows.map((row) => {
+                const rowId = getRowId(row);
+                const selected = selectedIdSet.has(rowId);
+                const selectable = rowSelection?.isRowSelectable
+                  ? rowSelection.isRowSelectable(row)
+                  : true;
+                return (
+                  <li
+                    key={rowId}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    data-state={selected ? 'selected' : undefined}
+                    className={cn(
+                      'space-y-3 rounded-xl border bg-card p-4 shadow-2xs',
+                      selected && 'border-primary/50 bg-primary/5',
+                      onRowClick &&
+                        'cursor-pointer transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     )}
-                  </div>
-                  {detailColumns.length > 0 && (
-                    <dl className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 gap-y-2 border-t pt-3 text-sm">
-                      {detailColumns.map((column) => (
-                        <div key={column.id} className="contents">
-                          <dt className="text-xs leading-5 text-muted-foreground">
-                            {column.header}
-                          </dt>
-                          <dd className="min-w-0 break-words">{column.cell(row)}</dd>
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      {rowSelection && (
+                        <div
+                          className="pt-0.5"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <Checkbox
+                            checked={selected}
+                            disabled={!selectable}
+                            aria-label="Chọn dòng này"
+                            onCheckedChange={() => handleToggleRow(rowId)}
+                          />
                         </div>
-                      ))}
-                    </dl>
-                  )}
-                </li>
-              ))}
+                      )}
+                      <div className="min-w-0 flex-1 text-sm">
+                        {titleColumn && (
+                          <DataTableCellBoundary
+                            resetKey={`${rowId}:${titleColumn.id}`}
+                            render={() => titleColumn.cell(row)}
+                          />
+                        )}
+                      </div>
+                      {rowActions && (
+                        <div className="-mt-1 -mr-2 shrink-0">
+                          <DataTableRowActions row={row} actions={rowActions(row)} />
+                        </div>
+                      )}
+                    </div>
+                    {detailColumns.length > 0 && (
+                      <dl className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 gap-y-2 border-t pt-3 text-sm">
+                        {detailColumns.map((column) => (
+                          <div key={column.id} className="contents">
+                            <dt className="text-xs leading-5 text-muted-foreground">
+                              {column.header}
+                            </dt>
+                            <dd className="min-w-0 break-words">
+                              <DataTableCellBoundary
+                                resetKey={`${rowId}:${column.id}`}
+                                render={() => column.cell(row)}
+                              />
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
+          {showFooter && (
+            <div
+              data-testid="data-table-footer-summary"
+              className="mt-3 rounded-xl border bg-muted/40 p-4"
+            >
+              <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Tổng kết
+              </p>
+              <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm font-medium">
+                {footerColumns.map((column) => (
+                  <div key={column.id} className="contents">
+                    <dt className="text-xs font-normal text-muted-foreground">{column.header}</dt>
+                    <dd className="min-w-0 break-words">
+                      <DataTableCellBoundary
+                        resetKey={`footer:${column.id}`}
+                        render={() => renderFooterContent(column, rows)}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
-        {pagination}
+        {renderPagination()}
+        {columnsDrawer}
       </div>
     );
   }
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <div
-        className={cn(
-          'overflow-hidden rounded-lg border bg-card transition-opacity',
-          isFetching && !showSkeleton && 'opacity-60',
-        )}
-      >
-        <Table aria-busy={isLoading || isFetching || undefined}>
+      {topBar}
+      {bulkActionBar}
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <div className={cn('transition-opacity', isFetching && !showSkeleton && 'opacity-60')}>
+          <Table
+            aria-busy={isLoading || isFetching || undefined}
+            containerClassName={stickyHeader ? cn('overflow-auto', maxHeight) : undefined}
+          >
           <TableCaption className="sr-only">{caption}</TableCaption>
-          <TableHeader className="bg-muted/50">
+          <TableHeader
+            className={cn(
+              'bg-muted/50',
+              stickyHeader &&
+                'sticky top-0 z-10 bg-muted/95 shadow-[inset_0_-1px_0_var(--border)] backdrop-blur-xs',
+            )}
+          >
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id} className="hover:bg-transparent">
                 {group.headers.map((header) => {
@@ -289,7 +561,10 @@ export function DataTable<TData>({
                   return (
                     <TableHead
                       key={header.id}
-                      className={cn('h-11 text-muted-foreground', columnClass(column))}
+                      className={cn(
+                        'h-11 text-muted-foreground',
+                        columnClass(header.column.id, column),
+                      )}
                       aria-sort={
                         sortKey
                           ? sorted === 'asc'
@@ -329,7 +604,10 @@ export function DataTable<TData>({
               Array.from({ length: skeletonRows }, (_, rowIndex) => (
                 <TableRow key={`skeleton-${rowIndex}`} data-testid="data-table-skeleton-row">
                   {table.getVisibleLeafColumns().map((column) => (
-                    <TableCell key={column.id} className={columnClass(columnsById.get(column.id))}>
+                    <TableCell
+                      key={column.id}
+                      className={columnClass(column.id, columnsById.get(column.id))}
+                    >
                       <Skeleton className="h-4 w-full max-w-40" />
                     </TableCell>
                   ))}
@@ -355,30 +633,75 @@ export function DataTable<TData>({
             )}
             {!showSkeleton &&
               !showError &&
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  tabIndex={onRowClick ? 0 : undefined}
-                  className={cn(onRowClick && 'cursor-pointer')}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                  onKeyDown={
-                    onRowClick ? (event) => handleRowKeyDown(event, row.original) : undefined
-                  }
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell
-                      key={cell.id}
-                      className={columnClass(columnsById.get(cell.column.id))}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
+              table.getRowModel().rows.map((row) => {
+                const selected = selectedIdSet.has(row.id);
+                return (
+                  <TableRow
+                    key={row.id}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    data-state={selected ? 'selected' : undefined}
+                    className={cn(onRowClick && 'cursor-pointer')}
+                    onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                    onKeyDown={
+                      onRowClick ? (event) => handleRowKeyDown(event, row.original) : undefined
+                    }
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const colId = cell.column.id;
+                      const isDataColumn =
+                        colId !== SELECTION_COLUMN_ID && colId !== ACTIONS_COLUMN_ID;
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={columnClass(colId, columnsById.get(colId))}
+                        >
+                          {isDataColumn ? (
+                            <DataTableCellBoundary
+                              resetKey={`${row.id}:${colId}`}
+                              render={() =>
+                                flexRender(cell.column.columnDef.cell, cell.getContext())
+                              }
+                            />
+                          ) : (
+                            flexRender(cell.column.columnDef.cell, cell.getContext())
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                );
+              })}
           </TableBody>
-        </Table>
+          {showFooter && (
+            <TableFooter>
+              <TableRow className="hover:bg-transparent">
+                {table.getVisibleLeafColumns().map((leafColumn) => {
+                  const column = columnsById.get(leafColumn.id);
+                  return (
+                    <TableCell
+                      key={`footer-${leafColumn.id}`}
+                      className={cn(
+                        'py-3 font-semibold text-foreground',
+                        columnClass(leafColumn.id, column),
+                      )}
+                    >
+                      {column && column.footer !== undefined && (
+                        <DataTableCellBoundary
+                          resetKey={`footer:${column.id}`}
+                          render={() => renderFooterContent(column, rows)}
+                        />
+                      )}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            </TableFooter>
+          )}
+          </Table>
+        </div>
+        {renderPagination('border-t bg-muted/20 px-4 py-2.5')}
       </div>
-      {pagination}
+      {columnsDrawer}
     </div>
   );
 }

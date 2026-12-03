@@ -163,6 +163,9 @@ export function ProfileCard({ user }: ProfileCardProps) {
                 readOnly
                 className="bg-muted text-muted-foreground"
               />
+              <p className="text-xs text-muted-foreground">
+                Liên hệ lễ tân nếu cần thay đổi số điện thoại nhận nhắc lịch.
+              </p>
             </div>
 
             <div className="space-y-2">
