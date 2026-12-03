@@ -20,6 +20,7 @@ export function OwnerPromotionsView() {
     setPageSize,
     getFilter,
     setFilter,
+    setFilters,
     resetFilters,
     hasFilters,
   } = useTableSearchParams({ defaultPageSize: 10 });
@@ -78,25 +79,31 @@ export function OwnerPromotionsView() {
         className="border-b pb-4"
       />
 
-      <div className="space-y-4 pt-1">
-        <PromotionFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          fromDate={fromDate}
-          onFromDateChange={(date) => setFilter('fromDate', date || null)}
-          toDate={toDate}
-          onToDateChange={(date) => setFilter('toDate', date || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-          onOpenCreate={() => {
-            setEditingPromotionId(null);
-            setFormOpen(true);
-          }}
-        />
-
+      <div className="pt-1">
         <PromotionTable
+          toolbar={
+            <PromotionFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              fromDate={fromDate}
+              onFromDateChange={(date) => setFilter('fromDate', date || null)}
+              toDate={toDate}
+              onToDateChange={(date) => setFilter('toDate', date || null)}
+              onDateRangeChange={(from, to) =>
+                setFilters({ fromDate: from || null, toDate: to || null })
+              }
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void promotionsQuery.refetch()}
+              isRefreshing={promotionsQuery.isFetching && !promotionsQuery.isLoading}
+              onOpenCreate={() => {
+                setEditingPromotionId(null);
+                setFormOpen(true);
+              }}
+            />
+          }
           data={promotionsQuery.data?.items}
           page={
             promotionsQuery.data

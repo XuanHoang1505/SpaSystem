@@ -78,24 +78,27 @@ export function OwnerServicesView() {
         className="border-b pb-4"
       />
 
-      <div className="space-y-4 pt-1">
-        <ServiceFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          categoryId={categoryId}
-          onCategoryIdChange={(catId) => setFilter('categoryId', catId || null)}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-          onOpenCreate={() => {
-            setEditingServiceId(null);
-            setFormOpen(true);
-          }}
-          onOpenCategories={() => setCategoriesOpen(true)}
-        />
-
+      <div className="pt-1">
         <ServiceTable
+          toolbar={
+            <ServiceFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              categoryId={categoryId}
+              onCategoryIdChange={(catId) => setFilter('categoryId', catId || null)}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void servicesQuery.refetch()}
+              isRefreshing={servicesQuery.isFetching && !servicesQuery.isLoading}
+              onOpenCreate={() => {
+                setEditingServiceId(null);
+                setFormOpen(true);
+              }}
+              onOpenCategories={() => setCategoriesOpen(true)}
+            />
+          }
           data={servicesQuery.data?.items}
           page={
             servicesQuery.data

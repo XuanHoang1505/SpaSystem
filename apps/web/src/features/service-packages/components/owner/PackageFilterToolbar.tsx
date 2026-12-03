@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
-import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import type { CatalogStatus } from '@spa/shared-types';
+import { DataTableToolbar } from '@/components/shared/DataTable';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -19,6 +18,8 @@ export interface PackageFilterToolbarProps {
   hasFilters: boolean;
   onReset: () => void;
   onOpenCreate: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 export function PackageFilterToolbar({
@@ -29,49 +30,25 @@ export function PackageFilterToolbar({
   hasFilters,
   onReset,
   onOpenCreate,
+  onRefresh,
+  isRefreshing = false,
 }: PackageFilterToolbarProps) {
-  const [searchInput, setSearchInput] = useState(search);
-
-  useEffect(() => {
-    setSearchInput(search);
-  }, [search]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (searchInput !== search) {
-        onSearchChange(searchInput);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput, search, onSearchChange]);
+  const activeFilterCount = [Boolean(search), Boolean(status)].filter(Boolean).length;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-1 flex-wrap items-center gap-2.5">
-        {/* Search */}
-        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-          <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Tìm kiếm gói dịch vụ"
-            placeholder="Tìm tên gói dịch vụ..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="h-9 pl-9 text-sm"
-          />
-        </div>
-
-        {/* Status filter */}
+    <DataTableToolbar
+      search={{
+        value: search,
+        onChange: onSearchChange,
+        ariaLabel: 'Tìm kiếm gói dịch vụ',
+        placeholder: 'Tìm tên gói dịch vụ...',
+      }}
+      filters={
         <Select
           value={status || 'all'}
           onValueChange={(val) => onStatusChange(val === 'all' ? '' : (val as CatalogStatus))}
         >
-          <SelectTrigger
-            className="h-9 w-[160px] text-sm"
-            aria-label="Lọc theo trạng thái"
-          >
+          <SelectTrigger className="h-9 w-[160px] text-sm" aria-label="Lọc theo trạng thái">
             <SelectValue placeholder="Tất cả trạng thái" />
           </SelectTrigger>
           <SelectContent>
@@ -80,32 +57,18 @@ export function PackageFilterToolbar({
             <SelectItem value="discontinued">Ngừng bán</SelectItem>
           </SelectContent>
         </Select>
-
-        {/* Reset button */}
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <XIcon className="size-3.5" />
-            Đặt lại
-          </Button>
-        )}
-      </div>
-
-      {/* Action buttons */}
-      <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          onClick={onOpenCreate}
-          className="h-9 gap-1.5 text-sm"
-        >
+      }
+      hasFilters={hasFilters}
+      activeFilterCount={activeFilterCount}
+      onReset={onReset}
+      onRefresh={onRefresh}
+      isRefreshing={isRefreshing}
+      actions={
+        <Button size="sm" onClick={onOpenCreate} className="h-9 gap-1.5 text-sm">
           <PlusIcon className="size-4" />
           Tạo gói dịch vụ
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 }

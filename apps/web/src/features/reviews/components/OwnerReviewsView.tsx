@@ -32,6 +32,7 @@ export function OwnerReviewsView() {
     setPageSize,
     getFilter,
     setFilter,
+    setFilters,
     resetFilters,
     hasFilters,
   } = useTableSearchParams({ defaultPageSize: 10 });
@@ -162,23 +163,27 @@ export function OwnerReviewsView() {
         className="border-b pb-4"
       />
 
-      <div className="space-y-4 pt-1">
-        <OwnerReviewFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          rating={rating}
-          onRatingChange={(r) => setFilter('rating', r || null)}
-          productType={productType}
-          onProductTypeChange={(pt) => setFilter('productType', pt || null)}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          hasReply={hasReply}
-          onHasReplyChange={(hr) => setFilter('hasReply', hr || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-        />
-
+      <div className="pt-1">
         <OwnerReviewsDataTable
+          toolbar={
+            <OwnerReviewFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              rating={rating}
+              onRatingChange={(r) => setFilter('rating', r || null)}
+              productType={productType}
+              onProductTypeChange={(pt) => setFilter('productType', pt || null)}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              hasReply={hasReply}
+              onHasReplyChange={(hr) => setFilter('hasReply', hr || null)}
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onClearSecondary={() => setFilters({ rating: null, productType: null })}
+              onRefresh={() => void reviewsQuery.refetch()}
+              isRefreshing={reviewsQuery.isFetching && !reviewsQuery.isLoading}
+            />
+          }
           data={reviewsQuery.data?.items}
           page={
             reviewsQuery.data

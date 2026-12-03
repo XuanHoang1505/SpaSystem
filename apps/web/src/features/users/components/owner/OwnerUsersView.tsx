@@ -78,18 +78,22 @@ export function OwnerUsersView() {
         description="Tìm, xem và cập nhật tài khoản khách hàng, nhân viên, chủ spa. Khóa tài khoản sẽ đăng xuất người đó khỏi mọi thiết bị."
         className="border-b pb-4"
       />
-      <div className="space-y-4">
-        <UserFilterToolbar
-          search={search}
-          onSearchChange={table.setSearch}
-          role={role ?? ''}
-          onRoleChange={(value) => setFilter('role', value || null)}
-          status={status ?? ''}
-          onStatusChange={(value) => setFilter('status', value || null)}
-          hasFilters={table.hasFilters}
-          onReset={table.resetFilters}
-        />
+      <div>
         <UserTable
+          toolbar={
+            <UserFilterToolbar
+              search={search}
+              onSearchChange={table.setSearch}
+              role={role ?? ''}
+              onRoleChange={(value) => setFilter('role', value || null)}
+              status={status ?? ''}
+              onStatusChange={(value) => setFilter('status', value || null)}
+              hasFilters={table.hasFilters}
+              onReset={table.resetFilters}
+              onRefresh={() => void users.refetch()}
+              isRefreshing={users.isFetching && !users.isLoading}
+            />
+          }
           data={data?.items}
           page={
             data

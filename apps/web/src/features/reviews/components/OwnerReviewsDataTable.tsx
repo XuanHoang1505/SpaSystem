@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -28,6 +28,7 @@ import {
 
 export interface OwnerReviewsDataTableProps {
   data: readonly OwnerReview[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -47,6 +48,7 @@ export interface OwnerReviewsDataTableProps {
 
 export function OwnerReviewsDataTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -68,6 +70,7 @@ export function OwnerReviewsDataTable({
       {
         id: 'customer',
         header: 'Khách hàng',
+        hideable: false,
         className: 'min-w-[180px]',
         cell: (row) => (
           <div className="flex items-center gap-3">
@@ -264,6 +267,9 @@ export function OwnerReviewsDataTable({
       data={data}
       getRowId={(row) => row.id}
       caption="Danh sách đánh giá từ khách hàng"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-reviews' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

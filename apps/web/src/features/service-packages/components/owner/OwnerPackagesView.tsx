@@ -73,21 +73,24 @@ export function OwnerPackagesView() {
         className="border-b pb-4"
       />
 
-      <div className="space-y-4 pt-1">
-        <PackageFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-          onOpenCreate={() => {
-            setEditingPackageId(null);
-            setFormOpen(true);
-          }}
-        />
-
+      <div className="pt-1">
         <PackageTable
+          toolbar={
+            <PackageFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void packagesQuery.refetch()}
+              isRefreshing={packagesQuery.isFetching && !packagesQuery.isLoading}
+              onOpenCreate={() => {
+                setEditingPackageId(null);
+                setFormOpen(true);
+              }}
+            />
+          }
           data={packagesQuery.data?.items}
           page={
             packagesQuery.data

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, ImageIcon, PencilIcon, PowerIcon, SparklesIcon } from 'lucide-react';
 import type { ServiceListItem } from '@spa/shared-types';
 import {
@@ -15,6 +15,7 @@ import { catalogStatusBadge } from '../../catalogStatus';
 
 export interface ServiceTableProps {
   data: readonly ServiceListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -33,6 +34,7 @@ export interface ServiceTableProps {
 
 export function ServiceTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -73,6 +75,7 @@ export function ServiceTable({
       {
         id: 'name',
         header: 'Tên dịch vụ',
+        hideable: false,
         cell: (row) => (
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{row.name}</span>
@@ -165,6 +168,9 @@ export function ServiceTable({
       columns={columns}
       getRowId={(row) => row.id}
       caption="Danh sách dịch vụ spa"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-services' }}
+      stickyHeader
       page={page}
       isLoading={isLoading}
       isFetching={isFetching}

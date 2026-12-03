@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, LockIcon, LockOpenIcon, PencilIcon } from 'lucide-react';
 import type { UserListItem } from '@spa/shared-types';
 import {
@@ -33,6 +33,7 @@ export function statusActionFor(
 
 export function UserTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -46,6 +47,7 @@ export function UserTable({
   onAction,
 }: {
   data: readonly UserListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -63,6 +65,7 @@ export function UserTable({
       {
         id: 'account',
         header: 'Tài khoản',
+        hideable: false,
         cell: (row) => (
           <div className="flex min-w-0 items-center gap-3">
             <UserAvatar fullName={row.fullName} avatarUrl={row.avatarUrl} />
@@ -133,6 +136,9 @@ export function UserTable({
       data={data}
       getRowId={(row) => row.id}
       caption="Danh sách tài khoản"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-users' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

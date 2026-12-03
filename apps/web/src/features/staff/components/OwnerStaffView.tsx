@@ -214,19 +214,22 @@ export function OwnerStaffView() {
         />
 
         {/* Tab Staff Management (UC-SPA-22) */}
-        <TabsContent value="staff" className="space-y-4 pt-1">
-          <StaffFilterToolbar
-            search={search}
-            onSearchChange={(val) => updateStaffFilter('search', val)}
-            status={status}
-            onStatusChange={(val) => updateStaffFilter('status', val)}
-            spaServiceId={spaServiceId}
-            onSpaServiceIdChange={(val) => updateStaffFilter('spaServiceId', val)}
-            onReset={handleResetStaffFilters}
-            onOpenCreate={() => setCreateStaffOpen(true)}
-          />
-
+        <TabsContent value="staff" className="pt-1">
           <StaffTable
+            toolbar={
+              <StaffFilterToolbar
+                search={search}
+                onSearchChange={(val) => updateStaffFilter('search', val)}
+                status={status}
+                onStatusChange={(val) => updateStaffFilter('status', val)}
+                spaServiceId={spaServiceId}
+                onSpaServiceIdChange={(val) => updateStaffFilter('spaServiceId', val)}
+                onReset={handleResetStaffFilters}
+                onRefresh={() => void staffListQuery.refetch()}
+                isRefreshing={staffListQuery.isFetching && !staffListQuery.isLoading}
+                onOpenCreate={() => setCreateStaffOpen(true)}
+              />
+            }
             data={staffListQuery.data?.items}
             page={
               staffListQuery.data
@@ -265,6 +268,17 @@ export function OwnerStaffView() {
             onStaffMemberIdChange={(id) => updateScheduleFilter('scheduleStaff', id)}
             status={scheduleStatus}
             onStatusChange={(st) => updateScheduleFilter('scheduleStatus', st)}
+            onResetFilters={() =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.delete('scheduleStaff');
+                  next.delete('scheduleStatus');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
             onOpenCreateShift={() => {
               setCreateShiftDefaultDate(undefined);
               setCreateShiftOpen(true);

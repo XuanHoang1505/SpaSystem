@@ -23,7 +23,7 @@ const trail = [
 /** SCR-W37: the owner searches, filters and sorts orders on the server (UC-SPA-13). */
 export function OwnerOrdersView() {
   const table = useTableSearchParams({ defaultPageSize: 10, defaultSort: DEFAULT_SORT });
-  const { pageNumber, pageSize, search, sort, getFilter, setFilter, setPage } = table;
+  const { pageNumber, pageSize, search, sort, getFilter, setFilter, setFilters, setPage } = table;
   const status = toOrderStatus(getFilter('status')) ?? '';
   const fromDate = getFilter('fromDate');
   const toDate = getFilter('toDate');
@@ -63,21 +63,28 @@ export function OwnerOrdersView() {
         description="Tìm đơn theo mã hoặc khách hàng, xem các lần thanh toán và hủy đơn chưa thanh toán."
         className="border-b pb-4"
       />
-      <div className="space-y-4">
-        <OrderFilterToolbar
-          search={search}
-          onSearchChange={table.setSearch}
-          status={status}
-          onStatusChange={(value) => setFilter('status', value || null)}
-          fromDate={fromDate}
-          onFromDateChange={(value) => setFilter('fromDate', value || null)}
-          toDate={toDate}
-          onToDateChange={(value) => setFilter('toDate', value || null)}
-          dateRangeInvalid={dateRangeInvalid}
-          hasFilters={table.hasFilters}
-          onReset={table.resetFilters}
-        />
+      <div>
         <OrderTable
+          toolbar={
+            <OrderFilterToolbar
+              search={search}
+              onSearchChange={table.setSearch}
+              status={status}
+              onStatusChange={(value) => setFilter('status', value || null)}
+              fromDate={fromDate}
+              onFromDateChange={(value) => setFilter('fromDate', value || null)}
+              toDate={toDate}
+              onToDateChange={(value) => setFilter('toDate', value || null)}
+              onDateRangeChange={(from, to) =>
+                setFilters({ fromDate: from || null, toDate: to || null })
+              }
+              dateRangeInvalid={dateRangeInvalid}
+              hasFilters={table.hasFilters}
+              onReset={table.resetFilters}
+              onRefresh={() => void orders.refetch()}
+              isRefreshing={orders.isFetching && !orders.isLoading}
+            />
+          }
           data={data?.items}
           page={
             data

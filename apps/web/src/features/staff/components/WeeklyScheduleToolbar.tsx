@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon, LayersIcon, PlusIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, LayersIcon, PlusIcon, XIcon } from 'lucide-react';
 import type { WorkScheduleStatus } from '@spa/shared-types';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +21,7 @@ export interface WeeklyScheduleToolbarProps {
   onStaffMemberIdChange: (id: string) => void;
   status: WorkScheduleStatus | '';
   onStatusChange: (status: WorkScheduleStatus | '') => void;
+  onResetFilters?: () => void;
   onOpenCreateShift: () => void;
   onOpenCreateBatch: () => void;
 }
@@ -35,11 +36,13 @@ export function WeeklyScheduleToolbar({
   onStaffMemberIdChange,
   status,
   onStatusChange,
+  onResetFilters,
   onOpenCreateShift,
   onOpenCreateBatch,
 }: WeeklyScheduleToolbarProps) {
   const staffQuery = useWorkingStaff();
   const staffMembers = staffQuery.data?.items ?? [];
+  const activeFilterCount = [Boolean(staffMemberId), Boolean(status)].filter(Boolean).length;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,6 +113,22 @@ export function WeeklyScheduleToolbar({
             <SelectItem value="cancelled">Đã hủy</SelectItem>
           </SelectContent>
         </Select>
+
+        {activeFilterCount > 0 && onResetFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onResetFilters}
+            className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <XIcon className="size-3.5" aria-hidden="true" />
+            <span>Đặt lại</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground">
+              {activeFilterCount}
+            </span>
+          </Button>
+        )}
       </div>
 
       {/* Action Buttons */}
