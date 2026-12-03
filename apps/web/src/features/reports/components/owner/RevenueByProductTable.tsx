@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { PackageIcon, ShoppingBagIcon, SparklesIcon } from 'lucide-react';
 import type { ProductRevenueDto } from '@spa/shared-types';
 import {
   DataTable,
+  DataTableColumnsButton,
+  DataTableColumnsDrawer,
+  useColumnPreferences,
   type DataTableColumn,
 } from '@/components/shared/DataTable';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
@@ -47,6 +50,7 @@ export function RevenueByProductTable({
       {
         id: 'rank',
         header: '#',
+        hideable: false,
         className: 'w-14 text-center',
         cell: (row) => {
           const index = data.indexOf(row);
@@ -102,6 +106,7 @@ export function RevenueByProductTable({
       {
         id: 'productName',
         header: 'Tên sản phẩm',
+        hideable: false,
         cell: (row) => (
           <div className="flex flex-col">
             <span className="font-semibold text-foreground text-sm leading-snug">
@@ -112,6 +117,7 @@ export function RevenueByProductTable({
             </span>
           </div>
         ),
+        footer: 'Tổng cộng',
       },
       {
         id: 'productType',
@@ -133,6 +139,7 @@ export function RevenueByProductTable({
             <span className="text-xs font-normal text-muted-foreground">lượt</span>
           </div>
         ),
+        footer: (rows) => `${formatNumber(rows.reduce((sum, row) => sum + row.quantity, 0))} lượt`,
       },
       {
         id: 'revenue',
@@ -150,6 +157,11 @@ export function RevenueByProductTable({
             </div>
           );
         },
+        footer: (rows) => (
+          <span className="font-heading font-bold text-foreground">
+            {formatCurrency(rows.reduce((sum, row) => sum + row.revenue, 0))}
+          </span>
+        ),
       },
       {
         id: 'sharePercent',
@@ -172,15 +184,26 @@ export function RevenueByProductTable({
             </div>
           );
         },
+        footer: (rows) => (
+          <span className="font-mono text-xs font-semibold">
+            {formatSharePercent(rows.reduce((sum, row) => sum + row.sharePercent, 0))}
+          </span>
+        ),
       },
     ],
     [data, imageMap],
   );
 
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const columnPrefs = useColumnPreferences({
+    columns,
+    storageKey: 'owner-revenue-by-product',
+  });
+
   return (
     <Card className="rounded-xl border border-border/70 bg-card shadow-xs overflow-hidden p-0">
-      <CardHeader className="border-b border-border/40 bg-muted/15 pt-3">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="border-b border-border/40 bg-muted/15 px-5 py-4 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary shadow-2xs shrink-0">
               <ShoppingBagIcon className="size-5" />
@@ -191,6 +214,12 @@ export function RevenueByProductTable({
               </CardTitle>
             </div>
           </div>
+          <DataTableColumnsButton
+            visibleCount={columnPrefs.visibleCount}
+            totalCount={columnPrefs.totalCount}
+            isCustomized={columnPrefs.isCustomized}
+            onClick={() => setColumnsOpen(true)}
+          />
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -199,7 +228,10 @@ export function RevenueByProductTable({
           data={data}
           getRowId={(row: ProductRevenueDto) => `${row.productType}-${row.productId}`}
           caption="Top sản phẩm có doanh thu cao nhất"
+          columnPreferences={columnPrefs}
+          stickyHeader
           isLoading={isLoading}
+          className="[&>div]:rounded-none [&>div]:border-0"
           empty={
             <EmptyState
               title="Chưa có dữ liệu sản phẩm"
@@ -208,6 +240,13 @@ export function RevenueByProductTable({
           }
         />
       </CardContent>
+      <DataTableColumnsDrawer
+        open={columnsOpen}
+        onOpenChange={setColumnsOpen}
+        columns={columns}
+        preferences={columnPrefs.preferences}
+        onApply={columnPrefs.applyPreferences}
+      />
     </Card>
   );
 }
