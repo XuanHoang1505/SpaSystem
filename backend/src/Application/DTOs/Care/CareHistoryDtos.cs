@@ -23,4 +23,7 @@ public sealed record CareHistoryItemDto(
     AppointmentServiceDto Service,
     TreatmentSessionRefDto? TreatmentSession,
     bool HasAllergies,
-    Guid? SkinProfileId);
+    Guid? SkinProfileId)
+{
+    public int ProductCount { get; init; }
+}

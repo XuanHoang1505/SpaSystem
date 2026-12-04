@@ -1,3 +1,4 @@
+using NhuNguyetSpa.Application.DTOs.Care;
 using NhuNguyetSpa.Application.DTOs.Purchases;
 using NhuNguyetSpa.Domain.Enums;
 
@@ -52,7 +53,10 @@ public sealed record TreatmentSessionDto(
     TreatmentSessionStatus Status,
     string? Note,
     DateTime? CompletedAtUtc,
-    SessionAppointmentDto? Appointment);
+    SessionAppointmentDto? Appointment)
+{
+    public IReadOnlyList<AppointmentProductSummaryDto> ProductsUsed { get; init; } = [];
+}
 
 public sealed record TreatmentSkinProfileDto(
     Guid Id,

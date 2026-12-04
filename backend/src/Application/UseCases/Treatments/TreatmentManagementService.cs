@@ -40,15 +40,18 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
     private readonly IValidator<TreatmentReasonRequest> _reasonValidator;
     private readonly INotificationPublisher _notifications;
     private readonly IOrderRepository _orders;
+    private readonly IAppointmentProductRepository _appointmentProducts;
 
     public TreatmentManagementService(ITreatmentRepository treatments, IPurchaseRepository purchases, IAppointmentRepository appointments,
         IStaffMemberRepository staffMembers, IUnitOfWork unitOfWork, ICurrentUserService currentUser, IDateTimeProvider clock,
         IOptions<TreatmentsOptions> options, IValidator<PagedQuery> pagingValidator, IValidator<TreatmentListQuery> listValidator,
         IValidator<UpdateTreatmentPlanRequest> updateValidator, IValidator<UpdateTreatmentSessionRequest> sessionValidator,
-        IValidator<TreatmentReasonRequest> reasonValidator, INotificationPublisher notifications, IOrderRepository orders)
+        IValidator<TreatmentReasonRequest> reasonValidator, INotificationPublisher notifications, IOrderRepository orders,
+        IAppointmentProductRepository appointmentProducts)
     {
         _notifications = notifications;
         _orders = orders;
+        _appointmentProducts = appointmentProducts;
         _treatments = treatments;
         _purchases = purchases;
         _appointments = appointments;
@@ -271,9 +274,24 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
         var hasAllergies = await _treatments.HasAllergiesAsync(plan.Customer.Id, cancellationToken);
         var bySession = sessions.ToDictionary(session => session.Id);
 
-        var sessionDtos = sessions.Select(session => new TreatmentSessionDto(
-            session.Id, session.SequenceNumber, session.SpaServiceId, session.ServiceName, session.DurationMinutes, session.Status, session.Note,
-            session.CompletedAtUtc, ToAppointment(CurrentVisit(visits, session.Id)))).ToList();
+        var visitAppointmentIds = visits.Select(visit => visit.AppointmentId).Distinct().ToList();
+        var productsByAppointment = visitAppointmentIds.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<DTOs.Care.AppointmentProductSummaryDto>>()
+            : await _appointmentProducts.GetSummariesByAppointmentIdsAsync(visitAppointmentIds, cancellationToken);
+
+        var sessionDtos = sessions.Select(session =>
+        {
+            var currentVisit = CurrentVisit(visits, session.Id);
+            var productsUsed = currentVisit is not null && productsByAppointment.TryGetValue(currentVisit.AppointmentId, out var list)
+                ? list
+                : [];
+            return new TreatmentSessionDto(
+                session.Id, session.SequenceNumber, session.SpaServiceId, session.ServiceName, session.DurationMinutes, session.Status, session.Note,
+                session.CompletedAtUtc, ToAppointment(currentVisit))
+            {
+                ProductsUsed = productsUsed,
+            };
+        }).ToList();
         var careHistory = visits
             .Where(visit => visit.Status is AppointmentStatus.Completed or AppointmentStatus.NoShow && bySession.ContainsKey(visit.TreatmentSessionId))
             .Select(visit =>

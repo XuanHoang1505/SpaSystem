@@ -15,6 +15,7 @@ using NhuNguyetSpa.Infrastructure.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Reports;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.CareProducts;
 using NhuNguyetSpa.Application.Interfaces.Storage;
 using NhuNguyetSpa.Application.UseCases.Staff;
 using NhuNguyetSpa.Infrastructure.Common;
@@ -24,6 +25,7 @@ using NhuNguyetSpa.Infrastructure.Persistence.Interceptors;
 using NhuNguyetSpa.Infrastructure.Persistence.Seeds;
 using NhuNguyetSpa.Infrastructure.Reports;
 using NhuNguyetSpa.Infrastructure.Repositories;
+using NhuNguyetSpa.Infrastructure.Services.CareProducts;
 using NhuNguyetSpa.Infrastructure.Storage;
 
 namespace NhuNguyetSpa.Infrastructure;
@@ -71,6 +73,9 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseRepository, PurchaseRepository>();
         services.AddScoped<ITreatmentRepository, TreatmentRepository>();
         services.AddScoped<ISkinProfileRepository, SkinProfileRepository>();
+        services.AddScoped<ICareProductRepository, CareProductRepository>();
+        services.AddScoped<IAppointmentProductRepository, AppointmentProductRepository>();
+        services.AddSingleton<ICareProductExcelCodec, ClosedXmlCareProductExcelCodec>();
         services.AddScoped<IStaffCertificationRepository, StaffCertificationRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<ICustomerAllergyRepository, CustomerAllergyRepository>();
@@ -140,6 +145,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(ReportsOptions.SectionName))
             .Validate(options => options.MaxRangeYears is >= 1 and <= 20 && options.MaxTopProducts is >= 1 and <= 500,
                 "Reports:MaxRangeYears must be 1–20, MaxTopProducts 1–500.")
+            .ValidateOnStart();
+        services.AddOptions<CareProductsOptions>()
+            .Bind(configuration.GetSection(CareProductsOptions.SectionName))
+            .Validate(CareProductsOptions.IsValid,
+                "CareProducts: MaxPerAppointment 1–100, MaxImportRows 1–5000, MaxImportFileSizeMb 1–20.")
             .ValidateOnStart();
         services.AddOptions<AiOptions>()
             .Bind(configuration.GetSection(AiOptions.SectionName))

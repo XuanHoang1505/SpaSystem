@@ -114,6 +114,13 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                 row.Appointment.OrderItem!.Order.Payments.Where(p => p.Provider == "cash" && p.Status == PaymentStatus.Succeeded)
                     .Select(p => new CashReceiptDto(p.Amount, p.CollectedByUserId!.Value, p.CollectedByUser!.FullName, p.PaidAtUtc!.Value))
                     .FirstOrDefault(),
+            ProductsUsed = Context.AppointmentProducts
+                .Where(ap => ap.AppointmentId == row.Appointment.Id)
+                .OrderBy(ap => ap.SortOrder)
+                .ThenBy(ap => ap.Id)
+                .Select(ap => new AppointmentProductSummaryDto(
+                    ap.CareProductId, ap.ProductName, ap.Brand, ap.CareProduct.ImageUrl, ap.Note))
+                .ToList(),
         })
         .FirstOrDefaultAsync(cancellationToken);
 
@@ -206,7 +213,10 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName),
                 Context.CustomerAllergies.Any(allergy => allergy.CustomerId == row.Appointment.CustomerId),
-                Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault()))
+                Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault())
+            {
+                ProductCount = Context.AppointmentProducts.Count(ap => ap.AppointmentId == row.Appointment.Id),
+            })
             .ToListAsync(cancellationToken);
         return new PagedResult<CareHistoryItemDto>(items, criteria.PageNumber, criteria.PageSize, total);
     }

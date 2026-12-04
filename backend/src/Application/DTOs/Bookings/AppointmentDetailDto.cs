@@ -1,3 +1,4 @@
+using NhuNguyetSpa.Application.DTOs.Care;
 using NhuNguyetSpa.Domain.Enums;
 
 namespace NhuNguyetSpa.Application.DTOs.Bookings;
@@ -26,6 +27,7 @@ public sealed record AppointmentDetailDto(
     public bool PaymentRequired { get; init; }
     public bool CanCollectPayment { get; init; }
     public CashReceiptDto? CashReceipt { get; init; }
+    public IReadOnlyList<AppointmentProductSummaryDto> ProductsUsed { get; init; } = [];
 }
 
 public sealed record CashReceiptDto(decimal Amount, Guid CollectedByUserId, string CollectedByName, DateTime PaidAtUtc);

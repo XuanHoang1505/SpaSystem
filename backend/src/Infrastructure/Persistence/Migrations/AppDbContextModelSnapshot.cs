@@ -152,6 +152,136 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.AppointmentProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("brand");
+
+                    b.Property<Guid>("CareProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("care_product_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointment_products");
+
+                    b.HasIndex("CareProductId")
+                        .HasDatabaseName("ix_appointment_products_care_product_id");
+
+                    b.HasIndex("AppointmentId", "CareProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_appointment_products_appointment_product");
+
+                    b.ToTable("appointment_products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_appointment_products_sort_order", "sort_order >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.CareProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("brand");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_care_products");
+
+                    b.ToTable("care_products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_care_products_category", "category IN ('cleanser', 'toner', 'exfoliant', 'serum', 'mask', 'moisturizer', 'sunscreen', 'massage_oil', 'hair_care', 'body_care', 'other')");
+                        });
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Cart", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2123,6 +2253,27 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.Navigation("StaffMember");
 
                     b.Navigation("TreatmentSession");
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.AppointmentProduct", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.Appointment", "Appointment")
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_products_appointments_appointment_id");
+
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.CareProduct", "CareProduct")
+                        .WithMany()
+                        .HasForeignKey("CareProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_products_care_products_care_product_id");
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("CareProduct");
                 });
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Cart", b =>

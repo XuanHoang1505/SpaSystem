@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.UseCases.Auth;
 using NhuNguyetSpa.Application.UseCases.Care;
+using NhuNguyetSpa.Application.UseCases.CareProducts;
 using NhuNguyetSpa.Application.UseCases.Catalog;
 using NhuNguyetSpa.Application.UseCases.Notifications;
 using NhuNguyetSpa.Application.UseCases.Reviews;
@@ -59,6 +60,10 @@ public sealed class UnitOfWork : IUnitOfWork
             new ConflictException(CareErrors.SkinProfileExistsMessage, CareErrors.SkinProfileExistsCode),
         PostgresErrorCodes.UniqueViolation when exception.ConstraintName == Configurations.ServiceCategoryConfiguration.UniqueName =>
             CatalogErrors.ServiceCategoryExists(),
+        PostgresErrorCodes.UniqueViolation when exception.ConstraintName == Configurations.CareProductConfiguration.UniqueName =>
+            CareProductErrors.Exists(),
+        PostgresErrorCodes.UniqueViolation when exception.ConstraintName == Configurations.AppointmentProductConfiguration.UniqueAppointmentProduct =>
+            new ConflictException("Danh sách sản phẩm bị trùng lặp.", "validation_error"),
         PostgresErrorCodes.UniqueViolation when exception.ConstraintName == Configurations.UserConfiguration.UniquePhoneNumber =>
             AccountErrors.PhoneExists(),
         PostgresErrorCodes.UniqueViolation when exception.ConstraintName is ReviewIndexes.UniqueService or ReviewIndexes.UniquePackage =>
