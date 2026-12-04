@@ -1,4 +1,4 @@
-import type { SkinType } from './care';
+import type { AppointmentProductSummaryDto, SkinType } from './care';
 import type { AppointmentStatus } from './bookings';
 import type { PaginationParams } from './index';
 import type { CustomerPackageStatus, PackagePayment, PurchaseOrderRef } from './purchases';
@@ -150,6 +150,7 @@ export interface TreatmentSessionDto {
   note: string | null;
   completedAtUtc: string | null;
   appointment: SessionAppointment | null;
+  productsUsed?: readonly AppointmentProductSummaryDto[];
 }
 
 export interface TreatmentPlanDto {

@@ -99,6 +99,45 @@ export interface CareHistoryItem {
   treatmentSession: TreatmentSessionRef | null;
   hasAllergies: boolean;
   skinProfileId: string | null;
+  productCount?: number;
+}
+
+/** A recorded care product used during an appointment (UC-SPA-36, internal only). */
+export interface AppointmentProductItemDto {
+  id: string;
+  careProductId: string;
+  name: string;
+  brand: string | null;
+  imageUrl: string | null;
+  note: string | null;
+  sortOrder: number;
+  isProductActive: boolean;
+}
+
+/** `GET /appointments/{id}/products` and `PUT /appointments/{id}/products` response. */
+export interface AppointmentProductsDto {
+  appointmentId: string;
+  canEdit: boolean;
+  editDeadlineDate: string | null;
+  items: readonly AppointmentProductItemDto[];
+}
+
+/** Compact internal summary embedded in appointment detail and treatment sessions (Q-94). */
+export interface AppointmentProductSummaryDto {
+  careProductId: string;
+  name: string;
+  brand: string | null;
+  imageUrl: string | null;
+  note: string | null;
+}
+
+export interface SaveAppointmentProductItem {
+  careProductId: string;
+  note?: string | null;
+}
+
+export interface SaveAppointmentProductsRequest {
+  products: readonly SaveAppointmentProductItem[];
 }
 
 /** Every filter is optional; `search` matches the customer's name (no accents) or phone. */

@@ -294,5 +294,6 @@ export * from './workSchedules';
 export * from './promotions';
 export * from './reports';
 export * from './care';
+export * from './careProducts';
 export * from './reviews';
 export * from './notifications';

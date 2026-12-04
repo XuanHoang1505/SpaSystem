@@ -1,3 +1,4 @@
+import type { AppointmentProductSummaryDto } from './care';
 import type { OrderDetail, OrderPaymentMethod, OrderStatus } from './orders';
 
 /** Appointment contracts (docs/specs/bookings.md). Dates `yyyy-MM-dd` and times `HH:mm` are Vietnam local time (ADR-0003). */
@@ -155,7 +156,12 @@ export interface AppointmentListItem {
 export interface AppointmentDetail extends AppointmentListItem {
   order?: MyAppointmentOrder | null;
   paymentRequired?: boolean;
-  cashReceipt?: { amount: number; collectedByUserId: string; collectedByName: string; paidAtUtc: string } | null;
+  cashReceipt?: {
+    amount: number;
+    collectedByUserId: string;
+    collectedByName: string;
+    paidAtUtc: string;
+  } | null;
   holdExpiresAtUtc: string | null;
   cancelledAtUtc: string | null;
   cancellationReason: string | null;
@@ -165,6 +171,7 @@ export interface AppointmentDetail extends AppointmentListItem {
   treatmentSession: TreatmentSessionRef | null;
   hasSkinProfile: boolean;
   skinProfileId: string | null;
+  productsUsed?: readonly AppointmentProductSummaryDto[];
 }
 
 /** Filters of `GET /appointments`; both dates are required and inclusive. */
