@@ -9,6 +9,11 @@ export type CareErrorKind =
   | 'exists'
   | 'profile_missing'
   | 'profile_required'
+  | 'products_required'
+  | 'products_too_early'
+  | 'products_locked'
+  | 'product_inactive'
+  | 'product_not_found'
   | 'payment_required'
   | 'entitlement'
   | 'allergy_exists'
@@ -28,6 +33,11 @@ const kinds: Record<string, CareErrorKind> = {
   [codes.skinProfileExists]: 'exists',
   [codes.skinProfileNotFound]: 'profile_missing',
   [codes.skinProfileRequired]: 'profile_required',
+  [codes.careProductsRequired]: 'products_required',
+  [codes.careProductsTooEarly]: 'products_too_early',
+  [codes.careProductsLocked]: 'products_locked',
+  [codes.careProductInactive]: 'product_inactive',
+  [codes.careProductNotFound]: 'product_not_found',
   [codes.appointmentPaymentRequired]: 'payment_required',
   [codes.entitlementStateInvalid]: 'entitlement',
   [codes.allergyExists]: 'allergy_exists',

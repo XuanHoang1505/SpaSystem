@@ -86,6 +86,17 @@ export function CareHistoryTable({
         hideBelow: 'sm',
         cell: (row) => (row.hasAllergies ? <StatusBadge label="Có dị ứng" tone="warning" /> : null),
       },
+      {
+        id: 'products',
+        header: 'Sản phẩm',
+        hideBelow: 'md',
+        cell: (row) =>
+          row.productCount && row.productCount > 0 ? (
+            <StatusBadge label={`${row.productCount} SP`} tone="info" />
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
+      },
     ],
     [],
   );

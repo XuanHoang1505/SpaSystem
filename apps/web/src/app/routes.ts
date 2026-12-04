@@ -45,6 +45,7 @@ export const routes = {
     ['/owner', 'Tổng quan'],
     ['/owner/services', 'Quản lý dịch vụ'],
     ['/owner/packages', 'Quản lý gói dịch vụ'],
+    ['/owner/care-products', 'Sản phẩm chăm sóc'],
     ['/owner/staff', 'Nhân viên'],
     ['/owner/bookings', 'Lịch hẹn'],
     ['/owner/promotions', 'Khuyến mãi'],

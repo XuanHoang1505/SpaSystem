@@ -30,6 +30,7 @@ import { MyTreatmentPlansPage } from '@/pages/customer/MyTreatmentPlansPage';
 import { PaymentResultPage } from '@/pages/customer/PaymentResultPage';
 import { OwnerAccountsPage } from '@/pages/owner/OwnerAccountsPage';
 import { OwnerAppointmentsPage } from '@/pages/owner/OwnerAppointmentsPage';
+import { OwnerCareProductsPage } from '@/pages/owner/OwnerCareProductsPage';
 import { OwnerPackagesPage } from '@/pages/owner/OwnerPackagesPage';
 import { OwnerOrdersPage } from '@/pages/owner/OwnerOrdersPage';
 import { OwnerPromotionsPage } from '@/pages/owner/OwnerPromotionsPage';
@@ -150,6 +151,7 @@ export const ownerPages: Record<string, ReactElement> = {
   '/owner/staff': <OwnerStaffPage />,
   '/owner/services': <OwnerServicesPage />,
   '/owner/packages': <OwnerPackagesPage />,
+  '/owner/care-products': <OwnerCareProductsPage />,
   '/owner/promotions': <OwnerPromotionsPage />,
   '/owner/orders': <OwnerOrdersPage />,
   '/owner/reviews': <OwnerReviewsPage />,

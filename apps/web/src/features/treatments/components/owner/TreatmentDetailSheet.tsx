@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { appointmentStatusBadge } from '@/features/bookings/appointmentStatus';
+import { ProductsUsedList } from '@/features/care-products';
 import { formatLocalDate } from '@/lib/formatting/formatters';
 import { vietnamDateOf } from '@/lib/formatting/vietnamTime';
 import { useOwnerTreatment } from '../../hooks/useOwnerTreatments';
@@ -284,6 +285,8 @@ export function TreatmentDetailSheet({
                             <span className="whitespace-pre-wrap">{session.note}</span>
                           </div>
                         )}
+
+                        <ProductsUsedList products={session.productsUsed} compact />
                       </div>
                     );
                   })}
