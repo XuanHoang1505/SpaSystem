@@ -49,6 +49,8 @@ public sealed class PersistenceModelTests
         ["appointments"] = "id,customer_id,staff_member_id,service_entitlement_id,treatment_session_id,order_item_id,hold_expires_at_utc,date,start_time,end_time,status,cancelled_at_utc,cancellation_reason,note,created_at_utc",
         ["skin_profiles"] = "id,customer_id,assessed_by_staff_member_id,appointment_id,assessed_at_utc,skin_type,main_concerns,current_products,care_goals,recommended_treatment,note,created_at_utc,updated_at_utc,created_by,updated_by",
         ["customer_allergies"] = "id,customer_id,allergen,severity,note,recorded_at_utc",
+        ["care_products"] = "id,name,brand,category,description,image_url,is_active,created_at_utc,updated_at_utc,created_by,updated_by",
+        ["appointment_products"] = "id,appointment_id,care_product_id,product_name,brand,note,sort_order,created_at_utc,updated_at_utc,created_by,updated_by",
         ["reviews"] = "id,customer_id,spa_service_id,service_package_id,comment,owner_reply,replied_at_utc,rating,image_url,status,created_at_utc,updated_at_utc,created_by,updated_by",
         ["ai_chat_messages"] = "id,customer_id,question,answer,created_at_utc",
         ["notifications"] = "id,user_id,title,body,type,reference_type,reference_id,dedup_key,read_at_utc,created_at_utc",
@@ -84,6 +86,7 @@ public sealed class PersistenceModelTests
         { "notifications", "type", "appointment,payment,treatment,promotion,system" },
         { "otp_codes", "purpose", "registration,password_reset" },
         { "user_external_logins", "provider", "google" },
+        { "care_products", "category", "cleanser,toner,exfoliant,serum,mask,moisturizer,sunscreen,massage_oil,hair_care,body_care,other" },
     };
 
     [Fact]
@@ -149,10 +152,13 @@ public sealed class PersistenceModelTests
         using var context = CreateContext();
         foreach (var foreignKey in Model(context).GetEntityTypes().SelectMany(entity => entity.GetForeignKeys()))
         {
-            var expected = foreignKey.DeclaringEntityType.GetTableName() == "cart_items" && foreignKey.PrincipalEntityType.GetTableName() == "carts"
+            var table = foreignKey.DeclaringEntityType.GetTableName();
+            var principal = foreignKey.PrincipalEntityType.GetTableName();
+            var expected = (table == "cart_items" && principal == "carts") ||
+                           (table == "appointment_products" && principal == "appointments")
                 ? DeleteBehavior.Cascade
                 : DeleteBehavior.Restrict;
-            foreignKey.DeleteBehavior.Should().Be(expected, $"{foreignKey.DeclaringEntityType.GetTableName()} → {foreignKey.PrincipalEntityType.GetTableName()}");
+            foreignKey.DeleteBehavior.Should().Be(expected, $"{table} → {principal}");
         }
     }
 
