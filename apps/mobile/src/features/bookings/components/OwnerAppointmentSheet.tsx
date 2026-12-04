@@ -27,6 +27,7 @@ import { colors, radius, spacing } from '@theme/index';
 import { useOwnerAppointment, useOwnerAppointmentAction } from '../hooks/useOwnerAppointments';
 import { getTodayVnNow } from '../utils/bookingHelpers';
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
+import { ProductsUsedSection } from '@/features/care/components/ProductsUsedSection';
 
 const errorMessage = (error: unknown) =>
   error instanceof Error && error.message
@@ -206,6 +207,7 @@ export function OwnerAppointmentSheet({ id, onClose }: { id: string | null; onCl
                   message={appointment.allergies.map((item) => item.allergen).join(', ')}
                 />
               ) : null}
+              <ProductsUsedSection products={appointment.productsUsed} />
               {appointment.cancellationReason ? (
                 <AppNotice tone="info" title="Lý do hủy" message={appointment.cancellationReason} />
               ) : null}

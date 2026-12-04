@@ -2,7 +2,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@components/common/AppText';
 import { colors } from '@/theme/colors';
 import type { CareHistoryItem } from '@spa/shared-types';
-import { Clock, Phone, Sparkles, AlertTriangle, FileText, ChevronRight, CheckCircle2 } from 'lucide-react-native';
+import { Clock, Phone, Sparkles, AlertTriangle, FileText, ChevronRight, CheckCircle2, FlaskConical } from 'lucide-react-native';
 
 interface Props {
   item: CareHistoryItem;
@@ -10,7 +10,7 @@ interface Props {
 }
 
 export function CareHistoryCard({ item, onPress }: Props) {
-  const { date, startTime, endTime, customer, service, treatmentSession, hasAllergies, skinProfileId } = item;
+  const { date, startTime, endTime, customer, service, treatmentSession, hasAllergies, skinProfileId, productCount } = item;
 
   const handleCall = () => {
     if (customer.phoneNumber) {
@@ -92,6 +92,13 @@ export function CareHistoryCard({ item, onPress }: Props) {
             <View style={styles.allergyBadge}>
               <AlertTriangle size={11} color={colors.warning} />
               <AppText style={styles.allergyBadgeText}>Có dị ứng</AppText>
+            </View>
+          ) : null}
+
+          {productCount && productCount > 0 ? (
+            <View style={styles.productBadge}>
+              <FlaskConical size={11} color={colors.info} />
+              <AppText style={styles.productBadgeText}>{productCount} SP</AppText>
             </View>
           ) : null}
         </View>
@@ -246,6 +253,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: colors.warning,
+  },
+  productBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.infoSoft,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  productBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.info,
   },
   chevronWrap: {
     paddingLeft: 4,

@@ -12,6 +12,7 @@ import { AppointmentStatusBadge } from '@/features/bookings/components/Appointme
 import { colors } from '@/theme/colors';
 import { ArrowLeft, Clock, Calendar } from 'lucide-react-native';
 import { AllergyHighlightCard } from '../components/AllergyHighlightCard';
+import { AppointmentProductsTab } from '../components/AppointmentProductsTab';
 import { CustomerCareTab } from '../components/CustomerCareTab';
 import { SkinProfileTab } from '../components/SkinProfileTab';
 import { CareResultTab } from '../components/CareResultTab';
@@ -24,7 +25,7 @@ import {
 import { useCompleteAppointment } from '../hooks/useCareMutations';
 import { formatDisplayDate } from '../utils/careHelpers';
 
-type DetailTab = 'customer' | 'skin_profile' | 'result';
+type DetailTab = 'customer' | 'skin_profile' | 'result' | 'products';
 
 export function StaffAppointmentDetailScreen() {
   const router = useRouter();
@@ -84,6 +85,10 @@ export function StaffAppointmentDetailScreen() {
         if (code === 'skin_profile_required') {
           setActiveTab('skin_profile');
           throw new Error('Cần lập hồ sơ da trước khi xác nhận hoàn thành buổi.');
+        }
+        if (code === 'care_products_required') {
+          setActiveTab('products');
+          throw new Error('Cần ghi nhận sản phẩm đã dùng trước khi xác nhận hoàn thành buổi.');
         }
       }
       throw err;
@@ -230,8 +235,24 @@ export function StaffAppointmentDetailScreen() {
           >
             <AppText
               style={[styles.tabButtonText, activeTab === 'result' && styles.activeTabText]}
+              numberOfLines={1}
             >
               Kết quả
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setActiveTab('products')}
+            style={[styles.tabButton, activeTab === 'products' && styles.activeTabButton]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'products' }}
+            accessibilityLabel="Phân đoạn Sản phẩm"
+          >
+            <AppText
+              style={[styles.tabButtonText, activeTab === 'products' && styles.activeTabText]}
+              numberOfLines={1}
+            >
+              Sản phẩm
             </AppText>
           </Pressable>
         </View>
@@ -251,6 +272,8 @@ export function StaffAppointmentDetailScreen() {
             onOpenCompleteModal={() => setCompleteModalVisible(true)}
           />
         )}
+
+        {activeTab === 'products' && <AppointmentProductsTab appointment={appointment} />}
       </ScrollView>
 
       <CompleteAppointmentModal
@@ -362,16 +385,17 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     paddingVertical: 10,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 7,
-    minHeight: 42,
+    minHeight: 48,
   },
   activeTabButton: {
     backgroundColor: colors.primary,
   },
   tabButtonText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.muted,
   },
