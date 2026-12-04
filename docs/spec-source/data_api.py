@@ -171,6 +171,18 @@ APIS = [
  ("REV","Chi tiết đánh giá của tôi","GET",P+"/me/reviews/{id}","Query","UC-SPA-30","SCR-W20, SCR-M17","CUS","—","MyReviewDto","200","Đích Location của SPA-API-101; 404 review_not_found"),
  ("NTF","Đánh dấu một thông báo đã đọc","POST",P+"/me/notifications/{id}/read","Command","UC-SPA-34","SCR-W23, SCR-M22","CUS, STF, OWN","—","—","204","ĐX (Q-82); 404 notification_not_found"),
  ("BKG","Thu tiền tại quầy cho lịch hẹn","POST",P+"/appointments/{id}/collect-payment","Command","UC-SPA-11, 17","SCR-W34, SCR-M31","OWN","—","LichHenDetailDto","200","Quyền payment.collect (BR-BKC-03..04, Q-97); ghi giao dịch cash + collected_by_user_id + paid_at_utc, đơn paid, cấp ServiceEntitlement (booked) gắn lịch; gửi lại cho lịch đã thu trả 200 idempotent; 404 appointment_not_found; 409 counter_payment_unavailable"),
+ # ---- CPR: Sản phẩm chăm sóc (docs/specs/care-products.md)
+ ("CPR","Danh sách sản phẩm chăm sóc","GET",P+"/care-products","Query","UC-SPA-35, 36","SCR-W42, SCR-W27, SCR-M26","OWN, STF","?search&category&status&pageNumber&pageSize","PagedResult<CareProductDto>","200","Nhân viên chỉ nhận sản phẩm đang dùng (bỏ qua status); tên A→Z"),
+ ("CPR","Chi tiết sản phẩm chăm sóc","GET",P+"/care-products/{id}","Query","UC-SPA-35","SCR-W42","OWN","—","CareProductDto","200","404 care_product_not_found"),
+ ("CPR","Thêm sản phẩm chăm sóc","POST",P+"/care-products","Command","UC-SPA-35","SCR-W42","OWN","{name, brand?, category, description?}","CareProductDto","201","Quyền care_product.manage; 409 care_product_exists"),
+ ("CPR","Sửa sản phẩm chăm sóc","PUT",P+"/care-products/{id}","Command","UC-SPA-35","SCR-W42","OWN","{name, brand?, category, description?, isActive}","CareProductDto","200","Không đổi image_url; 404 care_product_not_found; 409 care_product_exists"),
+ ("CPR","Xóa sản phẩm chăm sóc","DELETE",P+"/care-products/{id}","Command","UC-SPA-35","SCR-W42","OWN","—","—","204","Chỉ xóa khi chưa buổi nào dùng (BR-CPR-05); 409 care_product_in_use"),
+ ("CPR","Tải ảnh sản phẩm chăm sóc","POST",P+"/care-products/{id}/image","Upload","UC-SPA-35","SCR-W42","OWN","multipart file","ImageUrlDto","200","BR-CPR-07; JPEG/PNG/WebP ≤ 5 MB, Cloudinary care-products/{id}"),
+ ("CPR","Xóa ảnh sản phẩm chăm sóc","DELETE",P+"/care-products/{id}/image","Command","UC-SPA-35","SCR-W42","OWN","—","—","204","BR-CPR-07; idempotent nếu chưa có ảnh"),
+ ("CPR","Tải file mẫu Excel nhập sản phẩm","GET",P+"/care-products/import-template","Export","UC-SPA-35","SCR-W42","OWN","—",".xlsx (care-products-template.xlsx)","200","BR-CPR-08; sheet SanPham + HuongDan"),
+ ("CPR","Nhập hàng loạt sản phẩm từ Excel","POST",P+"/care-products/import","Upload","UC-SPA-35","SCR-W42","OWN","multipart file (.xlsx)","CareProductImportResultDto","200","BR-CPR-08 (Q-98); partial import, create-only, ≤ 5 MB, ≤ 500 dòng"),
+ ("CPR","Sản phẩm đã dùng trong lịch hẹn","GET",P+"/appointments/{id}/products","Query","UC-SPA-36","SCR-W27, SCR-M26, SCR-W34","OWN, STF (được phân công)","—","AppointmentProductsDto","200","Chỉ nội bộ (Q-94); kèm canEdit, editDeadlineDate"),
+ ("CPR","Lưu sản phẩm dùng trong lịch hẹn","PUT",P+"/appointments/{id}/products","Command","UC-SPA-36","SCR-W27, SCR-M26","STF (được phân công)","{products: [{careProductId, note?}]}","AppointmentProductsDto","200","Quyền care.write; BR-CPR-03..06; khóa dòng lịch trước khi thay toàn bộ danh sách"),
 ]
 
 DTO_EXAMPLES = [

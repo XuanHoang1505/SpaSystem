@@ -64,6 +64,8 @@ erDiagram
     users ||--o{ notifications : user_id
     users ||--o{ refresh_tokens : user_id
     users ||--o| user_external_logins : user_id
+    appointments ||--o| appointment_products : appointment_id
+    care_products ||--o{ appointment_products : care_product_id
 ```
 
 ## Danh sách bảng
@@ -104,6 +106,8 @@ erDiagram
 | Tài khoản                  | [`refresh_tokens`](#refresh_tokens)               | `RefreshToken`        | (RefreshToken — đề xuất)    | Phiên đăng nhập JWT, refresh token xoay vòng                                           | ĐX    |
 | Tài khoản                  | [`user_external_logins`](#user_external_logins)   | `UserExternalLogin`   | (LienKetDangNhap — đề xuất) | Tài khoản Google liên kết với người dùng, đăng nhập bằng Google trên web (Q-84)        | ĐX    |
 | Dịch vụ & gói              | [`spa_profiles`](#spa_profiles)                   | `SpaProfile`          | (ThongTinSpa — đề xuất)     | Thông tin giới thiệu, liên hệ, giờ mở cửa (UC-SPA-08)                                  | ĐX    |
+| Sản phẩm chăm sóc          | [`care_products`](#care_products)                 | `CareProduct`         | (SanPhamChamSoc — đề xuất)  | Danh mục sản phẩm chăm sóc spa dùng trong buổi (UC-SPA-35)                             | ĐX    |
+| Sản phẩm chăm sóc          | [`appointment_products`](#appointment_products)   | `AppointmentProduct`  | (SanPhamLichHen — đề xuất)  | Sản phẩm đã dùng trong một buổi chăm sóc, chỉ xem nội bộ KTV & chủ spa (UC-SPA-36)     | ĐX    |
 
 ## Chi tiết bảng
 
@@ -489,7 +493,7 @@ erDiagram
 
 ### appointments
 
-`Appointment` · DA: LichHen · Sprint 1 · Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-15, UC-SPA-16, UC-SPA-17, UC-SPA-19, UC-SPA-20, UC-SPA-21, UC-SPA-22, UC-SPA-23, UC-SPA-25, UC-SPA-26, UC-SPA-27, UC-SPA-28, UC-SPA-32.
+`Appointment` · DA: LichHen · Sprint 1 · Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-15, UC-SPA-16, UC-SPA-17, UC-SPA-19, UC-SPA-20, UC-SPA-21, UC-SPA-22, UC-SPA-23, UC-SPA-25, UC-SPA-26, UC-SPA-27, UC-SPA-28, UC-SPA-32, UC-SPA-36.
 
 | Cột                      | PostgreSQL  | C#                           | Null  | Ràng buộc                                                                                                                                    | Mô tả                                    | DA                |
 | ------------------------ | ----------- | ---------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------- |
@@ -650,6 +654,42 @@ erDiagram
 | `opening_hours` | jsonb        | `OpeningHours`: string (JSON) | có    | —         | Giờ mở cửa theo thứ            | —   |
 | `policies`      | jsonb        | `Policies`: string (JSON)     | có    | —         | Chính sách (giữ chỗ, đổi/hủy…) | —   |
 
+### care_products
+
+`CareProduct` · DA: (SanPhamChamSoc — đề xuất) · Sprint 3 · Danh mục sản phẩm chăm sóc spa dùng trong buổi (UC-SPA-35). UC: UC-SPA-35, UC-SPA-36.
+
+| Cột              | PostgreSQL    | C#                              | Null  | Ràng buộc                      | Mô tả                                            | DA          |
+| ---------------- | ------------- | ------------------------------- | ----- | ------------------------------ | ------------------------------------------------ | ----------- |
+| `id`             | uuid          | `Id`: Guid                      | không | PK                             | Mã sản phẩm chăm sóc                             | —           |
+| `name`           | varchar(150)  | `Name`: string                  | không | UQ (lower(f_unaccent(name)))   | Tên sản phẩm (duy nhất bỏ qua hoa thường và dấu) | —           |
+| `brand`          | varchar(100)  | `Brand`: string                 | có    | —                              | Thương hiệu                                      | —           |
+| `category`       | varchar(30)   | `Category`: CareProductCategory | không | CHECK enum CareProductCategory | Loại sản phẩm                                    | —           |
+| `description`    | varchar(1000) | `Description`: string           | có    | —                              | Mô tả ngắn                                       | —           |
+| `image_url`      | varchar(500)  | `ImageUrl`: string              | có    | —                              | Ảnh đại diện (Cloudinary care-products/{id})     | —           |
+| `is_active`      | boolean       | `IsActive`: bool                | không | DEFAULT true                   | Đang dùng (true) hay ngừng dùng (false)          | —           |
+| `created_at_utc` | timestamptz   | `CreatedAtUtc`: DateTime        | không | —                              | Thời điểm tạo                                    | NgayTao     |
+| `updated_at_utc` | timestamptz   | `UpdatedAtUtc`: DateTime        | có    | —                              | Thời điểm cập nhật gần nhất                      | NgayCapNhat |
+| `created_by`     | uuid          | `CreatedBy`: Guid               | có    | —                              | Người tạo (từ BaseAuditableEntity)               | —           |
+| `updated_by`     | uuid          | `UpdatedBy`: Guid               | có    | —                              | Người cập nhật (từ BaseAuditableEntity)          | —           |
+
+### appointment_products
+
+`AppointmentProduct` · DA: (SanPhamLichHen — đề xuất) · Sprint 3 · Sản phẩm đã dùng trong một buổi chăm sóc, chỉ xem nội bộ KTV & chủ spa (UC-SPA-36). UC: UC-SPA-35, UC-SPA-36.
+
+| Cột               | PostgreSQL   | C#                       | Null  | Ràng buộc                                                                      | Mô tả                                     | DA          |
+| ----------------- | ------------ | ------------------------ | ----- | ------------------------------------------------------------------------------ | ----------------------------------------- | ----------- |
+| `id`              | uuid         | `Id`: Guid               | không | PK                                                                             | Mã dòng sản phẩm của buổi                 | —           |
+| `appointment_id`  | uuid         | `AppointmentId`: Guid    | không | FK → appointments.id (ON DELETE CASCADE); UQ (appointment_id, care_product_id) | Lịch hẹn                                  | —           |
+| `care_product_id` | uuid         | `CareProductId`: Guid    | không | FK → care_products.id (ON DELETE RESTRICT); IDX                                | Sản phẩm trong danh mục                   | —           |
+| `product_name`    | varchar(150) | `ProductName`: string    | không | —                                                                              | Ảnh chụp tên sản phẩm lúc ghi (BR-CPR-04) | —           |
+| `brand`           | varchar(100) | `Brand`: string          | có    | —                                                                              | Ảnh chụp thương hiệu lúc ghi              | —           |
+| `note`            | varchar(255) | `Note`: string           | có    | —                                                                              | Ghi chú ngắn cho buổi                     | —           |
+| `sort_order`      | integer      | `SortOrder`: int         | không | CHECK sort_order >= 1                                                          | Thứ tự sử dụng trong buổi                 | —           |
+| `created_at_utc`  | timestamptz  | `CreatedAtUtc`: DateTime | không | —                                                                              | Thời điểm tạo                             | NgayTao     |
+| `updated_at_utc`  | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                                                                              | Thời điểm cập nhật gần nhất               | NgayCapNhat |
+| `created_by`      | uuid         | `CreatedBy`: Guid        | có    | —                                                                              | Người tạo (từ BaseAuditableEntity)        | —           |
+| `updated_by`      | uuid         | `UpdatedBy`: Guid        | có    | —                                                                              | Người cập nhật (từ BaseAuditableEntity)   | —           |
+
 ## Enum
 
 | Enum C#                           | Dùng ở                                   | Thành viên C# → giá trị lưu (DA)                                                                                                                                                                                                                                                       | Ghi chú                                                           |
@@ -679,3 +719,4 @@ erDiagram
 | `NotificationReferenceType`       | notifications.reference_type             | `Appointment` → `appointment`, `Order` → `order`, `TreatmentPlan` → `treatment_plan`, `Review` → `review`, `WorkSchedule` → `work_schedule`                                                                                                                                            | Đối tượng thông báo trỏ tới (UC-SPA-34)                           |
 | `OtpPurpose`                      | otp_codes.purpose                        | `Registration` → `registration`, `PasswordReset` → `password_reset`                                                                                                                                                                                                                    | —                                                                 |
 | `ExternalLoginProvider`           | user_external_logins.provider            | `Google` → `google`                                                                                                                                                                                                                                                                    | Đăng nhập bằng Google trên web (Q-84)                             |
+| `CareProductCategory`             | care_products.category                   | `Cleanser` → `cleanser`, `Toner` → `toner`, `Exfoliant` → `exfoliant`, `Serum` → `serum`, `Mask` → `mask`, `Moisturizer` → `moisturizer`, `Sunscreen` → `sunscreen`, `MassageOil` → `massage_oil`, `HairCare` → `hair_care`, `BodyCare` → `body_care`, `Other` → `other`               | Loại sản phẩm chăm sóc (UC-SPA-35)                                |
