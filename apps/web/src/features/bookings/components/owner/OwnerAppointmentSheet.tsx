@@ -25,6 +25,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProductsUsedList } from '@/features/care-products';
 import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import { formatCurrency, formatDateTimeUtc, formatTimeUtc } from '@/lib/formatting/formatters';
 import { durationMinutes, formatLongDate } from '@/lib/formatting/vietnamTime';
@@ -227,6 +228,8 @@ export function OwnerAppointmentSheet({
                 </p>
                 <p className="text-foreground">{detail.hasSkinProfile ? 'Đã lập' : 'Chưa lập'}</p>
               </div>
+
+              <ProductsUsedList products={detail.productsUsed} compact />
 
               <div className="space-y-1">
                 <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">

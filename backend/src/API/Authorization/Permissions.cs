@@ -37,6 +37,8 @@ public static class Permissions
     public const string NotificationSelf = "notification.self";
     /// <summary>Collects counter cash payment for a confirmed pay-at-spa booking (BR-BKC-03).</summary>
     public const string PaymentCollect = "payment.collect";
+    /// <summary>Owner manages the care-products catalog, images and Excel import (UC-SPA-35).</summary>
+    public const string CareProductManage = "care_product.manage";
 
     public static readonly IReadOnlyDictionary<string, string[]> Roles = new Dictionary<string, string[]>
     {
@@ -62,5 +64,6 @@ public static class Permissions
         [ReviewManage] = [SecurityRoles.Owner],
         [NotificationSelf] = [SecurityRoles.Customer, SecurityRoles.Staff, SecurityRoles.Owner],
         [PaymentCollect] = [SecurityRoles.Owner],
+        [CareProductManage] = [SecurityRoles.Owner],
     };
 }

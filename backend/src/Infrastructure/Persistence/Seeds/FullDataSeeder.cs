@@ -104,6 +104,7 @@ public sealed class FullDataSeeder
         AddMainCustomerStory();
         AddMainStaffToday();
         AddHistory();
+        AddCareProducts();
         AddAccountExtras();
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -1169,6 +1170,64 @@ public sealed class FullDataSeeder
             notification.MarkRead(readAt < _now ? readAt : _now);
         }
         _db.Notifications.Add(notification);
+    }
+
+    /// <summary>Seeds 15 spa care products and attaches 1–3 products to completed appointments (UC-SPA-35, 36).</summary>
+    private void AddCareProducts()
+    {
+        var specs = new (string Name, string? Brand, CareProductCategory Category, string Description, bool IsActive)[]
+        {
+            ("Sữa rửa mặt tạo bọt dịu nhẹ Effaclar", "La Roche-Posay", CareProductCategory.Cleanser, "Làm sạch dầu thừa và bụi bẩn mà không gây khô căng.", true),
+            ("Gel rửa mặt cân bằng pH", "Cetaphil", CareProductCategory.Cleanser, "Phù hợp mọi loại da, kể cả da nhạy cảm.", true),
+            ("Nước cân bằng hoa cúc Calendula", "Kiehl's", CareProductCategory.Toner, "Làm dịu da và cân bằng ẩm ngay sau bước làm sạch.", true),
+            ("Toner BHA 2% làm sạch lỗ chân lông", "Paula's Choice", CareProductCategory.Toner, "Hỗ trợ giảm bít tắc lỗ chân lông vùng chữ T.", true),
+            ("Gel tẩy tế bào chết enzyme đu đủ", "Dermalogica", CareProductCategory.Exfoliant, "Loại bỏ tế bào sừng nhẹ nhàng không gây xước da.", true),
+            ("Tinh chất phục hồi Hyalu B5", "La Roche-Posay", CareProductCategory.Serum, "Cấp ẩm sâu và hỗ trợ phục hồi hàng rào bảo vệ da.", true),
+            ("Serum Niacinamide 10% + Zinc 1%", "The Ordinary", CareProductCategory.Serum, "Kiểm soát dầu thừa và làm đều màu da.", true),
+            ("Mặt nạ đất sét trà xanh Jeju", "Innisfree", CareProductCategory.Mask, "Hút sạch bã nhờn và làm dịu vùng da dễ nổi mụn.", true),
+            ("Mặt nạ tảo biển cấp ẩm sâu", "Thalgo", CareProductCategory.Mask, "Cấp ẩm tức thì sau các liệu trình làm sạch chuyên sâu.", true),
+            ("Kem dưỡng ẩm phục hồi Cicaplast Baume B5", "La Roche-Posay", CareProductCategory.Moisturizer, "Làm dịu vùng da mỏng đỏ sau chăm sóc.", true),
+            ("Kem dưỡng ẩm dạng gel Hydro Boost", "Neutrogena", CareProductCategory.Moisturizer, "Kết cấu mỏng nhẹ, thấm nhanh cho da hỗn hợp thiên dầu.", true),
+            ("Kem chống nắng phổ rộng SPF50+ PA++++", "Anessa", CareProductCategory.Sunscreen, "Bảo vệ da ngay sau buổi chăm sóc ban ngày.", true),
+            ("Dầu massage thảo mộc oải hương", "Spa Như Nguyệt", CareProductCategory.MassageOil, "Hương thơm thư giãn dùng cho massage mặt và cổ vai gáy.", true),
+            ("Tinh dầu dưỡng tóc bưởi thảo mộc", "Cocoon", CareProductCategory.HairCare, "Dưỡng ẩm da đầu và giảm gãy rụng trong liệu trình gội dưỡng sinh.", true),
+            ("Muối tẩy tế bào chết cà phê Đắk Lắk (mẫu cũ)", "Cocoon", CareProductCategory.BodyCare, "Phiên bản bao bì cũ, đã ngừng sử dụng tại spa.", false),
+        };
+
+        var activeProducts = new List<CareProduct>();
+        foreach (var (name, brand, category, description, isActive) in specs)
+        {
+            var product = CareProduct.Create(name, brand, category, description, isActive);
+            product.CreatedAtUtc = _now.AddDays(-60);
+            product.CreatedBy = _ownerId;
+            _db.CareProducts.Add(product);
+            if (isActive)
+                activeProducts.Add(product);
+        }
+
+        var sampleNotes = new[] { null, "Vùng chữ T", "Dùng lượng vừa đủ", "Đắp 15 phút", "Thoa nhẹ vùng má" };
+        var completedAppointments = _db.ChangeTracker.Entries<Appointment>()
+            .Select(e => e.Entity)
+            .Where(a => a.Status == AppointmentStatus.Completed)
+            .ToList();
+
+        foreach (var appointment in completedAppointments)
+        {
+            var count = _rng.Next(2, 4);
+            var chosen = new HashSet<Guid>();
+            var order = 1;
+            while (chosen.Count < count && chosen.Count < activeProducts.Count)
+            {
+                var product = Pick(activeProducts);
+                if (!chosen.Add(product.Id))
+                    continue;
+                var note = Pick(sampleNotes);
+                var recorded = AppointmentProduct.Create(appointment.Id, product.Id, product.Name, product.Brand, note, order++);
+                recorded.CreatedAtUtc = EndUtc(appointment);
+                recorded.CreatedBy = appointment.StaffMemberId;
+                _db.AppointmentProducts.Add(recorded);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- helpers

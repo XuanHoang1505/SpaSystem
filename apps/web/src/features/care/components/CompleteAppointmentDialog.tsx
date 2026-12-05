@@ -29,10 +29,12 @@ export function CompleteAppointmentDialog({
   appointment,
   onClose,
   onNeedSkinProfile,
+  onNeedCareProducts,
 }: {
   appointment: AppointmentDetail | null;
   onClose: () => void;
   onNeedSkinProfile: () => void;
+  onNeedCareProducts?: () => void;
 }) {
   return (
     <Dialog open={appointment !== null} onOpenChange={(open) => !open && onClose()}>
@@ -42,6 +44,7 @@ export function CompleteAppointmentDialog({
             appointment={appointment}
             onClose={onClose}
             onNeedSkinProfile={onNeedSkinProfile}
+            onNeedCareProducts={onNeedCareProducts}
           />
         )}
       </DialogContent>
@@ -53,10 +56,12 @@ function CompleteForm({
   appointment,
   onClose,
   onNeedSkinProfile,
+  onNeedCareProducts,
 }: {
   appointment: AppointmentDetail;
   onClose: () => void;
   onNeedSkinProfile: () => void;
+  onNeedCareProducts?: () => void;
 }) {
   const mutation = useCompleteAppointment();
   const form = useForm<CompleteValues>({
@@ -73,6 +78,11 @@ function CompleteForm({
         toast.error('Cần lập hồ sơ da trước khi hoàn thành.');
         onClose();
         onNeedSkinProfile();
+        return;
+      case 'products_required':
+        toast.error('Cần ghi nhận sản phẩm đã dùng trước khi hoàn thành.');
+        onClose();
+        onNeedCareProducts?.();
         return;
       case 'validation':
         form.setError('result', { message: careErrorMessage(error) ?? 'Kết quả không hợp lệ.' });

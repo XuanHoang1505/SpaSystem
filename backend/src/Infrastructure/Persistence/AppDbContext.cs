@@ -44,6 +44,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<SkinProfile> SkinProfiles => Set<SkinProfile>();
     public DbSet<CustomerAllergy> CustomerAllergies => Set<CustomerAllergy>();
+    public DbSet<CareProduct> CareProducts => Set<CareProduct>();
+    public DbSet<AppointmentProduct> AppointmentProducts => Set<AppointmentProduct>();
     public DbSet<StaffCertification> StaffCertifications => Set<StaffCertification>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();

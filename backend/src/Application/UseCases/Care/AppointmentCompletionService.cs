@@ -30,6 +30,8 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
     private readonly IValidator<CompleteAppointmentRequest> _validator;
     private readonly INotificationPublisher _notifications;
     private readonly IOrderRepository _orders;
+    private readonly IAppointmentProductRepository _appointmentProducts;
+    private readonly IOptions<CareProductsOptions> _careProductsOptions;
 
     public AppointmentCompletionService(
         IAppointmentRepository appointments,
@@ -40,10 +42,14 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
         IOptions<CareOptions> options,
         IValidator<CompleteAppointmentRequest> validator,
         INotificationPublisher notifications,
-        IOrderRepository orders)
+        IOrderRepository orders,
+        IAppointmentProductRepository appointmentProducts,
+        IOptions<CareProductsOptions> careProductsOptions)
     {
         _notifications = notifications;
         _orders = orders;
+        _appointmentProducts = appointmentProducts;
+        _careProductsOptions = careProductsOptions;
         _appointments = appointments;
         _purchases = purchases;
         _unitOfWork = unitOfWork;
@@ -77,6 +83,8 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
             }
             if (_options.Value.RequireSkinProfileToComplete && !await _appointments.HasSkinProfileAsync(appointment.Id, token))
                 throw CareErrors.SkinProfileRequired();
+            if (_careProductsOptions.Value.RequireToComplete && !await _appointmentProducts.HasAnyForAppointmentAsync(appointment.Id, token))
+                throw CareErrors.CareProductsRequired();
 
             if (appointment.TreatmentSession is { } session)
                 progress = await CompleteSessionAsync(appointment, session, result, nowUtc, token);

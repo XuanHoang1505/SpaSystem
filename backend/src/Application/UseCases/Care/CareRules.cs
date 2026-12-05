@@ -13,16 +13,32 @@ public static class CareRules
     /// </summary>
     public static void EnsureSkinProfileWritable(AppointmentStatus status, DateOnly date, DateOnly today, int windowDays)
     {
-        switch (status)
+        var evaluation = CareEditWindow.Evaluate(status, date, today, windowDays);
+        switch (evaluation.State)
         {
-            case AppointmentStatus.Confirmed when date > today:
+            case CareEditWindowState.Writable:
+                return;
+            case CareEditWindowState.TooEarly:
                 throw CareErrors.SkinProfileTooEarly();
-            case AppointmentStatus.Confirmed:
-                return;
-            case AppointmentStatus.Completed when today > date.AddDays(windowDays):
+            case CareEditWindowState.Locked:
                 throw CareErrors.SkinProfileLocked(windowDays);
-            case AppointmentStatus.Completed:
+            default:
+                throw BookingErrors.StatusInvalid(status);
+        }
+    }
+
+    /// <summary>BR-CPR-03: same edit window as skin profiles, with care-product-specific error codes.</summary>
+    public static void EnsureCareProductsWritable(AppointmentStatus status, DateOnly date, DateOnly today, int windowDays)
+    {
+        var evaluation = CareEditWindow.Evaluate(status, date, today, windowDays);
+        switch (evaluation.State)
+        {
+            case CareEditWindowState.Writable:
                 return;
+            case CareEditWindowState.TooEarly:
+                throw CareErrors.CareProductsTooEarly();
+            case CareEditWindowState.Locked:
+                throw CareErrors.CareProductsLocked(windowDays);
             default:
                 throw BookingErrors.StatusInvalid(status);
         }

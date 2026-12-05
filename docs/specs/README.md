@@ -22,6 +22,7 @@ Từ bản v2.1, file Excel dùng tên bảng, cột, enum, trường JSON tiế
 | `purchases-treatments.md` | Purchases, Treatments             | UC-SPA-18 → 21 |
 | `staff.md`                | Staff                             | UC-SPA-22 → 25 |
 | `care.md`                 | Care                              | UC-SPA-26 → 28 |
+| `care-products.md`        | CareProducts, Care (ĐX)           | UC-SPA-35, 36  |
 | `reviews.md`              | Reviews                           | UC-SPA-29 → 31 |
 | `ai-assistant.md`         | AiAssistant                       | UC-SPA-32      |
 | `reports.md`              | Reports                           | UC-SPA-33      |

@@ -327,6 +327,24 @@ TABLES = [
   "phone_number|varchar(15)|Y||Số điện thoại|",
   "opening_hours|jsonb|Y||Giờ mở cửa theo thứ|",
   "policies|jsonb|Y||Chính sách (giữ chỗ, đổi/hủy…)|"]),
+ ("CPR","care_products","CareProduct","(SanPhamChamSoc — đề xuất)","Danh mục sản phẩm chăm sóc spa dùng trong buổi (UC-SPA-35)",DX,"Sprint 3",[
+  "id|uuid|N|PK|Mã sản phẩm chăm sóc|",
+  "name|varchar(150)|N|UQ (lower(f_unaccent(name)))|Tên sản phẩm (duy nhất bỏ qua hoa thường và dấu)|",
+  "brand|varchar(100)|Y||Thương hiệu|",
+  "category|varchar(30)|N|CHECK enum CareProductCategory|Loại sản phẩm|",
+  "description|varchar(1000)|Y||Mô tả ngắn|",
+  "image_url|varchar(500)|Y||Ảnh đại diện (Cloudinary care-products/{id})|",
+  "is_active|boolean|N|DEFAULT true|Đang dùng (true) hay ngừng dùng (false)|",
+  *AUDIT]),
+ ("CPR","appointment_products","AppointmentProduct","(SanPhamLichHen — đề xuất)","Sản phẩm đã dùng trong một buổi chăm sóc, chỉ xem nội bộ KTV & chủ spa (UC-SPA-36)",DX,"Sprint 3",[
+  "id|uuid|N|PK|Mã dòng sản phẩm của buổi|",
+  "appointment_id|uuid|N|FK → appointments.id (ON DELETE CASCADE); UQ (appointment_id, care_product_id)|Lịch hẹn|",
+  "care_product_id|uuid|N|FK → care_products.id (ON DELETE RESTRICT); IDX|Sản phẩm trong danh mục|",
+  "product_name|varchar(150)|N||Ảnh chụp tên sản phẩm lúc ghi (BR-CPR-04)|",
+  "brand|varchar(100)|Y||Ảnh chụp thương hiệu lúc ghi|",
+  "note|varchar(255)|Y||Ghi chú ngắn cho buổi|",
+  "sort_order|integer|N|CHECK sort_order >= 1|Thứ tự sử dụng trong buổi|",
+  *AUDIT]),
 ]
 
 # Enum: (bảng, cột, enum C#, [(giá trị DA, thành viên C#, giá trị lưu)], ghi chú)
@@ -356,6 +374,7 @@ ENUMS = [
  ("notifications","reference_type","NotificationReferenceType",[("(đề xuất)","Appointment","appointment"),("(đề xuất)","Order","order"),("(đề xuất)","TreatmentPlan","treatment_plan"),("(đề xuất)","Review","review"),("(đề xuất)","WorkSchedule","work_schedule")],"Đối tượng thông báo trỏ tới (UC-SPA-34)"),
  ("otp_codes","purpose","OtpPurpose",[("(đề xuất)","Registration","registration"),("(đề xuất)","PasswordReset","password_reset")],""),
  ("user_external_logins","provider","ExternalLoginProvider",[("(đề xuất)","Google","google")],"Đăng nhập bằng Google trên web (Q-84)"),
+ ("care_products","category","CareProductCategory",[("(đề xuất)","Cleanser","cleanser"),("(đề xuất)","Toner","toner"),("(đề xuất)","Exfoliant","exfoliant"),("(đề xuất)","Serum","serum"),("(đề xuất)","Mask","mask"),("(đề xuất)","Moisturizer","moisturizer"),("(đề xuất)","Sunscreen","sunscreen"),("(đề xuất)","MassageOil","massage_oil"),("(đề xuất)","HairCare","hair_care"),("(đề xuất)","BodyCare","body_care"),("(đề xuất)","Other","other")],"Loại sản phẩm chăm sóc (UC-SPA-35)"),
 ]
 
 UC_TABLES = {
@@ -378,6 +397,7 @@ UC_TABLES = {
  "UC-SPA-29":("reviews","spa_services, service_packages"),"UC-SPA-30":("reviews","service_entitlements, customer_packages, treatment_sessions"),"UC-SPA-31":("reviews",""),
  "UC-SPA-32":("ai_chat_messages","spa_services, service_packages, appointments, customer_packages"),
  "UC-SPA-33":("payments","orders, order_items"),"UC-SPA-34":("notifications",""),
+ "UC-SPA-35":("care_products","appointment_products"),"UC-SPA-36":("appointment_products","care_products, appointments"),
 }
 
 PG_TO_CS = {"uuid":"Guid","timestamptz":"DateTime","date":"DateOnly","time":"TimeOnly","integer":"int","jsonb":"string (JSON)","citext":"string","text":"string","boolean":"bool"}

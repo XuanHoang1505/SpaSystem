@@ -14,12 +14,13 @@ import { formatLongDate } from '@/lib/formatting/vietnamTime';
 import { careErrorKind, careErrorMessage } from '../errors';
 import { useCareAppointment } from '../hooks/useCareQueries';
 import { AllergyHighlight } from './AllergyHighlight';
+import { AppointmentProductsTab } from './AppointmentProductsTab';
 import { CareResultTab } from './CareResultTab';
 import { CompleteAppointmentDialog } from './CompleteAppointmentDialog';
 import { CustomerCareTab } from './CustomerCareTab';
 import { SkinProfileTab } from './SkinProfileTab';
 
-const careTabs = ['customer', 'skin-profile', 'result'] as const;
+const careTabs = ['customer', 'skin-profile', 'result', 'products'] as const;
 export type CareTab = (typeof careTabs)[number];
 const isCareTab = (value: string | null): value is CareTab =>
   (careTabs as readonly (string | null)[]).includes(value);
@@ -118,6 +119,12 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
             <TabsTrigger value="customer">Khách & dị ứng</TabsTrigger>
             <TabsTrigger value="skin-profile">Hồ sơ da</TabsTrigger>
             <TabsTrigger value="result">Kết quả buổi</TabsTrigger>
+            <TabsTrigger value="products">
+              Sản phẩm
+              {appointment.productsUsed && appointment.productsUsed.length > 0
+                ? ` (${appointment.productsUsed.length})`
+                : ''}
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -130,12 +137,16 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
         <TabsContent value="result">
           <CareResultTab appointment={appointment} onComplete={() => setCompleting(true)} />
         </TabsContent>
+        <TabsContent value="products">
+          <AppointmentProductsTab appointment={appointment} />
+        </TabsContent>
       </Tabs>
 
       <CompleteAppointmentDialog
         appointment={completing ? appointment : null}
         onClose={() => setCompleting(false)}
         onNeedSkinProfile={() => setTab('skin-profile')}
+        onNeedCareProducts={() => setTab('products')}
       />
     </section>
   );

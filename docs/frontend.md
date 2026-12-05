@@ -43,8 +43,8 @@ React + Vite + TypeScript strict, UI bằng Tailwind CSS v4 + shadcn/ui ([ADR-00
 - `/staff/account` — Hồ sơ cá nhân trong không gian nhân viên (`/account` chuyển hướng tới đây)
 - `/staff/schedule` — Lịch làm việc (SCR-W25, `features/staff/components/my-schedule`: lưới tuần/tháng, `?view=week|month&date=`, Sheet chi tiết ca)
 - `/staff/bookings` — Lịch hẹn được phân công (SCR-W26, `features/care`: tab Hôm nay/Sắp tới/Đã xong, lọc khoảng ngày ≤ 42 ngày và trạng thái trên URL)
-- `/staff/bookings/:appointmentId` — Chi tiết buổi chăm sóc (SCR-W27: dị ứng nổi bật, tab Khách & dị ứng / Hồ sơ da / Kết quả buổi, xác nhận hoàn thành)
-- `/staff/care-history` — Lịch sử khách đã chăm sóc (SCR-W28, `features/care/components/history`: DataTable phân trang server, tìm tên/SĐT, khoảng ngày, Sheet buổi chăm sóc)
+- `/staff/bookings/:appointmentId` — Chi tiết buổi chăm sóc (SCR-W27: dị ứng nổi bật, tab Khách & dị ứng / Hồ sơ da / Kết quả buổi / Sản phẩm `?tab=products`, xác nhận hoàn thành)
+- `/staff/care-history` — Lịch sử khách đã chăm sóc (SCR-W28, `features/care/components/history`: DataTable phân trang server gồm số sản phẩm, tìm tên/SĐT, khoảng ngày, Sheet buổi chăm sóc kèm sản phẩm đã dùng)
 - `/staff/certifications` — Bằng cấp của tôi (SCR-W41, `features/staff/components/certifications/MyCertificationsView`: thẻ bằng, thêm/sửa luôn chờ duyệt, chỉ xóa bằng chưa duyệt; ảnh bằng qua `CertificationImage`: ảnh thu nhỏ mở tab mới, tải/đổi/xóa ảnh; `CertificationDialog` chọn ảnh kèm khi thêm/sửa, lưu bằng trước rồi tải ảnh)
 
 ### owner
@@ -52,6 +52,7 @@ React + Vite + TypeScript strict, UI bằng Tailwind CSS v4 + shadcn/ui ([ADR-00
 - `/owner` — Tổng quan quản lý
 - `/owner/services` — Quản lý dịch vụ
 - `/owner/packages` — Quản lý gói dịch vụ
+- `/owner/care-products` — Sản phẩm chăm sóc (SCR-W42, UC-SPA-35, `features/care-products`: DataTable có ảnh + bộ lọc + `columnSettings`, `CareProductFormDialog` thêm/sửa kèm chọn/đổi/xóa ảnh, `CareProductImageDialog`, `CareProductImportDialog` nhập Excel hàng loạt kèm tải file mẫu)
 - `/owner/staff` — Nhân viên
 - `/owner/bookings` — Lịch hẹn
 - `/owner/promotions` — Khuyến mãi
