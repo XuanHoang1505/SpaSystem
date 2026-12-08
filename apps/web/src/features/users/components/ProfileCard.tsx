@@ -1,10 +1,10 @@
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { CalendarDays, Loader2, Mail, Phone } from 'lucide-react';
 import { ApiClientError, usersErrorCodes } from '@spa/api-client';
 import type { MeDto } from '@spa/shared-types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,11 +49,12 @@ export function ProfileCard({ user }: ProfileCardProps) {
     register,
     handleSubmit,
     control,
+    reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: {
+    values: {
       fullName: user.fullName ?? '',
       phoneNumber: user.phoneNumber ?? '',
       dateOfBirth: user.dateOfBirth ?? '',
@@ -63,11 +64,18 @@ export function ProfileCard({ user }: ProfileCardProps) {
 
   const onSubmit = async (values: ProfileFormValues) => {
     try {
-      await updateMutation.mutateAsync({
+      const normalized = {
         fullName: values.fullName.trim(),
         phoneNumber: user.phoneNumber ?? values.phoneNumber ?? '',
         dateOfBirth: values.dateOfBirth ? values.dateOfBirth : null,
         gender: values.gender ?? null,
+      };
+      await updateMutation.mutateAsync(normalized);
+      reset({
+        fullName: normalized.fullName,
+        phoneNumber: normalized.phoneNumber,
+        dateOfBirth: normalized.dateOfBirth ?? '',
+        gender: normalized.gender,
       });
       toast.success('Cập nhật thông tin thành công.');
     } catch (error) {
@@ -101,127 +109,121 @@ export function ProfileCard({ user }: ProfileCardProps) {
   const isBusy = isSubmitting || updateMutation.isPending;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Thông tin cá nhân</CardTitle>
-        <CardDescription>
-          Quản lý ảnh đại diện và thông tin liên hệ của bạn tại Như Nguyệt Spa.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-6">
-        <AvatarUploader avatarUrl={user.avatarUrl} fullName={user.fullName} />
-
-        <div className="h-px bg-border" />
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                value={user.email}
-                disabled
-                readOnly
-                className="bg-muted text-muted-foreground"
-              />
-              <p className="text-xs text-muted-foreground">Email đăng nhập không thể thay đổi.</p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="role">Vai trò</Label>
-              <Input
-                id="role"
-                value={roleNames[user.role] ?? user.role}
-                disabled
-                readOnly
-                className="bg-muted text-muted-foreground"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="fullName">
-                Họ và tên <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="fullName"
-                {...register('fullName')}
-                disabled={isBusy}
-                aria-invalid={!!errors.fullName}
-              />
-              {errors.fullName && (
-                <p className="text-xs text-destructive">{errors.fullName.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="phoneNumber">Số điện thoại</Label>
-              <Input
-                id="phoneNumber"
-                value={user.phoneNumber ?? ''}
-                disabled
-                readOnly
-                className="bg-muted text-muted-foreground"
-              />
-              <p className="text-xs text-muted-foreground">
-                Liên hệ lễ tân nếu cần thay đổi số điện thoại nhận nhắc lịch.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="dateOfBirth">Ngày sinh</Label>
-              <Input
-                id="dateOfBirth"
-                type="date"
-                {...register('dateOfBirth')}
-                disabled={isBusy}
-                aria-invalid={!!errors.dateOfBirth}
-              />
-              {errors.dateOfBirth && (
-                <p className="text-xs text-destructive">{errors.dateOfBirth.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="gender">Giới tính</Label>
-              <Controller
-                name="gender"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? 'none'}
-                    onValueChange={(val) => field.onChange(val === 'none' ? null : val)}
-                    disabled={isBusy}
-                  >
-                    <SelectTrigger id="gender">
-                      <SelectValue placeholder="Chọn giới tính" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Chưa xác định</SelectItem>
-                      <SelectItem value="female">Nữ</SelectItem>
-                      <SelectItem value="male">Nam</SelectItem>
-                      <SelectItem value="other">Khác</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.gender && <p className="text-xs text-destructive">{errors.gender.message}</p>}
-            </div>
+    <div className="space-y-6">
+      <AvatarUploader avatarUrl={user.avatarUrl} fullName={user.fullName}>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            <h2 className="truncate text-lg font-semibold text-foreground">{user.fullName}</h2>
+            <Badge
+              variant="secondary"
+              className="border-transparent bg-accent text-xs font-medium text-accent-foreground"
+            >
+              {roleNames[user.role] ?? user.role}
+            </Badge>
           </div>
 
-          <div className="pt-1 text-xs text-muted-foreground">
-            Ngày tham gia:{' '}
-            <span className="font-medium text-foreground">{formatDate(user.createdAtUtc)}</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:justify-start">
+            <span className="inline-flex items-center gap-1.5">
+              <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{user.email}</span>
+            </span>
+            {user.phoneNumber && (
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{user.phoneNumber}</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Tham gia {formatDate(user.createdAtUtc)}</span>
+            </span>
+          </div>
+        </div>
+      </AvatarUploader>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <h3 className="text-sm font-semibold text-foreground">Thông tin cá nhân</h3>
+          <p className="text-xs text-muted-foreground">
+            Liên hệ lễ tân nếu cần thay đổi email hoặc số điện thoại.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="fullName">
+              Họ và tên <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="fullName"
+              {...register('fullName')}
+              disabled={isBusy}
+              aria-invalid={!!errors.fullName}
+            />
+            {errors.fullName && (
+              <p className="text-xs text-destructive">{errors.fullName.message}</p>
+            )}
           </div>
 
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={isBusy} className="gap-2">
-              {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              Lưu thông tin
+          <div className="space-y-1.5">
+            <Label htmlFor="dateOfBirth">Ngày sinh</Label>
+            <Input
+              id="dateOfBirth"
+              type="date"
+              {...register('dateOfBirth')}
+              disabled={isBusy}
+              aria-invalid={!!errors.dateOfBirth}
+            />
+            {errors.dateOfBirth && (
+              <p className="text-xs text-destructive">{errors.dateOfBirth.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="gender">Giới tính</Label>
+            <Controller
+              name="gender"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? 'none'}
+                  onValueChange={(val) => field.onChange(val === 'none' ? null : val)}
+                  disabled={isBusy}
+                >
+                  <SelectTrigger id="gender" className="w-full">
+                    <SelectValue placeholder="Chọn giới tính" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Chưa xác định</SelectItem>
+                    <SelectItem value="female">Nữ</SelectItem>
+                    <SelectItem value="male">Nam</SelectItem>
+                    <SelectItem value="other">Khác</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.gender && <p className="text-xs text-destructive">{errors.gender.message}</p>}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          {isDirty && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => reset()}
+            >
+              Hủy
             </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+          )}
+          <Button type="submit" disabled={!isDirty || isBusy} className="gap-2">
+            {isBusy && <Loader2 className="size-4 animate-spin" />}
+            Lưu thay đổi
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

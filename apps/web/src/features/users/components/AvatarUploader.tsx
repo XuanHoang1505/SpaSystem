@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Camera, Trash2, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -20,12 +20,13 @@ import { ApiClientError } from '@spa/api-client';
 interface AvatarUploaderProps {
   avatarUrl: string | null;
   fullName: string;
+  children?: ReactNode;
 }
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
+export function AvatarUploader({ avatarUrl, fullName, children }: AvatarUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -81,22 +82,39 @@ export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
   };
 
   return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row">
-      <div className="group relative">
-        <Avatar className="h-24 w-24 shadow-sm ring-2 ring-border">
-          {avatarUrl && <AvatarImage src={avatarUrl} alt={fullName} className="object-cover" />}
-          <AvatarFallback className="bg-primary/10 text-2xl font-semibold text-primary">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
-        {isBusy && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/60">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-        )}
+    <div className="flex flex-col gap-4 rounded-xl border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isBusy}
+            aria-label="Đổi ảnh đại diện"
+            className="group relative block rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed"
+          >
+            <Avatar className="size-20 shadow-xs ring-2 ring-background">
+              {avatarUrl && <AvatarImage src={avatarUrl} alt={fullName} className="object-cover" />}
+              <AvatarFallback className="bg-primary/10 text-xl font-semibold text-primary">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <span
+              aria-hidden="true"
+              className="absolute right-0 bottom-0 flex size-7 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-xs transition-colors group-hover:bg-accent group-hover:text-accent-foreground"
+            >
+              {isBusy ? (
+                <Loader2 className="size-3.5 animate-spin text-primary" />
+              ) : (
+                <Camera className="size-3.5" />
+              )}
+            </span>
+          </button>
+        </div>
+
+        {children && <div className="min-w-0 flex-1">{children}</div>}
       </div>
 
-      <div className="flex flex-col items-center gap-2 sm:items-start">
+      <div className="flex shrink-0 flex-col items-center gap-1.5 sm:items-end">
         <input
           ref={fileInputRef}
           type="file"
@@ -107,7 +125,7 @@ export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
           aria-label="Chọn tập tin ảnh đại diện"
         />
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
           <Button
             type="button"
             variant="outline"
@@ -115,12 +133,12 @@ export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
             onClick={() => fileInputRef.current?.click()}
             disabled={isBusy}
             aria-label="Tải ảnh đại diện mới"
-            className="gap-2"
+            className="gap-1.5 bg-background"
           >
             {uploadMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Camera className="h-4 w-4" />
+              <Camera className="size-3.5" />
             )}
             Đổi ảnh
           </Button>
@@ -134,14 +152,14 @@ export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
                   size="sm"
                   disabled={isBusy}
                   aria-label="Xóa ảnh đại diện"
-                  className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   {deleteMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="size-3.5" />
                   )}
-                  Xóa ảnh
+                  Xóa
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
@@ -161,15 +179,16 @@ export function AvatarUploader({ avatarUrl, fullName }: AvatarUploaderProps) {
                     disabled={isBusy}
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   >
-                    {deleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Xác nhận xóa
+                    {deleteMutation.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+                    Xóa ảnh
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">Định dạng PNG, JPG, WEBP. Tối đa 5MB.</p>
+
+        <p className="text-[11px] text-muted-foreground">PNG, JPG, WEBP · Tối đa 5MB</p>
       </div>
     </div>
   );
