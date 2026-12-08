@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CatalogStatus, ServiceListItem, ServiceSearchParams } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { useServiceSearch } from '../../hooks/useServiceSearch';
 import { ServiceCategoriesDialog } from './ServiceCategoriesDialog';
 import { ServiceDetailSheet } from './ServiceDetailSheet';
@@ -62,23 +61,14 @@ export function OwnerServicesView() {
   const [statusTarget, setStatusTarget] = useState<ServiceListItem | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Dịch vụ & danh mục' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý dịch vụ & danh mục"
-        description="Quản lý danh sách dịch vụ spa, quy trình thực hiện, giá niêm yết và danh mục phân loại."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="pt-1">
+      <div>
         <ServiceTable
           toolbar={
             <ServiceFilterToolbar

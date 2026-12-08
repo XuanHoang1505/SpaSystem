@@ -124,9 +124,9 @@ export function ServiceImageDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Quản lý ảnh đại diện</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Quản lý ảnh đại diện</DialogTitle>
+          <DialogDescription className="sr-only">
             Tải lên ảnh mới hoặc xóa ảnh đại diện của dịch vụ{' '}
             <strong className="text-foreground">{service?.name}</strong>.
           </DialogDescription>

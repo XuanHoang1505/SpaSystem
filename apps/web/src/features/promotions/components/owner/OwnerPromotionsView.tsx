@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PromotionDto, PromotionSearchParams, PromotionStatus } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { usePromotionSearch } from '../../hooks/usePromotions';
 import { PromotionDetailSheet } from './PromotionDetailSheet';
 import { PromotionFilterToolbar } from './PromotionFilterToolbar';
@@ -63,23 +62,14 @@ export function OwnerPromotionsView() {
   const [editingPromotionId, setEditingPromotionId] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<PromotionDto | null>(null);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Khuyến mãi' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý khuyến mãi"
-        description="Tạo mã giảm giá, thiết lập điều kiện áp dụng, giới hạn lượt dùng và theo dõi hiệu quả khuyến mãi."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="pt-1">
+      <div>
         <PromotionTable
           toolbar={
             <PromotionFilterToolbar

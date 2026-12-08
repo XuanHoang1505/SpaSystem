@@ -20,9 +20,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { appointmentStatusBadge } from '@/features/bookings/appointmentStatus';
 import { useAssignedAppointments, useCareHistory } from '@/features/care/hooks/useCareQueries';
 import { CareVisitSheet } from '@/features/care/components/history/CareVisitSheet';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
-import { addDays, formatLongDate, vietnamNow, weekdayName } from '@/lib/formatting/vietnamTime';
+import { addDays, vietnamNow, weekdayName } from '@/lib/formatting/vietnamTime';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 import { certificationReviewBadge, certificationValidityBadge } from '../certificationStatus';
@@ -79,15 +78,11 @@ export function StaffOverviewView() {
   ).length;
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-5 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
-        <OrdersBreadcrumb
-          trail={[{ label: 'Trang chủ', to: '/' }, { label: 'Tổng quan nhân viên' }]}
-        />
+    <div className="space-y-4">
+      <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
         <PageHeader
           title={`Xin chào, ${user?.fullName ?? 'Kỹ thuật viên'}`}
-          description={`${formatLongDate(today)} · Theo dõi nhanh ca trực, lịch hẹn được phân công và hồ sơ chăm sóc khách hàng trong ngày.`}
-          className="border-b pb-4 sm:items-center"
+          className="border-b pb-3"
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm">

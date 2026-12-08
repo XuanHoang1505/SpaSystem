@@ -1,41 +1,87 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { KeyRound, UserRound } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AccountPage } from '@/components/layout/AccountLayout/AccountPage';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { homePathFor } from '@/features/auth/navigation';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 import { useMe } from '../hooks/useMe';
 import { ProfileCard } from './ProfileCard';
 import { ChangePasswordCard } from './ChangePasswordCard';
 
+type AccountTab = 'profile' | 'password';
+
 export function AccountView() {
   useDocumentTitle('Thông tin tài khoản');
   const { data: user, isLoading, isError, refetch, isRefetching } = useMe();
-  const { hash } = useLocation();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const role = useAuthStore((state) => state.user?.role);
-  // Same trails as the other workspace pages: the owner's go through "Quản trị spa".
-  const trail =
-    role === 'owner'
-      ? [
-          { label: 'Trang chủ', to: '/' },
-          { label: 'Quản trị spa', to: homePathFor(role) },
-        ]
-      : [{ label: 'Trang chủ', to: '/' }];
+  const isWorkspace = role === 'owner' || role === 'staff';
+  const breadcrumbs = isWorkspace
+    ? undefined
+    : [{ label: 'Trang chủ', to: '/' }, { label: 'Tài khoản' }];
 
-  // "Đổi mật khẩu" in the account menu links to /account#doi-mat-khau; scroll once the card is rendered.
-  useEffect(() => {
-    if (!user || !hash) return;
-    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [user, hash]);
+  const activeTab: AccountTab = hash === '#doi-mat-khau' ? 'password' : 'profile';
+
+  const handleTabChange = (nextTab: AccountTab) => {
+    if (nextTab === 'password') {
+      navigate(`${pathname}#doi-mat-khau`, { replace: true });
+    } else {
+      navigate(pathname, { replace: true });
+    }
+  };
 
   return (
-    <AccountPage breadcrumbs={[...trail, { label: 'Tài khoản' }]} title="Thông tin tài khoản">
+    <AccountPage
+      breadcrumbs={breadcrumbs}
+      compact={isWorkspace}
+      title="Thông tin tài khoản"
+      toolbar={
+        <div role="tablist" aria-label="Mục tài khoản" className="flex gap-6 border-b">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'profile'}
+            onClick={() => handleTabChange('profile')}
+            className={cn(
+              '-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+              activeTab === 'profile'
+                ? 'border-primary font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <UserRound className="size-4" aria-hidden="true" />
+            <span>Hồ sơ cá nhân</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'password'}
+            onClick={() => handleTabChange('password')}
+            className={cn(
+              '-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors',
+              activeTab === 'password'
+                ? 'border-primary font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <KeyRound className="size-4" aria-hidden="true" />
+            <span>Đổi mật khẩu</span>
+          </button>
+        </div>
+      }
+    >
       {isLoading ? (
         <div className="space-y-6">
-          <Skeleton className="h-72 w-full rounded-xl" />
-          <Skeleton className="h-72 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Skeleton className="h-14 w-full rounded-lg sm:col-span-2" />
+            <Skeleton className="h-14 w-full rounded-lg" />
+            <Skeleton className="h-14 w-full rounded-lg" />
+          </div>
         </div>
       ) : isError || !user ? (
         <div className="py-8">
@@ -46,11 +92,10 @@ export function AccountView() {
             retrying={isRefetching}
           />
         </div>
+      ) : activeTab === 'password' ? (
+        <ChangePasswordCard hasPassword={user.hasPassword} />
       ) : (
-        <div className="space-y-6">
-          <ProfileCard user={user} />
-          <ChangePasswordCard hasPassword={user.hasPassword} />
-        </div>
+        <ProfileCard user={user} />
       )}
     </AccountPage>
   );

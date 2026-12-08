@@ -108,9 +108,11 @@ export function CreateShiftDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Phân ca làm việc</DialogTitle>
-          <DialogDescription>Tạo một ca làm việc cho nhân viên trong ngày.</DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Phân ca làm việc</DialogTitle>
+          <DialogDescription className="sr-only">
+            Tạo một ca làm việc cho nhân viên trong ngày.
+          </DialogDescription>
         </DialogHeader>
 
         {error && (

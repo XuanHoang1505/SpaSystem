@@ -22,10 +22,10 @@ export function WorkspaceSidebar({ workspace }: { workspace: Exclude<Workspace, 
   const { setOpenMobile } = useSidebar();
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-16 items-center justify-center border-b px-3">
+      <SidebarHeader className="h-13 items-center justify-center border-b px-3">
         <Brand
           className="group-data-[collapsible=icon]:hidden"
-          imgClassName="h-11 sm:h-11 max-w-[150px]"
+          imgClassName="h-9 sm:h-9 max-w-[140px]"
         />
         <Brand compact className="hidden group-data-[collapsible=icon]:flex" />
       </SidebarHeader>

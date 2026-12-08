@@ -24,7 +24,7 @@ export function WorkspaceLayout({
       <WorkspaceSidebar workspace={workspace} />
       {/* min-w-0: a flex item may otherwise grow to its widest child (a table), scrolling the whole page sideways. */}
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 outline-none">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-sidebar px-4">
+        <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b bg-sidebar px-4">
           <SidebarTrigger className="-ml-1" aria-label="Mở hoặc thu gọn menu" />
           <Separator orientation="vertical" className="mx-1 h-5!" />
           <TodayLabel className="hidden items-center gap-2 text-sm text-muted-foreground md:flex lg:w-48" />
@@ -38,7 +38,7 @@ export function WorkspaceLayout({
             <WorkspaceHeaderAccountMenu />
           </div>
         </header>
-        <div className="mx-auto w-full max-w-7xl flex-1 p-3 sm:p-4 lg:p-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-4 [&>section]:grow">
           <Outlet />
         </div>
       </SidebarInset>

@@ -116,9 +116,9 @@ function EditUserForm({
 
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>Sửa thông tin tài khoản</DialogTitle>
-        <DialogDescription id="edit-user-description">
+      <DialogHeader className="text-center sm:text-center">
+        <DialogTitle className="text-xl font-semibold">Sửa thông tin tài khoản</DialogTitle>
+        <DialogDescription id="edit-user-description" className="sr-only">
           Email và số điện thoại dùng để đăng nhập nên không đổi ở đây.
         </DialogDescription>
       </DialogHeader>

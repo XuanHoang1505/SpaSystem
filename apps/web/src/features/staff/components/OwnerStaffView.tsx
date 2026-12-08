@@ -10,7 +10,6 @@ import type {
 } from '@spa/shared-types';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { addDays, vietnamNow } from '@/lib/formatting/vietnamTime';
 import { useStaffList } from '../hooks/useStaffList';
 import { useWorkSchedules } from '../hooks/useWorkSchedules';
@@ -186,25 +185,16 @@ export function OwnerStaffView() {
   const [editingShift, setEditingShift] = useState<WorkScheduleItem | null>(null);
   const [cancellingShift, setCancellingShift] = useState<WorkScheduleItem | null>(null);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Nhân viên & lịch làm việc' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as 'staff' | 'schedule')}
-        className="space-y-6"
+        className="space-y-4"
       >
         <PageHeader
           title="Nhân viên & lịch làm việc"
-          description="Quản lý hồ sơ nhân viên spa và phân công ca làm việc theo tuần."
-          className="border-b pb-4 sm:items-center"
+          className="border-b pb-3"
           actions={
             <TabsList className="grid w-full grid-cols-2 sm:w-auto">
               <TabsTrigger value="staff">Nhân viên</TabsTrigger>
@@ -214,7 +204,7 @@ export function OwnerStaffView() {
         />
 
         {/* Tab Staff Management (UC-SPA-22) */}
-        <TabsContent value="staff" className="pt-1">
+        <TabsContent value="staff">
           <StaffTable
             toolbar={
               <StaffFilterToolbar
@@ -257,7 +247,7 @@ export function OwnerStaffView() {
         </TabsContent>
 
         {/* Tab Work Schedules (UC-SPA-23) */}
-        <TabsContent value="schedule" className="space-y-4 pt-1">
+        <TabsContent value="schedule" className="space-y-4">
           <WeeklyScheduleToolbar
             fromDate={fromDate}
             toDate={toDate}

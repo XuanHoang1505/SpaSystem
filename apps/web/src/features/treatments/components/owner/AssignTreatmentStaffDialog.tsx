@@ -87,9 +87,9 @@ export function AssignTreatmentStaffDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Phân công kỹ thuật viên phụ trách</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Phân công kỹ thuật viên phụ trách</DialogTitle>
+          <DialogDescription className="sr-only">
             {treatment ? `${treatment.packageName} — ${treatment.customer.fullName}` : ''}
           </DialogDescription>
         </DialogHeader>

@@ -274,12 +274,12 @@ export function PromotionFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="flex items-center justify-center gap-2 text-xl font-semibold">
             <SparklesIcon className="size-5 text-primary" />
             <span>{isEditing ? 'Sửa thông tin khuyến mãi' : 'Tạo khuyến mãi mới'}</span>
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {isEditing
               ? 'Cập nhật thông tin chi tiết, thời gian và điều kiện áp dụng mã khuyến mãi.'
               : 'Thiết lập mã giảm giá, mức giảm, thời gian hiệu lực và các điều kiện đi kèm.'}

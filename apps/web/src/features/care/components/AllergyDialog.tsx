@@ -115,9 +115,11 @@ function AllergyForm({
 
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>{allergy ? 'Sửa dị ứng' : 'Thêm dị ứng'}</DialogTitle>
-        <DialogDescription>
+      <DialogHeader className="text-center sm:text-center">
+        <DialogTitle className="text-xl font-semibold">
+          {allergy ? 'Sửa dị ứng' : 'Thêm dị ứng'}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
           Dị ứng gắn với khách, mọi nhân viên chăm sóc khách đều thấy.
         </DialogDescription>
       </DialogHeader>

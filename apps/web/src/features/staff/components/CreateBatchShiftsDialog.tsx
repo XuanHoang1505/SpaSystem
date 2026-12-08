@@ -121,9 +121,9 @@ export function CreateBatchShiftsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Phân ca làm việc hàng loạt</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Phân ca làm việc hàng loạt</DialogTitle>
+          <DialogDescription className="sr-only">
             Tạo ca làm cho nhiều nhân viên trong một khoảng ngày theo các thứ trong tuần. Các ca
             không hợp lệ sẽ tự động được bỏ qua và báo cáo lại.
           </DialogDescription>
@@ -166,11 +166,11 @@ export function CreateBatchShiftsDialog({
               </div>
             </div>
 
-            <div className="max-h-36 space-y-1.5 divide-y overflow-y-auto rounded-lg border bg-card/40 p-2.5">
+            <div className="relative max-h-36 space-y-1.5 divide-y overflow-y-auto rounded-lg border bg-card/40 p-2.5">
               {staffMembers.map((s) => (
                 <label
                   key={s.id}
-                  className="flex cursor-pointer items-center gap-2.5 pt-1.5 text-xs first:pt-0"
+                  className="relative flex cursor-pointer items-center gap-2.5 pt-1.5 text-xs first:pt-0"
                 >
                   <Checkbox
                     checked={selectedStaffIds.includes(s.id)}

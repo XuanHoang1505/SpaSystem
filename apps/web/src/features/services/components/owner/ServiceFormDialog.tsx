@@ -202,11 +202,11 @@ export function ServiceFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">
             {isEditing ? 'Sửa thông tin dịch vụ' : 'Thêm dịch vụ mới'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {isEditing
               ? 'Cập nhật thông tin chi tiết dịch vụ spa và các bước quy trình.'
               : 'Nhập thông tin để tạo dịch vụ mới vào danh mục của spa.'}

@@ -4,40 +4,44 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Loader2, ShieldAlert } from 'lucide-react';
 import { ApiClientError, usersErrorCodes } from '@spa/api-client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { changePasswordSchema, type ChangePasswordFormValues } from '../schemas';
 import { useChangePassword } from '../hooks/useChangePassword';
 
 /**
- * An account created by Google sign-in has no password yet (Q-84): it cannot "change" one, so the card explains how to
+ * An account created by Google sign-in has no password yet (Q-84): it cannot "change" one, so the tab explains how to
  * set one through password reset instead of showing a form that would always fail.
  */
 export function ChangePasswordCard({ hasPassword = true }: { hasPassword?: boolean }) {
-  return hasPassword ? <ChangePasswordForm /> : <NoPasswordCard />;
+  return hasPassword ? <ChangePasswordForm /> : <NoPasswordNotice />;
 }
 
-function NoPasswordCard() {
+function NoPasswordNotice() {
   return (
-    <Card id="doi-mat-khau" className="scroll-mt-24">
-      <CardHeader>
-        <CardTitle>Mật khẩu</CardTitle>
-        <CardDescription>Bạn đang đăng nhập bằng tài khoản Google.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Alert>
-          <ShieldAlert aria-hidden="true" />
-          <AlertDescription>
-            Tài khoản chưa có mật khẩu. Nếu muốn đăng nhập bằng email hoặc số điện thoại, hãy đăng
-            xuất rồi chọn &quot;Quên mật khẩu?&quot; ở trang đăng nhập để tạo mật khẩu qua mã gửi
-            tới email.
-          </AlertDescription>
-        </Alert>
-      </CardContent>
-    </Card>
+    <div id="doi-mat-khau" className="max-w-lg">
+      <div className="flex items-start gap-3 rounded-xl border bg-muted/20 p-4 sm:p-5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <ShieldAlert className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-foreground">Tài khoản chưa có mật khẩu</p>
+            <Badge variant="outline" className="text-[11px] font-normal">
+              Đăng nhập Google
+            </Badge>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Bạn đang đăng nhập bằng tài khoản Google. Nếu muốn đăng nhập bằng email hoặc số điện
+            thoại, hãy đăng xuất rồi chọn &quot;Quên mật khẩu?&quot; ở trang đăng nhập để tạo mật
+            khẩu qua mã gửi tới email.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -130,121 +134,121 @@ function ChangePasswordForm() {
   const isBusy = isSubmitting || changePasswordMutation.isPending;
 
   return (
-    <Card id="doi-mat-khau" className="scroll-mt-24">
-      <CardHeader>
-        <CardTitle>Đổi mật khẩu</CardTitle>
-        <CardDescription>Cập nhật mật khẩu để bảo vệ tài khoản của bạn.</CardDescription>
-      </CardHeader>
+    <div id="doi-mat-khau" className="max-w-md space-y-5">
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold text-foreground">Đổi mật khẩu</h2>
+        <p className="text-xs text-muted-foreground">
+          Sau khi đổi mật khẩu, các phiên đăng nhập trên thiết bị khác sẽ được đăng xuất.
+        </p>
+      </div>
 
-      <CardContent className="space-y-4">
-        {rateLimitAlert && (
-          <Alert variant="destructive">
-            <AlertDescription>{rateLimitAlert}</AlertDescription>
-          </Alert>
-        )}
+      {rateLimitAlert && (
+        <Alert variant="destructive">
+          <AlertDescription>{rateLimitAlert}</AlertDescription>
+        </Alert>
+      )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="currentPassword">
-              Mật khẩu hiện tại <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <Input
-                id="currentPassword"
-                type={showCurrent ? 'text' : 'password'}
-                {...register('currentPassword')}
-                disabled={isBusy}
-                aria-invalid={!!errors.currentPassword}
-                className="pr-10"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowCurrent((prev) => !prev)}
-                tabIndex={-1}
-                aria-label={showCurrent ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
-              >
-                {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
-            {errors.currentPassword && (
-              <p className="text-xs text-destructive">{errors.currentPassword.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="newPassword">
-              Mật khẩu mới <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <Input
-                id="newPassword"
-                type={showNew ? 'text' : 'password'}
-                {...register('newPassword')}
-                disabled={isBusy}
-                aria-invalid={!!errors.newPassword}
-                className="pr-10"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowNew((prev) => !prev)}
-                tabIndex={-1}
-                aria-label={showNew ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
-              >
-                {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
-            {errors.newPassword && (
-              <p className="text-xs text-destructive">{errors.newPassword.message}</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Mật khẩu từ 8–128 ký tự, bao gồm ít nhất một chữ cái và một chữ số.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">
-              Xác nhận mật khẩu mới <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <Input
-                id="confirmPassword"
-                type={showConfirm ? 'text' : 'password'}
-                {...register('confirmPassword')}
-                disabled={isBusy}
-                aria-invalid={!!errors.confirmPassword}
-                className="pr-10"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowConfirm((prev) => !prev)}
-                tabIndex={-1}
-                aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
-              >
-                {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
-            {errors.confirmPassword && (
-              <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
-            )}
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={isBusy} className="gap-2">
-              {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              Đổi mật khẩu
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="currentPassword">
+            Mật khẩu hiện tại <span className="text-destructive">*</span>
+          </Label>
+          <div className="relative">
+            <Input
+              id="currentPassword"
+              type={showCurrent ? 'text' : 'password'}
+              {...register('currentPassword')}
+              disabled={isBusy}
+              aria-invalid={!!errors.currentPassword}
+              className="pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowCurrent((prev) => !prev)}
+              tabIndex={-1}
+              aria-label={showCurrent ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
+            >
+              {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </Button>
           </div>
-        </form>
-      </CardContent>
-    </Card>
+          {errors.currentPassword && (
+            <p className="text-xs text-destructive">{errors.currentPassword.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="newPassword">
+            Mật khẩu mới <span className="text-destructive">*</span>
+          </Label>
+          <div className="relative">
+            <Input
+              id="newPassword"
+              type={showNew ? 'text' : 'password'}
+              {...register('newPassword')}
+              disabled={isBusy}
+              aria-invalid={!!errors.newPassword}
+              className="pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowNew((prev) => !prev)}
+              tabIndex={-1}
+              aria-label={showNew ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
+            >
+              {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </Button>
+          </div>
+          {errors.newPassword && (
+            <p className="text-xs text-destructive">{errors.newPassword.message}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Từ 8–128 ký tự, gồm ít nhất một chữ cái và một chữ số.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="confirmPassword">
+            Xác nhận mật khẩu mới <span className="text-destructive">*</span>
+          </Label>
+          <div className="relative">
+            <Input
+              id="confirmPassword"
+              type={showConfirm ? 'text' : 'password'}
+              {...register('confirmPassword')}
+              disabled={isBusy}
+              aria-invalid={!!errors.confirmPassword}
+              className="pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowConfirm((prev) => !prev)}
+              tabIndex={-1}
+              aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:text-foreground"
+            >
+              {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </Button>
+          </div>
+          {errors.confirmPassword && (
+            <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+          )}
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <Button type="submit" disabled={isBusy} className="gap-2">
+            {isBusy && <Loader2 className="size-4 animate-spin" />}
+            Đổi mật khẩu
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

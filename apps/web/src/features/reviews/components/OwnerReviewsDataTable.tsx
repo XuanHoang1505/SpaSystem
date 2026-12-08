@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -19,12 +19,61 @@ import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { initialOf } from '@/features/auth/components/AccountMenu';
 import {
   formatReviewDate,
   formatReviewDateTime,
   reviewStatusBadge,
 } from '../utils/reviewHelpers';
+
+function TruncatedTextTooltip({
+  text,
+  displayText = text,
+  className,
+}: {
+  text: string;
+  displayText?: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setOpen(false);
+      return;
+    }
+    const el = ref.current;
+    const isOverflowing = el
+      ? el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1
+      : false;
+    setOpen(isOverflowing);
+  };
+
+  return (
+    <Tooltip open={open} onOpenChange={handleOpenChange}>
+      <TooltipTrigger asChild>
+        <p ref={ref} className={className}>
+          {displayText}
+        </p>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        align="start"
+        sideOffset={6}
+        className="max-w-xs whitespace-pre-wrap break-words text-left leading-relaxed"
+      >
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 export interface OwnerReviewsDataTableProps {
   data: readonly OwnerReview[] | undefined;
@@ -71,10 +120,10 @@ export function OwnerReviewsDataTable({
         id: 'customer',
         header: 'Khách hàng',
         hideable: false,
-        className: 'min-w-[180px]',
+        className: 'max-w-[175px]',
         cell: (row) => (
           <div className="flex items-center gap-3">
-            <Avatar className="size-8 border">
+            <Avatar className="size-8 shrink-0 border">
               <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                 {initialOf(row.customer.fullName)}
               </AvatarFallback>
@@ -93,7 +142,7 @@ export function OwnerReviewsDataTable({
       {
         id: 'product',
         header: 'Dịch vụ / Gói',
-        className: 'min-w-[160px]',
+        className: 'max-w-[160px] whitespace-normal',
         cell: (row) => {
           const isPackage = row.productType === 'package';
           return (
@@ -101,7 +150,7 @@ export function OwnerReviewsDataTable({
               <Badge variant="outline" className="w-fit text-[11px] font-normal">
                 {isPackage ? 'Gói dịch vụ' : 'Dịch vụ lẻ'}
               </Badge>
-              <span className="font-medium text-sm text-foreground line-clamp-2">
+              <span className="font-medium text-sm text-foreground line-clamp-2 break-words">
                 {row.productName}
               </span>
             </div>
@@ -111,7 +160,7 @@ export function OwnerReviewsDataTable({
       {
         id: 'review',
         header: 'Đánh giá & Nhận xét',
-        className: 'min-w-[240px]',
+        className: 'w-[210px] max-w-[210px] whitespace-normal',
         cell: (row) => (
           <div className="space-y-1.5 py-1">
             <div
@@ -132,9 +181,10 @@ export function OwnerReviewsDataTable({
             </div>
 
             {row.comment && (
-              <p className="text-xs text-foreground/90 line-clamp-2 leading-relaxed">
-                {row.comment}
-              </p>
+              <TruncatedTextTooltip
+                text={row.comment}
+                className="line-clamp-2 break-words text-xs leading-relaxed text-foreground/90"
+              />
             )}
 
             {row.imageUrl && (
@@ -158,13 +208,15 @@ export function OwnerReviewsDataTable({
         id: 'reply',
         header: 'Phản hồi từ Spa',
         hideBelow: 'md',
-        className: 'min-w-[200px]',
+        className: 'w-[190px] max-w-[190px] whitespace-normal',
         cell: (row) =>
           row.ownerReply ? (
             <div className="space-y-1 py-1">
-              <p className="text-xs text-foreground/90 line-clamp-2 leading-relaxed italic">
-                "{row.ownerReply}"
-              </p>
+              <TruncatedTextTooltip
+                text={row.ownerReply}
+                displayText={`"${row.ownerReply}"`}
+                className="line-clamp-2 break-words text-xs leading-relaxed text-foreground/90 italic"
+              />
               {row.repliedAtUtc && (
                 <p className="text-[11px] text-muted-foreground">
                   {formatReviewDate(row.repliedAtUtc)}
@@ -262,25 +314,27 @@ export function OwnerReviewsDataTable({
   );
 
   return (
-    <DataTable
-      columns={columns}
-      data={data}
-      getRowId={(row) => row.id}
-      caption="Danh sách đánh giá từ khách hàng"
-      toolbar={toolbar}
-      columnSettings={{ storageKey: 'owner-reviews' }}
-      stickyHeader
-      isLoading={isLoading}
-      isFetching={isFetching}
-      error={error}
-      onRetry={onRetry}
-      page={page}
-      onPageChange={onPageChange}
-      onPageSizeChange={onPageSizeChange}
-      pageSizeOptions={pageSizeOptions}
-      onRowClick={onSelectReview}
-      rowActions={rowActions}
-      empty={empty}
-    />
+    <TooltipProvider delayDuration={200}>
+      <DataTable
+        columns={columns}
+        data={data}
+        getRowId={(row) => row.id}
+        caption="Danh sách đánh giá từ khách hàng"
+        toolbar={toolbar}
+        columnSettings={{ storageKey: 'owner-reviews' }}
+        stickyHeader
+        isLoading={isLoading}
+        isFetching={isFetching}
+        error={error}
+        onRetry={onRetry}
+        page={page}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        pageSizeOptions={pageSizeOptions}
+        onRowClick={onSelectReview}
+        rowActions={rowActions}
+        empty={empty}
+      />
+    </TooltipProvider>
   );
 }
