@@ -124,9 +124,9 @@ export function PackageImageDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Quản lý ảnh đại diện gói</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Quản lý ảnh đại diện gói</DialogTitle>
+          <DialogDescription className="sr-only">
             Tải lên ảnh riêng hoặc xóa ảnh đại diện của gói{' '}
             <strong className="text-foreground">{pkg?.name}</strong>.
           </DialogDescription>

@@ -121,9 +121,9 @@ export function CreateBatchShiftsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Phân ca làm việc hàng loạt</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Phân ca làm việc hàng loạt</DialogTitle>
+          <DialogDescription className="sr-only">
             Tạo ca làm cho nhiều nhân viên trong một khoảng ngày theo các thứ trong tuần. Các ca
             không hợp lệ sẽ tự động được bỏ qua và báo cáo lại.
           </DialogDescription>

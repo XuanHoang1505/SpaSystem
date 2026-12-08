@@ -304,11 +304,11 @@ export function PackageFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">
             {isEditing ? 'Sửa thông tin gói dịch vụ' : 'Tạo gói dịch vụ mới'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {isEditing
               ? 'Cập nhật giá bán, thời hạn và cấu hình các buổi dịch vụ trong gói.'
               : 'Tạo gói liệu trình kết hợp nhiều buổi dịch vụ với giá ưu đãi cho khách hàng.'}

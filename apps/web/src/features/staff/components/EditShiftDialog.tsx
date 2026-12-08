@@ -94,9 +94,9 @@ export function EditShiftDialog({ shift, open, onOpenChange, onSuccess }: EditSh
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Sửa ca làm việc</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Sửa ca làm việc</DialogTitle>
+          <DialogDescription className="sr-only">
             Điều chỉnh ngày hoặc giờ làm việc cho nhân viên{' '}
             <strong className="text-foreground">{shift?.staffName}</strong>.
           </DialogDescription>

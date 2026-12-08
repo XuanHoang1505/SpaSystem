@@ -83,9 +83,9 @@ export function UpdateStaffServicesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] max-w-md flex-col">
-        <DialogHeader>
-          <DialogTitle>Gán dịch vụ phụ trách</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Gán dịch vụ phụ trách</DialogTitle>
+          <DialogDescription className="sr-only">
             Chọn các dịch vụ mà nhân viên{' '}
             <span className="font-semibold text-foreground">{staff?.fullName}</span> có chuyên môn
             thực hiện.

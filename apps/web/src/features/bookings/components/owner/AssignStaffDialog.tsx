@@ -160,9 +160,9 @@ function AssignStaffForm({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>Đổi nhân viên</DialogTitle>
-        <DialogDescription>
+      <DialogHeader className="text-center sm:text-center">
+        <DialogTitle className="text-xl font-semibold">Đổi nhân viên</DialogTitle>
+        <DialogDescription className="sr-only">
           Chọn nhân viên thực hiện dịch vụ {appointment.service.name} cho lịch hẹn này.
         </DialogDescription>
       </DialogHeader>

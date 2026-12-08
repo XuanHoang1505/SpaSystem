@@ -117,9 +117,9 @@ function RescheduleForm({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>Đổi giờ hẹn</DialogTitle>
-        <DialogDescription>
+      <DialogHeader className="text-center sm:text-center">
+        <DialogTitle className="text-xl font-semibold">Đổi giờ hẹn</DialogTitle>
+        <DialogDescription className="sr-only">
           {`Lịch giữ nguyên nhân viên ${appointment.staff.fullName} và thời lượng ${duration} phút. Muốn đổi người, dùng Đổi nhân viên.`}
         </DialogDescription>
       </DialogHeader>

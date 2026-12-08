@@ -105,9 +105,9 @@ export function CreateStaffDialog({ open, onOpenChange, onSuccess }: CreateStaff
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Thêm nhân viên mới</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Thêm nhân viên mới</DialogTitle>
+          <DialogDescription className="sr-only">
             Tạo tài khoản nhân viên. Mật khẩu tạm thời sẽ được tạo và gửi tự động qua email.
           </DialogDescription>
         </DialogHeader>

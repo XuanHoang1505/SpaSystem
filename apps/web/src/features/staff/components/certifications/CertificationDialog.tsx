@@ -160,11 +160,11 @@ function CertificationForm({
 
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>
+      <DialogHeader className="text-center sm:text-center">
+        <DialogTitle className="text-xl font-semibold">
           {certification ? 'Sửa bằng cấp, chứng chỉ' : 'Thêm bằng cấp, chứng chỉ'}
         </DialogTitle>
-        <DialogDescription>
+        <DialogDescription className="sr-only">
           {reviewNotice ?? 'Bằng do chủ spa ghi nhận được duyệt ngay.'}
         </DialogDescription>
       </DialogHeader>

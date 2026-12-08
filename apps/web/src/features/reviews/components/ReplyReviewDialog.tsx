@@ -66,14 +66,14 @@ export function ReplyReviewDialog({
   return (
     <Dialog open={open} onOpenChange={(val) => !isSubmitting && onOpenChange(val)}>
       <DialogContent className="max-w-lg sm:rounded-2xl">
-        <DialogHeader>
-          <div className="flex items-center gap-2 text-primary">
+        <DialogHeader className="text-center sm:text-center">
+          <div className="flex items-center justify-center gap-2 text-primary">
             <MessageSquareIcon className="size-5" aria-hidden="true" />
-            <DialogTitle className="font-heading text-lg">
+            <DialogTitle className="font-heading text-xl font-semibold">
               {isEditing ? 'Chỉnh sửa phản hồi' : 'Phản hồi đánh giá'}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-sm text-muted-foreground">
+          <DialogDescription className="sr-only">
             Phản hồi này sẽ được hiển thị công khai bên dưới đánh giá của khách hàng.
           </DialogDescription>
         </DialogHeader>
