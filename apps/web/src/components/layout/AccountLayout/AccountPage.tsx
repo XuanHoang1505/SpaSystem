@@ -14,7 +14,8 @@ import { cn } from '@/lib/utils';
 
 interface AccountPageProps {
   title: string;
-  breadcrumbs: readonly { label: string; to?: string }[];
+  breadcrumbs?: readonly { label: string; to?: string }[];
+  compact?: boolean;
   actions?: ReactNode;
   toolbar?: ReactNode;
   filters?: ReactNode;
@@ -26,6 +27,7 @@ interface AccountPageProps {
 export function AccountPage({
   title,
   breadcrumbs,
+  compact = false,
   actions,
   toolbar,
   filters,
@@ -38,29 +40,46 @@ export function AccountPage({
   return (
     <section
       data-slot="account-page"
-      className="min-w-0 space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-8"
+      className={cn(
+        'min-w-0 rounded-2xl border bg-card shadow-xs',
+        compact ? 'space-y-4 p-4 sm:p-5' : 'space-y-6 p-5 sm:p-8',
+      )}
     >
-      <div className="space-y-4 border-b border-border pb-6">
-        <Breadcrumb aria-label="Vị trí trang">
-          <BreadcrumbList className="text-xs">
-            {breadcrumbs.map((step, index) => (
-              <Fragment key={`${step.label}-${index}`}>
-                {index > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem>
-                  {step.to && index < breadcrumbs.length - 1 ? (
-                    <BreadcrumbLink asChild>
-                      <Link to={step.to}>{step.label}</Link>
-                    </BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{step.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+      <div
+        className={cn(
+          'border-b border-border',
+          compact ? 'space-y-2 pb-3' : 'space-y-4 pb-6',
+        )}
+      >
+        {breadcrumbs && breadcrumbs.length > 0 && (
+          <Breadcrumb aria-label="Vị trí trang">
+            <BreadcrumbList className="text-xs">
+              {breadcrumbs.map((step, index) => (
+                <Fragment key={`${step.label}-${index}`}>
+                  {index > 0 && <BreadcrumbSeparator />}
+                  <BreadcrumbItem>
+                    {step.to && index < breadcrumbs.length - 1 ? (
+                      <BreadcrumbLink asChild>
+                        <Link to={step.to}>{step.label}</Link>
+                      </BreadcrumbLink>
+                    ) : (
+                      <BreadcrumbPage>{step.label}</BreadcrumbPage>
+                    )}
+                  </BreadcrumbItem>
+                </Fragment>
+              ))}
+            </BreadcrumbList>
+          </Breadcrumb>
+        )}
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1
+            className={cn(
+              'min-w-0 font-semibold tracking-tight text-foreground',
+              compact ? 'text-xl sm:text-2xl' : 'text-2xl',
+            )}
+          >
+            {title}
+          </h1>
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
       </div>

@@ -6,12 +6,10 @@ import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatLocalDate } from '@/lib/formatting/formatters';
 import {
   getVietnamToday,
   getVietnamYearStart,
   groupByLabels,
-  productTypeLabels,
 } from '../../formatters';
 import { useExportRevenueReport } from '../../hooks/useExportRevenueReport';
 import { useRevenueByProduct } from '../../hooks/useRevenueByProduct';
@@ -110,19 +108,11 @@ export function OwnerReportsView() {
   const isLoading = revenueQuery.isLoading || byProductQuery.isLoading;
 
   return (
-    <section className="min-w-0 space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
+    <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       {/* Header */}
       <PageHeader
         title="Báo cáo doanh thu"
-        description={
-          <span>
-            Thống kê doanh thu từ ngày{' '}
-            <strong className="font-semibold text-foreground">{formatLocalDate(fromDate)}</strong>{' '}
-            đến <strong className="font-semibold text-foreground">{formatLocalDate(toDate)}</strong>{' '}
-            ({groupByLabels[groupBy].toLowerCase()}, {productTypeLabels[productType].toLowerCase()})
-          </span>
-        }
-        className="border-b pb-4"
+        className="border-b pb-3"
         actions={
           <>
             <RevenueFilterToolbar

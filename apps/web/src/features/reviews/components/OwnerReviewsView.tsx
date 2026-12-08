@@ -13,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { useOwnerReviewMutations } from '../hooks/useOwnerReviewMutations';
 import { useOwnerReviews } from '../hooks/useOwnerReviews';
 import { OwnerReviewDetailSheet } from './OwnerReviewDetailSheet';
@@ -147,23 +146,14 @@ export function OwnerReviewsView() {
     }
   };
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Quản lý đánh giá' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý đánh giá"
-        description="Theo dõi đánh giá từ khách hàng, phản hồi chính thức từ spa và điều chỉnh trạng thái hiển thị."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="pt-1">
+      <div>
         <OwnerReviewsDataTable
           toolbar={
             <OwnerReviewFilterToolbar

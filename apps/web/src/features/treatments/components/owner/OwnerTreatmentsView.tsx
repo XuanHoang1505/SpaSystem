@@ -8,7 +8,6 @@ import type {
 } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { useOwnerTreatmentSearch } from '../../hooks/useOwnerTreatments';
 import { AssignTreatmentStaffDialog } from './AssignTreatmentStaffDialog';
 import { ChangeTreatmentStatusDialog } from './ChangeTreatmentStatusDialog';
@@ -75,23 +74,14 @@ export function OwnerTreatmentsView() {
     session: TreatmentSessionDto;
   } | null>(null);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Liệu trình' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý phác đồ điều trị"
-        description="Theo dõi tiến độ, phác đồ buổi trị liệu, hồ sơ da và lịch sử chăm sóc của khách hàng."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="pt-1">
+      <div>
         <TreatmentTable
           toolbar={
             <TreatmentFilterToolbar

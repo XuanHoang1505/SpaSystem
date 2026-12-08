@@ -94,14 +94,9 @@ export function NotificationsView() {
     }
   };
 
-  const isWorkspace = user?.role === 'staff' || user?.role === 'owner';
-  // Same trails as the other workspace pages: the owner's go through "Quản trị spa", the staff's start at home.
+  const isWorkspace = user?.role === 'owner' || user?.role === 'staff';
   const breadcrumbTrail = isWorkspace
-    ? [
-        { label: 'Trang chủ', to: '/' },
-        ...(user?.role === 'owner' ? [{ label: 'Quản trị spa', to: '/owner' }] : []),
-        { label: 'Thông báo' },
-      ]
+    ? undefined
     : [
         { label: 'Trang chủ', to: '/' },
         { label: 'Tài khoản', to: '/account' },
@@ -111,6 +106,7 @@ export function NotificationsView() {
   return (
     <AccountPage
       breadcrumbs={breadcrumbTrail}
+      compact={isWorkspace}
       title="Thông báo"
       actions={
         unreadCount > 0 ? (
