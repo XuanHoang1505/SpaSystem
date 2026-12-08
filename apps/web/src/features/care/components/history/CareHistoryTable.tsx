@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { CareHistoryItem, PagedResponse } from '@spa/shared-types';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
 
 export function CareHistoryTable({
+  toolbar,
   data,
   isLoading,
   isFetching,
@@ -18,6 +19,7 @@ export function CareHistoryTable({
   onPageSizeChange,
   onOpen,
 }: {
+  toolbar?: ReactNode;
   data: PagedResponse<CareHistoryItem> | undefined;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -34,6 +36,7 @@ export function CareHistoryTable({
       {
         id: 'date',
         header: 'Ngày',
+        hideable: false,
         className: 'whitespace-nowrap',
         cell: (row) => (
           <div className="flex flex-col">
@@ -47,6 +50,7 @@ export function CareHistoryTable({
       {
         id: 'customer',
         header: 'Khách',
+        hideable: false,
         cell: (row) => (
           <div className="flex flex-col">
             <span className="font-medium text-foreground">{row.customer.fullName}</span>
@@ -123,6 +127,9 @@ export function CareHistoryTable({
       data={data?.items}
       getRowId={(row) => row.appointmentId}
       caption="Lịch sử khách đã chăm sóc"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'staff-care-history' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}
