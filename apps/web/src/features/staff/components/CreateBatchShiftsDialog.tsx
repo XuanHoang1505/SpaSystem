@@ -166,11 +166,11 @@ export function CreateBatchShiftsDialog({
               </div>
             </div>
 
-            <div className="max-h-36 space-y-1.5 divide-y overflow-y-auto rounded-lg border bg-card/40 p-2.5">
+            <div className="relative max-h-36 space-y-1.5 divide-y overflow-y-auto rounded-lg border bg-card/40 p-2.5">
               {staffMembers.map((s) => (
                 <label
                   key={s.id}
-                  className="flex cursor-pointer items-center gap-2.5 pt-1.5 text-xs first:pt-0"
+                  className="relative flex cursor-pointer items-center gap-2.5 pt-1.5 text-xs first:pt-0"
                 >
                   <Checkbox
                     checked={selectedStaffIds.includes(s.id)}
