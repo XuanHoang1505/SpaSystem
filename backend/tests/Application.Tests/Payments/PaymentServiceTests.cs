@@ -8,6 +8,7 @@ using NhuNguyetSpa.Application.DTOs.Payments;
 using NhuNguyetSpa.Application.Interfaces.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Orders;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Payments;
@@ -61,11 +62,15 @@ public sealed class PaymentServiceTests
         _gateway.CreatePaymentUrl(Arg.Any<PaymentUrlRequest>()).Returns(call => "https://pay.test/" + call.Arg<PaymentUrlRequest>().RequestCode);
     }
 
-    private PaymentService Create() => new(_orders, _payments,
-        new EntitlementIssuer(_entitlements, Substitute.For<IRepository<CustomerPackage>>(), Substitute.For<IRepository<TreatmentPlan>>(),
-            Substitute.For<IServicePackageRepository>(), _carts, _appointments, NullLogger<EntitlementIssuer>.Instance),
-        _gateway, _unitOfWork, _user, StaffTestDoubles.Clock(), Options.Create(new PaymentOptions()), _logs, _appointments,
-        Options.Create(_bookingOptions));
+    private PaymentService Create()
+    {
+        var notifications = Substitute.For<INotificationPublisher>();
+        return new PaymentService(_orders, _payments,
+            new EntitlementIssuer(_entitlements, Substitute.For<IRepository<CustomerPackage>>(), Substitute.For<IRepository<TreatmentPlan>>(),
+                Substitute.For<IServicePackageRepository>(), _carts, _appointments, NullLogger<EntitlementIssuer>.Instance, notifications),
+            _gateway, _unitOfWork, _user, StaffTestDoubles.Clock(), Options.Create(new PaymentOptions()), _logs, _appointments,
+            Options.Create(_bookingOptions), Options.Create(new OrderOptions()), notifications);
+    }
 
     private void Gateway(bool valid = true, string code = "DH261027ABCDEF01", decimal amount = 500_000, bool success = true) =>
         _gateway.ParseCallback(Arg.Any<IReadOnlyDictionary<string, string>>())
@@ -88,7 +93,7 @@ public sealed class PaymentServiceTests
             payment.Status == PaymentStatus.Pending && payment.RequestCode == "DH261027ABCDEF01" && payment.PaymentUrl == attempt.PaymentUrl),
             Arg.Any<CancellationToken>());
         _gateway.Received(1).CreatePaymentUrl(new PaymentUrlRequest(
-            "DH261027ABCDEF01", 500_000, "DH261027ABCDEF", Now, _order.PaymentDueAtUtc, "10.0.0.5", PaymentClient.Mobile));
+            "DH261027ABCDEF01", 500_000, "DH261027ABCDEF", Now, _order.PaymentDueAtUtc!.Value, "10.0.0.5", PaymentClient.Mobile));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

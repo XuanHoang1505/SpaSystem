@@ -6,6 +6,7 @@ using NhuNguyetSpa.Application.DTOs.Catalog;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
 using NhuNguyetSpa.Application.UseCases.Catalog;
+using NhuNguyetSpa.Application.UseCases.Reviews;
 using NhuNguyetSpa.Application.Validators.Catalog;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
@@ -35,7 +36,7 @@ public sealed class ServiceCatalogServiceTests
     private ServiceCatalogService Create(string? role) => new(
         _services, _categories, CatalogTestDoubles.Viewer(role), _unitOfWork,
         new CreateServiceRequestValidator(), new UpdateServiceRequestValidator(), new ChangeCatalogStatusRequestValidator(),
-        new ServiceFilterValidator());
+        new ServiceFilterValidator(), new CatalogRatings(Substitute.For<IReviewRepository>()));
 
     [Theory]
     [InlineData(null)]

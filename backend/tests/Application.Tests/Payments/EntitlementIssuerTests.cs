@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.UseCases.Payments;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
@@ -48,7 +49,8 @@ public sealed class EntitlementIssuerTests
         order.Items.Add(serviceLine);
         order.Items.Add(packageLine);
 
-        await new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs).IssueAsync(order, PaidAt, CancellationToken.None);
+        await new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs,
+            Substitute.For<INotificationPublisher>()).IssueAsync(order, PaidAt, CancellationToken.None);
 
         _addedEntitlements.Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
@@ -89,7 +91,8 @@ public sealed class EntitlementIssuerTests
         var order = new Order { CustomerId = Guid.NewGuid() };
         order.Items.Add(new OrderItem { OrderId = order.Id, SpaServiceId = Guid.NewGuid(), ProductName = "Da" });
 
-        await new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs).IssueAsync(order, PaidAt, CancellationToken.None);
+        await new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs,
+            Substitute.For<INotificationPublisher>()).IssueAsync(order, PaidAt, CancellationToken.None);
 
         _addedEntitlements.Should().ContainSingle();
         await _packages.DidNotReceiveWithAnyArgs().GetForFulfilmentAsync(default!, default);
@@ -107,7 +110,8 @@ public sealed class EntitlementIssuerTests
     }
 
     private Task Issue(Order order) =>
-        new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs).IssueAsync(order, PaidAt, CancellationToken.None);
+        new EntitlementIssuer(_entitlements, _customerPackages, _plans, _packages, _carts, _appointments, _logs,
+            Substitute.For<INotificationPublisher>()).IssueAsync(order, PaidAt, CancellationToken.None);
 
     [Fact]
     public async Task IssuerConfirmsHeldHold()
