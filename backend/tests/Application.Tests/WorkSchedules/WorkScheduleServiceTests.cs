@@ -1,9 +1,11 @@
 using FluentAssertions;
 using Microsoft.Extensions.Options;
+using NhuNguyetSpa.Application.Common.Interfaces;
 using NhuNguyetSpa.Application.Common.Options;
 using NhuNguyetSpa.Application.DTOs.WorkSchedules;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.WorkSchedules;
 using NhuNguyetSpa.Application.Validators.WorkSchedules;
@@ -36,6 +38,8 @@ public sealed class WorkScheduleServiceTests
         _shifts.GetDtoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => new WorkScheduleDto(call.Arg<Guid>(), _member.Id, "An", Today, Eight, Noon, WorkScheduleStatus.Active));
         _appointments.GetOccupyingOnAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
+        _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<CancellationToken, Task>>()(CancellationToken.None));
     }
 
     private WorkScheduleService Create()
@@ -43,7 +47,8 @@ public sealed class WorkScheduleServiceTests
         var options = Options.Create(new WorkScheduleOptions());
         return new WorkScheduleService(_shifts, _staff, _appointments, _unitOfWork, StaffTestDoubles.Clock(), options,
             new WorkScheduleQueryValidator(options), new CreateWorkScheduleRequestValidator(), new UpdateWorkScheduleRequestValidator(),
-            new ChangeWorkScheduleStatusRequestValidator(), new CreateWorkScheduleBatchRequestValidator(options));
+            new ChangeWorkScheduleStatusRequestValidator(), new CreateWorkScheduleBatchRequestValidator(options),
+            Substitute.For<INotificationPublisher>(), Substitute.For<ICurrentUserService>());
     }
 
     private Task<Domain.Exceptions.DomainException> CreateFails(DateOnly date, TimeOnly start, TimeOnly end) =>

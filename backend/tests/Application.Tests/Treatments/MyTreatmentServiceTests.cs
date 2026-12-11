@@ -42,7 +42,8 @@ public sealed class MyTreatmentServiceTests
     }
 
     private MyTreatmentService Create() => new(_treatments, _purchases, _user, StaffTestDoubles.Clock(),
-        Options.Create(new PurchasesOptions()), Options.Create(_options), new MyTreatmentListQueryValidator());
+        Options.Create(new PurchasesOptions()), Options.Create(_options), new MyTreatmentListQueryValidator(),
+        Substitute.For<IOrderRepository>());
 
     private TreatmentPlanRow Plan(Guid? customerId = null, TreatmentPlanStatus status = TreatmentPlanStatus.InProgress, string? reason = null,
         CustomerPackageStatus packageStatus = CustomerPackageStatus.Active, DateTime? expiresAtUtc = null) => new(

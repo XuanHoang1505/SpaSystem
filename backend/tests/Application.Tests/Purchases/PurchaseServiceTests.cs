@@ -30,7 +30,8 @@ public sealed class PurchaseServiceTests
         _purchases.ListPackagesAsync(_user.UserId!.Value, 200, Arg.Any<CancellationToken>()).Returns(_ => _packages);
     }
 
-    private PurchaseService Create() => new(_purchases, _user, StaffTestDoubles.Clock(), Options.Create(new PurchasesOptions()), new PurchaseListQueryValidator());
+    private PurchaseService Create() => new(_purchases, _user, StaffTestDoubles.Clock(), Options.Create(new PurchasesOptions()),
+        new PurchaseListQueryValidator(), Substitute.For<IOrderRepository>());
 
     private static PurchasedServiceRow Service(EntitlementStatus status, DateTime? expiresAtUtc = null) => new(
         Guid.NewGuid(), Guid.NewGuid(), "Chăm sóc da", null, 60, status, expiresAtUtc, Now.AddDays(-1), null, new PurchaseOrderRefDto(Guid.NewGuid(), "DH1"));

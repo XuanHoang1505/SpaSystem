@@ -6,6 +6,7 @@ using NhuNguyetSpa.Application.Common.Options;
 using NhuNguyetSpa.Application.DTOs.Orders;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Application.Validators.Orders;
@@ -38,8 +39,10 @@ public sealed class OrderManagementServiceTests
         var clock = StaffTestDoubles.Clock();
         // Owners are never blocked by Q-44, even when it is configured.
         var orderOptions = Options.Create(new OrderOptions { CancelBlockMinutesAfterPaymentStart = 5 });
-        return new OrderManagementService(_orders, new OrderCancellation(_orders, _appointments, _unitOfWork, clock, orderOptions), clock,
-            Options.Create(new PaymentOptions()), new OrderListQueryValidator(), new CancelOrderRequestValidator());
+        return new OrderManagementService(_orders,
+            new OrderCancellation(_orders, _appointments, _unitOfWork, clock, orderOptions, Options.Create(new BookingOptions()),
+                Substitute.For<INotificationPublisher>()),
+            clock, Options.Create(new PaymentOptions()), new OrderListQueryValidator(), new CancelOrderRequestValidator());
     }
 
     private static OwnerOrderDetailDto Detail(Guid id, OrderStatus status, int dueInMinutes, params OwnerOrderPaymentDto[] payments) => new(

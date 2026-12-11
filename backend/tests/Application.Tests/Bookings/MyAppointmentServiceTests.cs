@@ -7,6 +7,7 @@ using NhuNguyetSpa.Application.Common.Security;
 using NhuNguyetSpa.Application.DTOs.Bookings;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Bookings;
 using NhuNguyetSpa.Application.Validators;
@@ -85,7 +86,7 @@ public sealed class MyAppointmentServiceTests
         return new MyAppointmentService(_appointments, _purchases, new BookingSlotReserver(_staff, _shifts, _appointments, _clock),
             new MyAppointmentReader(_appointments, _clock, options), _unitOfWork, _user, _clock, options,
             new PagedQueryValidator(), new MyAppointmentListQueryValidator(), new RescheduleMyAppointmentRequestValidator(_clock, options),
-            new CancelAppointmentRequestValidator());
+            new CancelAppointmentRequestValidator(), Substitute.For<INotificationPublisher>());
     }
 
     private Task<OperationResult<MyAppointmentDto>> Reschedule(DateOnly date, TimeOnly start, Guid? staffId = null) =>

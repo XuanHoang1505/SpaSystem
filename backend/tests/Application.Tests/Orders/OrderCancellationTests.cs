@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NhuNguyetSpa.Application.Common.Options;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Domain.Entities;
@@ -23,7 +24,8 @@ public sealed class OrderCancellationTests
     private readonly Guid _customerId = Guid.NewGuid();
 
     private OrderCancellation Create(int blockMinutes = 0) => new(_orders, _appointments, _unitOfWork, StaffTestDoubles.Clock(),
-        Options.Create(new OrderOptions { CancelBlockMinutesAfterPaymentStart = blockMinutes }));
+        Options.Create(new OrderOptions { CancelBlockMinutesAfterPaymentStart = blockMinutes }),
+        Options.Create(new BookingOptions()), Substitute.For<INotificationPublisher>());
 
     private Order Locked(OrderStatus status = OrderStatus.PendingPayment)
     {
