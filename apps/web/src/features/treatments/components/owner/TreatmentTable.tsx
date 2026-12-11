@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, PencilIcon, PowerIcon, UserCheckIcon } from 'lucide-react';
 import type { TreatmentPlanListItemDto } from '@spa/shared-types';
 import {
@@ -52,6 +52,7 @@ function isExpired(row: TreatmentPlanListItemDto): boolean {
 
 export interface TreatmentTableProps {
   data: readonly TreatmentPlanListItemDto[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -70,6 +71,7 @@ export interface TreatmentTableProps {
 
 export function TreatmentTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -90,6 +92,7 @@ export function TreatmentTable({
       {
         id: 'customer',
         header: 'Khách hàng',
+        hideable: false,
         cell: (row) => {
           const initials = getInitials(row.customer.fullName);
           return (
@@ -313,6 +316,9 @@ export function TreatmentTable({
       data={data}
       columns={columns}
       getRowId={(row) => row.id}
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-treatments' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

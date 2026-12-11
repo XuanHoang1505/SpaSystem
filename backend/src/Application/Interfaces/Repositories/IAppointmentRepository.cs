@@ -24,7 +24,7 @@ public interface IAppointmentRepository : IRepository<Appointment>
     /// <summary>Owner list ordered by date, start time, id.</summary>
     Task<PagedResult<AppointmentListItemDto>> SearchAsync(AppointmentSearchCriteria criteria, CancellationToken cancellationToken);
 
-    Task<AppointmentDetailDto?> GetDetailAsync(Guid id, CancellationToken cancellationToken);
+    Task<AppointmentDetailDto?> GetDetailAsync(Guid id, CancellationToken cancellationToken, bool forOwner = false);
 
     /// <summary>
     /// UC-SPA-25: the staff member's appointments dated in [<paramref name="from"/>, <paramref name="to"/>], without held or
@@ -48,10 +48,11 @@ public interface IAppointmentRepository : IRepository<Appointment>
         Guid staffMemberId, CareHistoryCriteria criteria, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Locks the appointment row (<c>FOR UPDATE</c>, so call inside a transaction) and returns it tracked with its entitlement
-    /// and treatment session, plus its derived service id; null when it does not exist.
+    /// Locks a linked counter order first, then the appointment, and returns the tracked booking sources and service id.
     /// </summary>
     Task<(Appointment Appointment, Guid SpaServiceId)?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Guid?> FindBookingForOrderAsync(Guid orderId, CancellationToken cancellationToken);
 
     Task<Guid?> GetSpaServiceIdAsync(Guid id, CancellationToken cancellationToken);
 

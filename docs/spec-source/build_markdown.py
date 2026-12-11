@@ -9,7 +9,7 @@ from data_db import TABLES, ENUMS, UC_TABLES, cs_type, pascal
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 OUT = sys.argv[1]
 GROUP_NAME = {"AUTH": "Tài khoản", "CAT": "Dịch vụ & gói", "STF": "Nhân viên", "PRM": "Khuyến mãi", "ORD": "Giỏ, đơn, thanh toán",
-              "TRT": "Quyền sử dụng & liệu trình", "BKG": "Lịch hẹn", "CARE": "Chăm sóc", "REV": "Đánh giá", "AI": "Trợ lý AI", "NTF": "Thông báo"}
+              "TRT": "Quyền sử dụng & liệu trình", "BKG": "Lịch hẹn", "CARE": "Chăm sóc", "CPR": "Sản phẩm chăm sóc", "REV": "Đánh giá", "AI": "Trợ lý AI", "NTF": "Thông báo"}
 
 def cell(s):
     return (s or "").replace("|", "\\|")

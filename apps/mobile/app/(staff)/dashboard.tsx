@@ -1,12 +1,5 @@
-import { WorkspaceOverviewScreen } from '@/screens/WorkspaceOverviewScreen';
+import { StaffDashboardScreen } from '@/features/staff/screens/StaffDashboardScreen';
+
 export default function Screen() {
-  return (
-    <WorkspaceOverviewScreen
-      title="Tổng quan nhân viên"
-      links={[
-        { href: '/(staff)/schedule', title: 'Lịch làm việc' },
-        { href: '/(staff)/bookings', title: 'Lịch hẹn được phân công' },
-      ]}
-    />
-  );
+  return <StaffDashboardScreen />;
 }

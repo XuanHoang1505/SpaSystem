@@ -71,12 +71,16 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                 row.Appointment.Id, row.Appointment.Date, row.Appointment.StartTime, row.Appointment.EndTime, row.Appointment.Status,
                 new AppointmentCustomerDto(row.Appointment.CustomerId, row.Appointment.Customer.User.FullName, row.Appointment.Customer.User.PhoneNumber),
                 new AppointmentStaffDto(row.Appointment.StaffMemberId, row.Appointment.StaffMember.User.FullName),
-                new AppointmentServiceDto(row.Service.Id, row.Service.Name)))
+                new AppointmentServiceDto(row.Service.Id, row.Service.Name))
+            {
+                Order = row.Order,
+                CanCollectPayment = row.PaymentRequired,
+            })
             .ToListAsync(cancellationToken);
         return new PagedResult<AppointmentListItemDto>(items, criteria.PageNumber, criteria.PageSize, total);
     }
 
-    public Task<AppointmentDetailDto?> GetDetailAsync(Guid id, CancellationToken cancellationToken) => Set.AsNoTracking()
+    public Task<AppointmentDetailDto?> GetDetailAsync(Guid id, CancellationToken cancellationToken, bool forOwner = false) => Set.AsNoTracking()
         .Where(appointment => appointment.Id == id)
         .WithService(Context)
         .Select(row => new AppointmentDetailDto(
@@ -101,7 +105,23 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                     row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
                     row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName),
             Context.SkinProfiles.Any(profile => profile.AppointmentId == row.Appointment.Id),
-            Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault()))
+            Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault())
+        {
+            Order = row.Order,
+            PaymentRequired = row.PaymentRequired,
+            CanCollectPayment = forOwner && row.PaymentRequired,
+            CashReceipt = !forOwner || row.Appointment.OrderItemId == null ? null :
+                row.Appointment.OrderItem!.Order.Payments.Where(p => p.Provider == "cash" && p.Status == PaymentStatus.Succeeded)
+                    .Select(p => new CashReceiptDto(p.Amount, p.CollectedByUserId!.Value, p.CollectedByUser!.FullName, p.PaidAtUtc!.Value))
+                    .FirstOrDefault(),
+            ProductsUsed = Context.AppointmentProducts
+                .Where(ap => ap.AppointmentId == row.Appointment.Id)
+                .OrderBy(ap => ap.SortOrder)
+                .ThenBy(ap => ap.Id)
+                .Select(ap => new AppointmentProductSummaryDto(
+                    ap.CareProductId, ap.ProductName, ap.Brand, ap.CareProduct.ImageUrl, ap.Note))
+                .ToList(),
+        })
         .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<AssignedAppointmentDto>> ListAssignedAsync(
@@ -124,7 +144,11 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName),
                 Context.CustomerAllergies.Any(allergy => allergy.CustomerId == row.Appointment.CustomerId),
-                Context.SkinProfiles.Any(profile => profile.AppointmentId == row.Appointment.Id)))
+                Context.SkinProfiles.Any(profile => profile.AppointmentId == row.Appointment.Id))
+            {
+                Order = row.Order,
+                PaymentRequired = row.PaymentRequired,
+            })
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ShiftAppointmentDto>> ListInShiftAsync(
@@ -189,7 +213,10 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
                         row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName),
                 Context.CustomerAllergies.Any(allergy => allergy.CustomerId == row.Appointment.CustomerId),
-                Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault()))
+                Context.SkinProfiles.Where(profile => profile.AppointmentId == row.Appointment.Id).Select(profile => (Guid?)profile.Id).FirstOrDefault())
+            {
+                ProductCount = Context.AppointmentProducts.Count(ap => ap.AppointmentId == row.Appointment.Id),
+            })
             .ToListAsync(cancellationToken);
         return new PagedResult<CareHistoryItemDto>(items, criteria.PageNumber, criteria.PageSize, total);
     }
@@ -202,8 +229,16 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
 
     public async Task<(Appointment Appointment, Guid SpaServiceId)?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken)
     {
+        // All commands on a counter booking take the same locks as cancellation from the order.
+        await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM orders o
+            JOIN order_items i ON i.order_id = o.id
+            JOIN appointments a ON a.order_item_id = i.id
+            WHERE a.id = {id} AND o.payment_method = 'pay_at_spa' FOR UPDATE OF o
+            """, cancellationToken);
         await Context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM appointments WHERE id = {id} FOR UPDATE", cancellationToken);
         var appointment = await Set
+            .Include(item => item.OrderItem).ThenInclude(item => item!.Order)
             .Include(item => item.ServiceEntitlement)
             .Include(item => item.TreatmentSession)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
@@ -213,6 +248,9 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
             ?? throw new InvalidOperationException($"Appointment {id} has no derivable service.");
         return (appointment, spaServiceId);
     }
+
+    public Task<Guid?> FindBookingForOrderAsync(Guid orderId, CancellationToken cancellationToken) =>
+        Set.AsNoTracking().Where(a => a.OrderItem!.OrderId == orderId).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(cancellationToken);
 
     public Task<Guid?> GetSpaServiceIdAsync(Guid id, CancellationToken cancellationToken) => Set.AsNoTracking()
         .Where(appointment => appointment.Id == id)
@@ -300,7 +338,8 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                         : new MyTreatmentSessionRefDto(
                             row.Appointment.TreatmentSession.Id, row.Appointment.TreatmentSession.SequenceNumber,
                             row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
-                            row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName)),
+                            row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName))
+                    { Order = row.Order },
                 Facts = new AppointmentChangeFacts(
                     row.Appointment.Status, row.Appointment.Date, row.Appointment.StartTime,
                     row.Appointment.TreatmentSession == null ? null : row.Appointment.TreatmentSession.TreatmentPlan.Status,
@@ -331,9 +370,7 @@ public sealed class AppointmentRepository : Repository<Appointment>, IAppointmen
                     row.Appointment.TreatmentSession.Id, row.Appointment.TreatmentSession.SequenceNumber,
                     row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackageId,
                     row.Appointment.TreatmentSession.TreatmentPlan.CustomerPackage.PackageName),
-            row.Appointment.OrderItem == null
-                ? null
-                : new MyAppointmentOrderDto(row.Appointment.OrderItem.OrderId, row.Appointment.OrderItem.Order.Code, row.Appointment.OrderItem.Order.Status),
+            row.Order,
             // The note is the customer's while the visit is ahead; after it, staff remarks are appended to it, so it stays hidden.
             row.Appointment.Status == AppointmentStatus.Completed || row.Appointment.Status == AppointmentStatus.NoShow
                 ? null

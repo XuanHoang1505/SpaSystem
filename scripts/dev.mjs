@@ -141,6 +141,11 @@ try {
       // signed in on (the LAN IP above); the session lives in memory and in a cookie of that host, so returning to
       // localhost would show the user as signed out.
       Payment__ClientReturnUrls__Web: `http://${host}:5173/payment/result`,
+      // VNPay sends the phone's browser to {PublicApiBaseUrl}/api/v1/payments/vnpay/return/mobile, so it must be the
+      // LAN IP (localhost on the phone is the phone itself). The API then redirects to the Expo Go deep link of the
+      // result screen, which hands the result back to the app.
+      Payment__PublicApiBaseUrl: apiUrl,
+      Payment__ClientReturnUrls__Mobile: `exp://${host}:8081/--/payment/result`,
     },
   );
   start(
@@ -149,7 +154,13 @@ try {
     [viteCli, '--host', '0.0.0.0', '--port', '5173', '--strictPort'],
     web,
     {
-      VITE_API_BASE_URL: apiUrl,
+      // The web calls its own origin and Vite proxies /api and /hubs to the backend on this machine, so the session
+      // survives a reload whether the page is opened on localhost or the LAN IP (UX-04).
+      VITE_API_SAME_ORIGIN: 'true',
+      VITE_API_PROXY_TARGET: 'http://localhost:5000',
+      // VNPay returns to the LAN address above and the session cookie belongs to one host, so a page opened on
+      // localhost moves there before the app starts (apps/web/src/config/devOrigin.ts).
+      VITE_DEV_CANONICAL_ORIGIN: `http://${host}:5173`,
     },
   );
   start(

@@ -94,9 +94,9 @@ export function UpdateSessionNoteDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Ghi chú buổi chăm sóc</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Ghi chú buổi chăm sóc</DialogTitle>
+          <DialogDescription className="sr-only">
             {session
               ? `Buổi ${session.sequenceNumber}: ${session.serviceName}`
               : 'Cập nhật ghi chú buổi điều trị'}

@@ -11,6 +11,8 @@ React + Vite + TypeScript strict, UI bằng Tailwind CSS v4 + shadcn/ui ([ADR-00
 - `/services/:serviceId` — Chi tiết dịch vụ
 - `/packages` — Gói dịch vụ
 - `/packages/:packageId` — Chi tiết gói dịch vụ
+- `/about` — Giới thiệu spa
+- `/contact` — Liên hệ
 - `/login` — Đăng nhập
 - `/register` — Đăng ký
 - `/forgot-password` — Quên mật khẩu
@@ -32,20 +34,25 @@ React + Vite + TypeScript strict, UI bằng Tailwind CSS v4 + shadcn/ui ([ADR-00
 - `/my-packages/:packageId` — Chi tiết gói của tôi
 - `/my-reviews` — Đánh giá
 - `/ai-assistant` — Trợ lý AI
+- `/notifications` — Thông báo (SCR-W23, `features/notifications`: chuông header + trang xem danh sách, lọc Tất cả/Chưa đọc, realtime SignalR)
 
 ### staff
 
 - `/staff` — Tổng quan nhân viên
+- `/staff/notifications` — Thông báo nhân viên (SCR-W23)
+- `/staff/account` — Hồ sơ cá nhân trong không gian nhân viên (`/account` chuyển hướng tới đây)
 - `/staff/schedule` — Lịch làm việc (SCR-W25, `features/staff/components/my-schedule`: lưới tuần/tháng, `?view=week|month&date=`, Sheet chi tiết ca)
 - `/staff/bookings` — Lịch hẹn được phân công (SCR-W26, `features/care`: tab Hôm nay/Sắp tới/Đã xong, lọc khoảng ngày ≤ 42 ngày và trạng thái trên URL)
-- `/staff/bookings/:appointmentId` — Chi tiết buổi chăm sóc (SCR-W27: dị ứng nổi bật, tab Khách & dị ứng / Hồ sơ da / Kết quả buổi, xác nhận hoàn thành)
-- `/staff/care-history` — Lịch sử khách đã chăm sóc (SCR-W28, `features/care/components/history`: DataTable phân trang server, tìm tên/SĐT, khoảng ngày, Sheet buổi chăm sóc)
+- `/staff/bookings/:appointmentId` — Chi tiết buổi chăm sóc (SCR-W27: dị ứng nổi bật, tab Khách & dị ứng / Hồ sơ da / Kết quả buổi / Sản phẩm `?tab=products`, xác nhận hoàn thành)
+- `/staff/care-history` — Lịch sử khách đã chăm sóc (SCR-W28, `features/care/components/history`: DataTable phân trang server gồm số sản phẩm, tìm tên/SĐT, khoảng ngày, Sheet buổi chăm sóc kèm sản phẩm đã dùng)
+- `/staff/certifications` — Bằng cấp của tôi (SCR-W41, `features/staff/components/certifications/MyCertificationsView`: thẻ bằng, thêm/sửa luôn chờ duyệt, chỉ xóa bằng chưa duyệt; ảnh bằng qua `CertificationImage`: ảnh thu nhỏ mở tab mới, tải/đổi/xóa ảnh; `CertificationDialog` chọn ảnh kèm khi thêm/sửa, lưu bằng trước rồi tải ảnh)
 
 ### owner
 
 - `/owner` — Tổng quan quản lý
 - `/owner/services` — Quản lý dịch vụ
 - `/owner/packages` — Quản lý gói dịch vụ
+- `/owner/care-products` — Sản phẩm chăm sóc (SCR-W42, UC-SPA-35, `features/care-products`: DataTable có ảnh + bộ lọc + `columnSettings`, `CareProductFormDialog` thêm/sửa kèm chọn/đổi/xóa ảnh, `CareProductImageDialog`, `CareProductImportDialog` nhập Excel hàng loạt kèm tải file mẫu)
 - `/owner/staff` — Nhân viên
 - `/owner/bookings` — Lịch hẹn
 - `/owner/promotions` — Khuyến mãi
@@ -53,6 +60,8 @@ React + Vite + TypeScript strict, UI bằng Tailwind CSS v4 + shadcn/ui ([ADR-00
 - `/owner/orders` — Đơn hàng (UC-SPA-13; thay route placeholder `/owner/payments`)
 - `/owner/reports` — Báo cáo
 - `/owner/accounts` — Tài khoản người dùng (SCR-W40, UC-SPA-05, `features/users/components/owner`: DataTable phân trang server, lọc vai trò/trạng thái, Sheet chi tiết, sửa họ tên/ngày sinh/giới tính, khóa/mở khóa)
+- `/owner/notifications` — Thông báo quản trị (SCR-W23)
+- `/owner/account` — Hồ sơ cá nhân trong không gian quản trị (`/account` chuyển hướng tới đây)
 
 - `/forbidden` — Không có quyền truy cập.
 - `*` — Không tìm thấy trang.
@@ -83,6 +92,17 @@ Semantic header/nav/main/footer, skip link, focus visible, label/input error ass
 - **Route:** `RouteGuard` bọc Customer/Staff/Owner: đang khôi phục → `PageLoader`; chưa đăng nhập → `/login?redirect=…` (sau khi tự đăng xuất thì về `/`); sai vai trò → `/forbidden`. `GuestOnly` bọc `/login`, `/register`, `/forgot-password`: đã đăng nhập thì chuyển tới `redirect` an toàn (`safeRedirect`) hoặc trang chủ theo vai trò (`/account`, `/staff`, `/owner`).
 - **Kết thúc phiên:** `SessionBootstrap` xóa cache TanStack Query mỗi khi phiên kết thúc và toast khi phiên hết hạn.
 
+## Giới thiệu spa (UC-SPA-08)
+
+- **Trang:** `/about` (SCR-W06, khách vãng lai và khách hàng), toàn chiều rộng như trang chủ (`PublicLayout` bỏ khung cho `/` và `/about`).
+- **Feature:** `features/about`: `AboutIntro` (câu chuyện + ảnh), `AboutNote` (lời nhắn của spa trên dải màu thương hiệu), `AboutValues` (giá trị + ảnh không gian), `AboutJourney` (5 bước của một buổi chăm sóc), `AboutGallery` (ảnh không gian dạng mosaic), `AboutFaq` (câu hỏi trước buổi đầu, `details` gốc; câu về đặt/đổi lịch lấy số từ `catalogPolicies`), `AboutVisit` (địa chỉ, điện thoại `tel:`, email, giờ mở cửa, bản đồ Google Maps nhúng không cần API key, nút "Liên hệ ngay" và "Chỉ đường"). Dùng lại `TeamSection` (`GET /staff` công khai), `ClosingInvite`, `HomeBackdrop` của trang chủ.
+- **Dữ liệu:** không có API riêng. Thông tin liên hệ ở `config/siteInfo.ts`, câu chuyện, lời nhắn, giá trị, các bước, ảnh và câu hỏi thường gặp ở `features/about/aboutDemoContent.ts`; cả hai đều là **DEMO**, thay bằng nội dung thật của spa trước khi phát hành.
+
+## Liên hệ
+
+- **Trang:** `/contact` (khách vãng lai và khách hàng), toàn chiều rộng như `/about` (`fullWidthPaths` trong `PublicLayout`).
+- **Feature:** `features/contact`: `ContactIntro` (breadcrumb, tiêu đề, kênh liên hệ, form, giờ mở cửa và lối tắt tự phục vụ tới `/my-bookings`, `/my-orders`), `ContactChannels` (gọi `tel:`, email `mailto:`, chỉ đường Google Maps, trợ lý AI), `ContactMessageForm` (React Hook Form + Zod trong `schemas.ts`). Chưa có API nhận liên hệ nên form **không gửi lên server**: `buildContactMailto` soạn sẵn email (chủ đề, họ tên, SĐT nếu có, lời nhắn) tới `siteInfo.email` trong ứng dụng email của khách. Trang dùng lại `AboutVisit` (bản đồ) và `AboutFaq`.
+
 ## Danh mục dịch vụ và gói (UC-SPA-06/07)
 
 - **Trang:** `/services` (lưới thẻ, chip loại dịch vụ, khoảng giá, sắp xếp), `/services/:serviceId`, `/packages` (lưới thẻ, khoảng giá, sắp xếp), `/packages/:packageId` (timeline trình tự buổi). Trang ở `pages/public/` chỉ ghép feature. Spec: `docs/specs/catalog.md`, mục "Giao diện (web)".
@@ -111,8 +131,8 @@ Semantic header/nav/main/footer, skip link, focus visible, label/input error ass
 
 Hai feature: `features/bookings` (đặt lịch, lịch hẹn của tôi) và `features/purchases` (gói và dịch vụ đã mua, nhật ký liệu trình). Hợp đồng ở `packages/shared-types` (`bookings`, `purchases`, `treatments`) và `packages/api-client` (`AppointmentsApi`, `PurchasesApi`, `TreatmentsApi`, `AvailabilityApi.forSource`). Spec: `docs/specs/bookings.md` và `docs/specs/purchases-treatments.md`, mục "Giao diện (web)".
 
-- **Đặt lịch** `/booking/new?serviceId=` (đặt ngay, có thanh toán VNPay) hoặc `?serviceEntitlementId=` / `?treatmentSessionId=&treatmentPlanId=` (dùng quyền đã mua, không thanh toán); tùy chọn điền sẵn `date`, `startTime`, `staffMemberId`. Một trang, không có thanh bước: `BookingView` (thẻ nguồn, `DateStrip`, `StaffSlotPicker`, `BookingSummaryCard`). Nguồn đặt lịch do `useBookingSource` gom (dịch vụ, buổi của liệu trình hoặc danh sách đã mua khi thiếu `treatmentPlanId`). Đặt ngay dùng `Idempotency-Key` theo nội dung (`newUuid`), lỗi tạo thanh toán sau khi đã giữ chỗ thì sang `/checkout?orderId=` chứ không đặt lại. Lỗi xử lý theo `bookingErrorKind` (`errors.ts`).
-- **Thành công** `/booking/success?appointmentId=`; lịch `held`, `cancelled`, `hold_expired` chuyển sang chi tiết.
+- **Đặt lịch** `/booking/new?serviceId=` (đặt ngay: nút "Tiếp tục" mở `BookingPaymentDialog` chọn **Trả tại spa** hoặc **VNPay** khi tổng > 0 đ, đơn 0 đ xác nhận ngay; đóng dialog giữ nguyên lựa chọn ngày/giờ/nhân viên/mã KM và trả focus về nút gọi; lỗi `order_total_changed` đổi `Idempotency-Key` và tải lại giá) hoặc `?serviceEntitlementId=` / `?treatmentSessionId=&treatmentPlanId=` (dùng quyền đã mua, không thanh toán); tùy chọn điền sẵn `date`, `startTime`, `staffMemberId`. Một trang, không có thanh bước: `BookingView` (thẻ nguồn, `DateStrip`, `StaffSlotPicker`, `BookingSummaryCard`). Nguồn đặt lịch do `useBookingSource` gom (dịch vụ, buổi của liệu trình hoặc danh sách đã mua khi thiếu `treatmentPlanId`). Đặt ngay dùng `Idempotency-Key` theo nội dung (`newUuid`), lỗi tạo thanh toán VNPay sau khi đã giữ chỗ thì sang `/checkout?orderId=` chứ không đặt lại. Lỗi xử lý theo `bookingErrorKind` (`errors.ts`).
+- **Thành công** `/booking/success?appointmentId=`; hiển thị trạng thái lịch và `CounterPaymentNote` (cần trả tại spa hoặc đã thanh toán tại spa); lịch `held`, `cancelled`, `hold_expired` chuyển sang chi tiết.
 - **Lịch hẹn của tôi** `/my-bookings` (3 tab Sắp tới, Đã qua, Đã hủy, không có số đếm; `?scope=`, `?page=`) và `/my-bookings/:bookingId`; `RescheduleDialog` và `CancelAppointmentDialog` dùng cờ `canReschedule`/`canCancel` của API, quá hạn thì đóng hộp thoại và tải lại.
 - **Gói của tôi** `/my-packages` (lọc, tìm, sắp xếp ở client; `?filter=`, `?q=`, `?sort=`) và `/my-packages/:packageId` (nhật ký liệu trình từ API UC-SPA-19, chỉ đọc).
 - Các nút "Đặt lịch" ở trang dịch vụ, thẻ dịch vụ và "Giờ trống gần nhất" đi qua `BookServiceButton`; trang kết quả thanh toán có khối "Lịch hẹn" cho đơn đặt ngay.
@@ -150,14 +170,15 @@ Staff và chủ spa giữ `WorkspaceLayout` (sidebar). Không còn dải "Bản 
 - **Chế độ Danh sách:** `OwnerAppointmentsTable` (TanStack Table 8) hiển thị Thời gian, Khách (tên + SĐT), Dịch vụ, Nhân viên, Trạng thái (`StatusBadge`), menu Thao tác từng dòng. Bấm dòng mở `OwnerAppointmentSheet`.
 - **Chế độ Lịch ngày:** `DayCalendar`, `DayCalendarCard`, `dayGrid.ts`. CSS Grid với cột giờ dính bên trái, đầu cột nhân viên dính phía trên ("{tên}", "{n} lịch"), các hàng nền 30 phút theo `gridRange` (mặc định 08:00 – 20:00, tự nới khi có lịch ngoài khung), thẻ lịch đặt theo bước 5 phút và phân lane chia đều chiều ngang khi trùng giờ, vạch giờ hiện tại (now-line) khi xem ngày hôm nay. Cảnh báo khi ngày có trên 100 lịch. Phần lịch đã hủy trong ngày hiển thị dạng `Collapsible` bên dưới lưới.
 - **Kéo thả trên Lịch ngày:** Thư viện `@dnd-kit/core`. Chỉ cho phép kéo thẻ `pending_confirmation` và `confirmed`. Kéo dọc trong cột để đổi giờ (bám bước 30 phút), kéo ngang sang cột khác để đổi nhân viên (giữ nguyên giờ cũ). Thả mở `DropConfirmDialog` xác nhận trước khi gọi API; lỗi backend được toast trực tiếp và đưa thẻ về vị trí cũ. Tắt kéo thả ở màn hình nhỏ dưới `md` (< 768px). Hỗ trợ kéo thả bằng bàn phím với thông báo hỗ trợ tiếp cận (`accessibility.announcements`) bằng tiếng Việt.
-- **Chi tiết:** `OwnerAppointmentSheet` mở qua `?appointmentId=` trên URL hoặc khi bấm vào thẻ/dòng. Hiển thị dị ứng nổi bật (`CustomerAllergy` kèm mức độ nhẹ/vừa/nặng), nguồn buổi liệu trình, ghi chú, trạng thái hồ sơ da, thời điểm và lý do hủy/giữ chỗ, chân sheet gồm các nút hành động tương ứng trạng thái.
-- **Hành động chủ spa:** 5 hộp thoại thao tác:
+- **Chi tiết:** `OwnerAppointmentSheet` mở qua `?appointmentId=` trên URL hoặc khi bấm vào thẻ/dòng. Hiển thị dị ứng nổi bật (`CustomerAllergy` kèm mức độ nhẹ/vừa/nặng), nguồn buổi liệu trình, ghi chú, trạng thái hồ sơ da, thời điểm và lý do hủy/giữ chỗ, trạng thái thanh toán tại quầy (`CounterPaymentNote` và biên nhận tiền mặt gồm số tiền, người thu, giờ thu khi đã thu), chân sheet gồm các nút hành động tương ứng trạng thái.
+- **Hành động chủ spa:** 6 hộp thoại thao tác:
   - `ConfirmAppointmentDialog`: Xác nhận lịch hẹn (`POST /appointments/{id}/confirm`).
+  - Thu tiền tại quầy (khi `canCollectPayment` đúng): hộp thoại xác nhận hiển thị khách, dịch vụ, mã đơn, số tiền thực thu và gọi `POST /appointments/{id}/collect-payment` (`useCollectCounterPayment`), làm mới cache lịch, giờ trống, đơn hàng, quyền đã mua, chăm sóc và báo cáo.
   - `OwnerRescheduleDialog`: Đổi giờ hẹn qua `StaffSlotPicker` của nhân viên hiện tại (`POST /appointments/{id}/reschedule`).
   - `AssignStaffDialog`: Đổi nhân viên từ danh sách nhân viên đang làm (`GET /staff?status=working`), ưu tiên gắn nhãn "Rảnh giờ này" theo `AvailabilityApi` (`POST /appointments/{id}/assign-staff`).
   - `OwnerCancelDialog`: Hủy lịch hẹn kèm lý do bắt buộc 1–500 ký tự (`POST /appointments/{id}/cancel`).
   - `NoShowDialog`: Ghi nhận khách không đến kèm ghi chú tùy chọn $\le$ 1000 ký tự (`POST /appointments/{id}/no-show`).
-- **Hooks & API:** `OwnerAppointmentsApi` (`@spa/api-client`), hooks tại `features/bookings/hooks/owner/` (`useOwnerAppointments`, `useOwnerAppointment`, `useConfirmAppointment`, `useOwnerReschedule`, `useAssignAppointmentStaff`, `useOwnerCancelAppointment`, `useMarkNoShow`, `useWorkingStaff`).
+- **Hooks & API:** `OwnerAppointmentsApi` (`@spa/api-client`), hooks tại `features/bookings/hooks/owner/` (`useOwnerAppointments`, `useOwnerAppointment`, `useConfirmAppointment`, `useCollectCounterPayment`, `useOwnerReschedule`, `useAssignAppointmentStaff`, `useOwnerCancelAppointment`, `useMarkNoShow`, `useWorkingStaff`). Trên màn kỹ thuật viên (`/staff/bookings/:appointmentId`), lịch `pay_at_spa` chưa thu hiển thị thông báo chờ thu tiền tại quầy, khóa nút hoàn tất và xử lý `409 appointment_payment_required`.
 - **Hằng chép tay từ backend:** `catalogPolicies.maxAppointmentQueryRangeDays` (42), `dayGridStartTime` ('08:00'), `dayGridEndTime` ('20:00'), `noShowConsumesEntitlement` (false). Nhãn `no_show` đổi thống nhất thành "Không đến" trên toàn web.
 
 ### Quản lý nhân viên & Lịch làm việc (chủ spa, UC-SPA-22, UC-SPA-23)
@@ -165,7 +186,7 @@ Staff và chủ spa giữ `WorkspaceLayout` (sidebar). Không còn dải "Bản 
 - **Trang:** `/owner/staff` (SCR-W33, `OwnerStaffPage`, `OwnerStaffView`), chạy trong `OwnerLayout` (sidebar, hỗ trợ theme sáng và tối).
 - **Cấu trúc 2 Tab:**
   - **Tab 1: Danh sách nhân viên (UC-SPA-22):** `StaffFilterToolbar` (tìm kiếm debounce 300ms theo tên/SĐT/email, lọc trạng thái làm việc đang làm/đã nghỉ, lọc theo dịch vụ phụ trách), `StaffTable` (TanStack Table 8 với phân trang, hiển thị avatar, tên, SĐT, email, ngày vào làm, badges dịch vụ, trạng thái làm việc và tài khoản).
-  - **Chi tiết & Thao tác nhân viên:** `StaffDetailSheet` xem toàn bộ hồ sơ, ngày vào/nghỉ làm, tài khoản và danh sách dịch vụ kèm trạng thái kinh doanh; `CreateStaffDialog` (thêm nhân viên, mật khẩu tạm gửi qua mail); `EditStaffDialog` (sửa họ tên, SĐT, ngày vào làm, chuyên môn); `UpdateStaffServicesDialog` (chọn nhanh các dịch vụ mở bán); `ResignStaffDialog` (ghi nhận ngày nghỉ việc, hủy ca tương lai, cảnh báo danh sách lịch hẹn cần phân công lại `appointmentsToReassign`).
+  - **Chi tiết & Thao tác nhân viên:** `StaffDetailSheet` (`sm:max-w-2xl`, hai tab: "Thông tin" xem toàn bộ hồ sơ, ngày vào/nghỉ làm, tài khoản và danh sách dịch vụ kèm trạng thái kinh doanh; "Bằng cấp & chứng chỉ" (`OwnerCertificationsPanel`: thêm/sửa/xóa, Duyệt/Từ chối kèm lý do, nhãn hiệu lực và trạng thái duyệt; `StaffTable` có nhãn "{n} chờ duyệt")); `CreateStaffDialog` (thêm nhân viên, mật khẩu tạm gửi qua mail); `EditStaffDialog` (sửa họ tên, SĐT, ngày vào làm, chuyên môn); `UpdateStaffServicesDialog` (chọn nhanh các dịch vụ mở bán); `ResignStaffDialog` (ghi nhận ngày nghỉ việc, hủy ca tương lai, cảnh báo danh sách lịch hẹn cần phân công lại `appointmentsToReassign`).
   - **Tab 2: Lịch làm việc (UC-SPA-23):** `WeeklyScheduleToolbar` (điều hướng tuần trước/tuần này/tuần sau, nhãn khoảng ngày thứ 2 đến CN, lọc theo nhân viên, lọc theo trạng thái ca hoạt động/đã hủy), `WeeklyScheduleGrid` (lưới 7 cột thứ 2 đến CN với vạch nổi bật ngày hôm nay, nút thêm ca nhanh trên từng ngày).
   - **Thao tác ca làm:** `ShiftCard` hiển thị tên nhân viên, khung giờ, gạch ngang khi đã hủy; `CreateShiftDialog` (phân ca lẻ theo nhân viên, ngày, giờ bắt đầu/kết thúc); `CreateBatchShiftsDialog` (phân ca hàng loạt theo nhiều nhân viên, khoảng ngày tối đa 42 ngày, chọn thứ trong tuần T2–CN); `BatchResultDialog` (tổng kết số ca đã tạo và danh sách ca bị bỏ qua kèm lý do); `EditShiftDialog` (sửa ngày/giờ ca); `CancelShiftDialog` (xác nhận hủy ca, kiểm tra và ngăn chặn khi ca đang có lịch hẹn).
 - **Hooks & API:** `StaffApi` (mở rộng owner methods), `WorkSchedulesApi` (`@spa/api-client`), wrappers `callStaff`, `callWorkSchedules` (`apps/web/src/lib/api/`), hooks tại `features/staff/hooks/` (`useStaffList`, `useStaffDetail`, `useStaffMutations`, `useWorkSchedules`, `useWorkScheduleMutations`).
@@ -252,6 +273,31 @@ Staff và chủ spa giữ `WorkspaceLayout` (sidebar). Không còn dải "Bản 
   - `RevenuePeriodChart` & `RevenuePeriodTable`: Biểu đồ cột SVG/CSS nhẹ nhàng phân tách tỷ lệ dịch vụ vs gói theo từng kỳ kèm tooltip chi tiết, bảng số liệu chi tiết các kỳ dựng bằng `DataTable` chuẩn.
   - `RevenueByProductTable`: Bảng `DataTable` xếp hạng top sản phẩm theo doanh thu thực tế, phân loại bằng `StatusBadge` (dịch vụ lẻ/gói dịch vụ), số lượng bán và thanh tỷ trọng % mini.
 - **Hooks & API:** `ReportsApi` (`@spa/api-client`), wrappers `callReports`, `callReportsBlob` (`apps/web/src/lib/api/reports.ts`), hooks `useRevenueReport`, `useRevenueByProduct`, `useExportRevenueReport` (`features/reports/hooks/`).
+
+## Đánh giá dịch vụ & Quản lý đánh giá (UC-SPA-29, UC-SPA-30, UC-SPA-31)
+
+- **Đặc tả & Plan:** [docs/specs/reviews.md](specs/reviews.md), [plan](../superpowers/plans/2026-11-16-uc-spa-29-30-31-reviews-web.md).
+- **Không gian công khai (UC-SPA-29: SCR-W03 `/services/:serviceId` & SCR-W05 `/packages/:packageId`):**
+  - Khối `ProductReviewsSection` tích hợp cuối trang chi tiết:
+    - `RatingSummaryCard`: Điểm trung bình (1 số thập phân), tổng số đánh giá, 5 thanh tiến trình tỷ lệ phân bố số sao kèm `role="progressbar"`.
+    - `ReviewRatingFilter`: Các chip lọc đánh giá theo số sao ("Tất cả", "5 sao", ..., "1 sao") kèm số lượng.
+    - `PublicReviewCard`: Thẻ đánh giá hiển thị avatar, họ tên đầy đủ, ngày đánh giá, số sao, nhận xét và ảnh chụp thực tế nếu có; phản hồi chính thức từ chủ Spa.
+    - `ReviewImageDialog`: Modal phóng to ảnh chụp đánh giá từ khách hàng.
+    - Phân trang phân đoạn (trang trước, trang sau, chỉ số trang).
+- **Không gian khách hàng (UC-SPA-30: SCR-W20 `/my-reviews`):**
+  - Nằm trong `AccountLayout` với menu tab đôi:
+    - Tab "Chờ đánh giá": Danh sách `ReviewableProductCard` hiển thị sản phẩm đã trải nghiệm, badge dịch vụ lẻ/gói dịch vụ, nút "Viết đánh giá" (nếu `eligible = true`) hoặc lý do chưa đủ điều kiện (`reason`).
+    - Tab "Đã đánh giá": Danh sách `MyReviewCard` các đánh giá đã gửi, badge trạng thái ("Công khai" / "Đã ẩn"), thông báo hạn sửa 30 ngày (`editDeadlineAtUtc`), nút "Chỉnh sửa" (nếu `canEdit = true`).
+    - `ReviewFormDialog`: Modal tạo mới hoặc chỉnh sửa đánh giá: bộ chọn 1-5 sao kèm nhãn cảm xúc, textarea nhận xét đếm ký tự (tối đa 1000 ký tự), kéo thả tải ảnh `ReviewImagePicker` (JPEG/PNG/WebP, tối đa 5MB) với xem trước tức thì và nút đổi/xóa ảnh.
+- **Không gian quản lý chủ Spa (UC-SPA-31: SCR-W39 `/owner/reviews`):**
+  - Nằm trong `OwnerLayout`:
+    - `OwnerReviewFilterBar`: Thanh công cụ tìm kiếm từ khóa (tên khách hàng, SĐT, nội dung) và các bộ lọc: số sao (1-5), loại sản phẩm (dịch vụ lẻ/gói), trạng thái hiển thị (công khai/đã ẩn), trạng thái phản hồi (đã phản hồi/chưa phản hồi), nút đặt lại bộ lọc.
+    - `OwnerReviewsDataTable`: Bảng `DataTable` 7 cột gồm Khách hàng, Dịch vụ/Gói, Đánh giá & Nhận xét (kèm nút xem ảnh), Phản hồi từ Spa, Ngày gửi, Trạng thái, Thao tác dòng (Phản hồi/Sửa phản hồi, Xóa phản hồi, Ẩn/Hiện đánh giá).
+    - `ReplyReviewDialog`: Modal gửi/chỉnh sửa phản hồi chính thức từ spa (tối đa 1000 ký tự).
+    - `AlertDialog`: Hộp thoại xác nhận trước khi xóa phản hồi.
+- **Hooks & API:**
+  - `packages/api-client`: `ReviewsApi` (`search`, `reply`, `removeReply`, `changeVisibility`), `MyReviewsApi` (`listMine`, `listReviewable`, `create`, `update`, `uploadImage`, `deleteImage`), `ProductReviewsApi` (`listForService`, `listForPackage`).
+  - `apps/web/src/features/reviews/hooks/`: `useProductReviews`, `useReviewableProducts`, `useMyReviews`, `useMyReviewMutations`, `useOwnerReviews`, `useOwnerReviewMutations`.
 
 ## Chạy và kiểm tra
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { CopyIcon, EyeIcon, PencilIcon, PowerIcon } from 'lucide-react';
 import type { PromotionDto } from '@spa/shared-types';
 import {
@@ -28,6 +28,7 @@ function formatPromotionDate(utcString: string): string {
 
 export interface PromotionTableProps {
   data: readonly PromotionDto[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -45,6 +46,7 @@ export interface PromotionTableProps {
 
 export function PromotionTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -64,6 +66,7 @@ export function PromotionTable({
       {
         id: 'code',
         header: 'Mã khuyến mãi',
+        hideable: false,
         cell: (row) => (
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-sm font-semibold tracking-wide text-primary">
@@ -203,6 +206,9 @@ export function PromotionTable({
       data={data}
       getRowId={(row) => row.id}
       caption="Danh sách chương trình khuyến mãi"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-promotions' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

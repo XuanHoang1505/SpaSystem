@@ -7,7 +7,9 @@ using NhuNguyetSpa.Application.DTOs.Care;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
 using NhuNguyetSpa.Application.Interfaces.Services.Care;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.UseCases.Bookings;
+using NhuNguyetSpa.Application.UseCases.Notifications;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
 
@@ -26,6 +28,10 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
     private readonly IDateTimeProvider _clock;
     private readonly IOptions<CareOptions> _options;
     private readonly IValidator<CompleteAppointmentRequest> _validator;
+    private readonly INotificationPublisher _notifications;
+    private readonly IOrderRepository _orders;
+    private readonly IAppointmentProductRepository _appointmentProducts;
+    private readonly IOptions<CareProductsOptions> _careProductsOptions;
 
     public AppointmentCompletionService(
         IAppointmentRepository appointments,
@@ -34,8 +40,16 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
         ICurrentUserService currentUser,
         IDateTimeProvider clock,
         IOptions<CareOptions> options,
-        IValidator<CompleteAppointmentRequest> validator)
+        IValidator<CompleteAppointmentRequest> validator,
+        INotificationPublisher notifications,
+        IOrderRepository orders,
+        IAppointmentProductRepository appointmentProducts,
+        IOptions<CareProductsOptions> careProductsOptions)
     {
+        _notifications = notifications;
+        _orders = orders;
+        _appointmentProducts = appointmentProducts;
+        _careProductsOptions = careProductsOptions;
         _appointments = appointments;
         _purchases = purchases;
         _unitOfWork = unitOfWork;
@@ -55,14 +69,22 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
 
         await _unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            var (appointment, _) = await _appointments.GetForUpdateAsync(id, token) ?? throw BookingErrors.AppointmentNotFound();
+            var (appointment, spaServiceId) = await _appointments.GetForUpdateAsync(id, token) ?? throw BookingErrors.AppointmentNotFound();
             // Checked on the locked row: a reassignment committed meanwhile is seen here (BR-SEC-01).
             if (_currentUser.UserId != appointment.StaffMemberId)
                 throw BookingErrors.NotAssigned();
             var nowUtc = _clock.UtcNow;
             CareRules.EnsureCompletable(appointment.Status, appointment.Date, appointment.StartTime, nowUtc);
+            // BR-BKC-06: block completion until counter payment has been collected, before missing-entitlement/skin-profile checks.
+            if (appointment.ServiceEntitlement is null && appointment.TreatmentSession is null &&
+                appointment.OrderItem?.Order is { PaymentMethod: OrderPaymentMethod.PayAtSpa, Status: OrderStatus.PendingPayment, GrandTotal: > 0 })
+            {
+                throw CareErrors.AppointmentPaymentRequired();
+            }
             if (_options.Value.RequireSkinProfileToComplete && !await _appointments.HasSkinProfileAsync(appointment.Id, token))
                 throw CareErrors.SkinProfileRequired();
+            if (_careProductsOptions.Value.RequireToComplete && !await _appointmentProducts.HasAnyForAppointmentAsync(appointment.Id, token))
+                throw CareErrors.CareProductsRequired();
 
             if (appointment.TreatmentSession is { } session)
                 progress = await CompleteSessionAsync(appointment, session, result, nowUtc, token);
@@ -71,6 +93,8 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
             else
                 throw CareErrors.EntitlementStateInvalid("Lịch hẹn chưa gắn dịch vụ đã mua.");
 
+            // NTF-E10: the customer is invited to review the visit (CARE-LATER-02).
+            await _notifications.AppointmentCompletedAsync(AppointmentNotice.Of(appointment, spaServiceId), _currentUser.UserId, token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);
 
@@ -103,6 +127,12 @@ public sealed class AppointmentCompletionService : IAppointmentCompletionService
         var packageCompleted = package.RecordCompletedSession();
         plan.RecordCompletedSession(appointment.Date, packageCompleted);
         appointment.Complete(null);
+
+        // NTF-E16 (BR-INS-09): the last paid session of an installment package is done and an installment is left.
+        var order = await _orders.GetInstallmentOrderForPackageAsync(package.Id, lockRow: false, cancellationToken);
+        if (order is not null && session.SequenceNumber == order.PaidSessionCount && order.NextPendingInstallment is { } next)
+            await _notifications.PaidSessionsUsedAsync(package.CustomerId, order.Id, package.PackageName, next.SequenceNumber, next.Amount,
+                cancellationToken);
         return new PackageProgressDto(package.Id, package.PackageName, package.UsedSessions, package.TotalSessions, package.Status);
     }
 }

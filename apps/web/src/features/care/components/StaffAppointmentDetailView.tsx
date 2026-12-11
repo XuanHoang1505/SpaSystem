@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2Icon } from 'lucide-react';
+import { ArrowLeftIcon, CheckCircle2Icon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
@@ -8,18 +8,18 @@ import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { appointmentStatusBadge } from '@/features/bookings/appointmentStatus';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { formatLocalTime } from '@/lib/formatting/formatters';
 import { formatLongDate } from '@/lib/formatting/vietnamTime';
 import { careErrorKind, careErrorMessage } from '../errors';
 import { useCareAppointment } from '../hooks/useCareQueries';
 import { AllergyHighlight } from './AllergyHighlight';
+import { AppointmentProductsTab } from './AppointmentProductsTab';
 import { CareResultTab } from './CareResultTab';
 import { CompleteAppointmentDialog } from './CompleteAppointmentDialog';
 import { CustomerCareTab } from './CustomerCareTab';
 import { SkinProfileTab } from './SkinProfileTab';
 
-const careTabs = ['customer', 'skin-profile', 'result'] as const;
+const careTabs = ['customer', 'skin-profile', 'result', 'products'] as const;
 export type CareTab = (typeof careTabs)[number];
 const isCareTab = (value: string | null): value is CareTab =>
   (careTabs as readonly (string | null)[]).includes(value);
@@ -76,17 +76,18 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
   const badge = appointmentStatusBadge(appointment.status);
 
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
-      <OrdersBreadcrumb
-        trail={[
-          { label: 'Trang chủ', to: '/' },
-          { label: 'Lịch hẹn được phân công', to: listPath },
-          { label: 'Buổi chăm sóc' },
-        ]}
-      />
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+      <div>
+        <Link
+          to={listPath}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+          Lịch hẹn được phân công
+        </Link>
+      </div>
 
       <PageHeader
-        eyebrow="Buổi chăm sóc"
         title={appointment.service.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -94,10 +95,10 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
             <StatusBadge label={badge.label} tone={badge.tone} status={appointment.status} />
           </span>
         }
-        className="border-b pb-4"
+        className="border-b pb-3"
         actions={
           appointment.status === 'confirmed' && (
-            <Button type="button" onClick={() => setCompleting(true)}>
+            <Button type="button" disabled={appointment.paymentRequired} onClick={() => setCompleting(true)}>
               <CheckCircle2Icon aria-hidden="true" />
               Xác nhận hoàn thành
             </Button>
@@ -105,6 +106,7 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
         }
       />
 
+      {appointment.paymentRequired && <p role="status">Cần thu tiền tại quầy trước khi hoàn tất buổi.</p>}
       <AllergyHighlight allergies={appointment.allergies} />
 
       <Tabs
@@ -117,6 +119,12 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
             <TabsTrigger value="customer">Khách & dị ứng</TabsTrigger>
             <TabsTrigger value="skin-profile">Hồ sơ da</TabsTrigger>
             <TabsTrigger value="result">Kết quả buổi</TabsTrigger>
+            <TabsTrigger value="products">
+              Sản phẩm
+              {appointment.productsUsed && appointment.productsUsed.length > 0
+                ? ` (${appointment.productsUsed.length})`
+                : ''}
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -129,12 +137,16 @@ export function StaffAppointmentDetailView({ appointmentId }: { appointmentId: s
         <TabsContent value="result">
           <CareResultTab appointment={appointment} onComplete={() => setCompleting(true)} />
         </TabsContent>
+        <TabsContent value="products">
+          <AppointmentProductsTab appointment={appointment} />
+        </TabsContent>
       </Tabs>
 
       <CompleteAppointmentDialog
         appointment={completing ? appointment : null}
         onClose={() => setCompleting(false)}
         onNeedSkinProfile={() => setTab('skin-profile')}
+        onNeedCareProducts={() => setTab('products')}
       />
     </section>
   );

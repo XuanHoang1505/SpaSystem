@@ -35,6 +35,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<OrderInstallment> OrderInstallments => Set<OrderInstallment>();
     public DbSet<PromotionRedemption> PromotionRedemptions => Set<PromotionRedemption>();
     public DbSet<ServiceEntitlement> ServiceEntitlements => Set<ServiceEntitlement>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
@@ -43,11 +44,15 @@ public sealed class AppDbContext : DbContext
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<SkinProfile> SkinProfiles => Set<SkinProfile>();
     public DbSet<CustomerAllergy> CustomerAllergies => Set<CustomerAllergy>();
+    public DbSet<CareProduct> CareProducts => Set<CareProduct>();
+    public DbSet<AppointmentProduct> AppointmentProducts => Set<AppointmentProduct>();
+    public DbSet<StaffCertification> StaffCertifications => Set<StaffCertification>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserExternalLogin> UserExternalLogins => Set<UserExternalLogin>();
     public DbSet<SpaProfile> SpaProfiles => Set<SpaProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

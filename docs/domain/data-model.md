@@ -23,6 +23,8 @@ erDiagram
     service_packages ||--o{ service_package_items : service_package_id
     staff_members ||--o{ staff_skills : staff_member_id
     spa_services ||--o{ staff_skills : spa_service_id
+    staff_members ||--o{ staff_certifications : staff_member_id
+    users |o--o{ staff_certifications : reviewed_by_user_id
     staff_members ||--o{ work_schedules : staff_member_id
     customers ||--o| carts : customer_id
     carts ||--o{ cart_items : cart_id
@@ -32,7 +34,10 @@ erDiagram
     orders ||--o{ order_items : order_id
     spa_services |o--o{ order_items : spa_service_id
     service_packages |o--o{ order_items : service_package_id
-    orders ||--o{ payments : order_id
+    orders ||--o| payments : order_id
+    order_installments |o--o{ payments : installment_id
+    users |o--o{ payments : collected_by_user_id
+    orders ||--o| order_installments : order_id
     orders ||--o| promotion_redemptions : order_id
     promotions ||--o{ promotion_redemptions : promotion_id
     customers ||--o{ service_entitlements : customer_id
@@ -53,48 +58,56 @@ erDiagram
     appointments ||--o| skin_profiles : appointment_id
     customers ||--o{ customer_allergies : customer_id
     customers ||--o{ reviews : customer_id
-    spa_services |o--o{ reviews : spa_service_id
-    service_packages |o--o{ reviews : service_package_id
+    spa_services |o--o| reviews : spa_service_id
+    service_packages |o--o| reviews : service_package_id
     customers ||--o{ ai_chat_messages : customer_id
     users ||--o{ notifications : user_id
     users ||--o{ refresh_tokens : user_id
+    users ||--o| user_external_logins : user_id
+    appointments ||--o| appointment_products : appointment_id
+    care_products ||--o{ appointment_products : care_product_id
 ```
 
 ## Danh sách bảng
 
-| Nhóm                       | Bảng                                              | Entity                | DA                       | Mục đích                                                              | Nguồn |
-| -------------------------- | ------------------------------------------------- | --------------------- | ------------------------ | --------------------------------------------------------------------- | ----- |
-| Tài khoản                  | [`users`](#users)                                 | `User`                | NguoiDung                | Tài khoản dùng chung cho khách hàng, nhân viên, chủ spa               | DA    |
-| Tài khoản                  | [`owner_profiles`](#owner_profiles)               | `OwnerProfile`        | ChuSpa                   | Thông tin riêng của chủ spa (1-1 với users, dùng chung khóa chính)    | DA    |
-| Tài khoản                  | [`customers`](#customers)                         | `Customer`            | KhachHang                | Thông tin riêng của khách hàng (1-1 với users, dùng chung khóa chính) | DA    |
-| Nhân viên                  | [`staff_members`](#staff_members)                 | `StaffMember`         | NhanVien                 | Thông tin riêng của nhân viên (1-1 với users, dùng chung khóa chính)  | DA    |
-| Dịch vụ & gói              | [`service_categories`](#service_categories)       | `ServiceCategory`     | DanhMucDichVu            | Danh mục (loại) dịch vụ, dùng làm bộ lọc (Q-13)                       | ĐX    |
-| Dịch vụ & gói              | [`spa_services`](#spa_services)                   | `SpaService`          | DichVu                   | Dịch vụ chăm sóc da lẻ                                                | DA    |
-| Dịch vụ & gói              | [`service_steps`](#service_steps)                 | `ServiceStep`         | BuocDichVu               | Quy trình từng bước của một dịch vụ (Q-71)                            | ĐX    |
-| Dịch vụ & gói              | [`service_packages`](#service_packages)           | `ServicePackage`      | GoiDichVu                | Gói dịch vụ nhiều buổi                                                | DA    |
-| Dịch vụ & gói              | [`service_package_items`](#service_package_items) | `ServicePackageItem`  | GoiDichVuChiTiet         | Dịch vụ thành phần của gói: số buổi, thứ tự, khoảng cách              | DA    |
-| Nhân viên                  | [`staff_skills`](#staff_skills)                   | `StaffSkill`          | NhanVien_DichVu          | Nhân viên thực hiện được dịch vụ nào (khóa chính ghép)                | DA    |
-| Nhân viên                  | [`work_schedules`](#work_schedules)               | `WorkSchedule`        | LichLamViec              | Ca làm việc của nhân viên (giờ Việt Nam — ADR-0003)                   | DA    |
-| Khuyến mãi                 | [`promotions`](#promotions)                       | `Promotion`           | KhuyenMai                | Chương trình khuyến mãi                                               | DA    |
-| Giỏ, đơn, thanh toán       | [`carts`](#carts)                                 | `Cart`                | GioHang                  | Giỏ hàng (mỗi khách 1 giỏ)                                            | DA    |
-| Giỏ, đơn, thanh toán       | [`cart_items`](#cart_items)                       | `CartItem`            | ChiTietGioHang           | Sản phẩm trong giỏ                                                    | DA    |
-| Giỏ, đơn, thanh toán       | [`orders`](#orders)                               | `Order`               | DonHang                  | Đơn hàng                                                              | DA    |
-| Giỏ, đơn, thanh toán       | [`order_items`](#order_items)                     | `OrderItem`           | ChiTietDonHang           | Sản phẩm trong đơn (lưu tên, giá lúc mua)                             | DA    |
-| Giỏ, đơn, thanh toán       | [`payments`](#payments)                           | `Payment`             | ThanhToan                | Lần thanh toán qua cổng (một đơn có thể nhiều lần thử)                | DA    |
-| Khuyến mãi                 | [`promotion_redemptions`](#promotion_redemptions) | `PromotionRedemption` | ApDungKhuyenMai          | Khuyến mãi áp dụng cho đơn (1 đơn tối đa 1 mã)                        | DA    |
-| Quyền sử dụng & liệu trình | [`service_entitlements`](#service_entitlements)   | `ServiceEntitlement`  | DichVuKhachHang          | Quyền sử dụng một dịch vụ lẻ đã mua                                   | DA    |
-| Quyền sử dụng & liệu trình | [`customer_packages`](#customer_packages)         | `CustomerPackage`     | GoiKhachHang             | Gói dịch vụ khách đã mua                                              | DA    |
-| Quyền sử dụng & liệu trình | [`treatment_plans`](#treatment_plans)             | `TreatmentPlan`       | LieuTrinh                | Liệu trình gắn với gói đã mua (1-1)                                   | DA    |
-| Quyền sử dụng & liệu trình | [`treatment_sessions`](#treatment_sessions)       | `TreatmentSession`    | BuoiChamSoc              | Các buổi trong liệu trình theo thứ tự                                 | DA    |
-| Lịch hẹn                   | [`appointments`](#appointments)                   | `Appointment`         | LichHen                  | Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003)  | DA    |
-| Chăm sóc                   | [`skin_profiles`](#skin_profiles)                 | `SkinProfile`         | HoSoDa                   | Hồ sơ da lập theo từng lần chăm sóc                                   | DA    |
-| Chăm sóc                   | [`customer_allergies`](#customer_allergies)       | `CustomerAllergy`     | DiUngKhachHang           | Thông tin dị ứng của khách                                            | DA    |
-| Đánh giá                   | [`reviews`](#reviews)                             | `Review`              | DanhGia                  | Đánh giá dịch vụ hoặc gói                                             | DA    |
-| Trợ lý AI                  | [`ai_chat_messages`](#ai_chat_messages)           | `AiChatMessage`       | LichSuTroChuyenAI        | Lịch sử hỏi – đáp với trợ lý AI                                       | DA    |
-| Thông báo                  | [`notifications`](#notifications)                 | `Notification`        | ThongBao                 | Thông báo gửi đến người dùng                                          | DA    |
-| Tài khoản                  | [`otp_codes`](#otp_codes)                         | `OtpCode`             | (MaOtp — đề xuất)        | OTP đăng ký / quên mật khẩu (UC-SPA-01, 03)                           | ĐX    |
-| Tài khoản                  | [`refresh_tokens`](#refresh_tokens)               | `RefreshToken`        | (RefreshToken — đề xuất) | Phiên đăng nhập JWT, refresh token xoay vòng                          | ĐX    |
-| Dịch vụ & gói              | [`spa_profiles`](#spa_profiles)                   | `SpaProfile`          | (ThongTinSpa — đề xuất)  | Thông tin giới thiệu, liên hệ, giờ mở cửa (UC-SPA-08)                 | ĐX    |
+| Nhóm                       | Bảng                                              | Entity                | DA                          | Mục đích                                                                               | Nguồn |
+| -------------------------- | ------------------------------------------------- | --------------------- | --------------------------- | -------------------------------------------------------------------------------------- | ----- |
+| Tài khoản                  | [`users`](#users)                                 | `User`                | NguoiDung                   | Tài khoản dùng chung cho khách hàng, nhân viên, chủ spa                                | DA    |
+| Tài khoản                  | [`owner_profiles`](#owner_profiles)               | `OwnerProfile`        | ChuSpa                      | Thông tin riêng của chủ spa (1-1 với users, dùng chung khóa chính)                     | DA    |
+| Tài khoản                  | [`customers`](#customers)                         | `Customer`            | KhachHang                   | Thông tin riêng của khách hàng (1-1 với users, dùng chung khóa chính)                  | DA    |
+| Nhân viên                  | [`staff_members`](#staff_members)                 | `StaffMember`         | NhanVien                    | Thông tin riêng của nhân viên (1-1 với users, dùng chung khóa chính)                   | DA    |
+| Dịch vụ & gói              | [`service_categories`](#service_categories)       | `ServiceCategory`     | DanhMucDichVu               | Danh mục (loại) dịch vụ, dùng làm bộ lọc (Q-13)                                        | ĐX    |
+| Dịch vụ & gói              | [`spa_services`](#spa_services)                   | `SpaService`          | DichVu                      | Dịch vụ chăm sóc da lẻ                                                                 | DA    |
+| Dịch vụ & gói              | [`service_steps`](#service_steps)                 | `ServiceStep`         | BuocDichVu                  | Quy trình từng bước của một dịch vụ (Q-71)                                             | ĐX    |
+| Dịch vụ & gói              | [`service_packages`](#service_packages)           | `ServicePackage`      | GoiDichVu                   | Gói dịch vụ nhiều buổi                                                                 | DA    |
+| Dịch vụ & gói              | [`service_package_items`](#service_package_items) | `ServicePackageItem`  | GoiDichVuChiTiet            | Dịch vụ thành phần của gói: số buổi, thứ tự, khoảng cách                               | DA    |
+| Nhân viên                  | [`staff_skills`](#staff_skills)                   | `StaffSkill`          | NhanVien_DichVu             | Nhân viên thực hiện được dịch vụ nào (khóa chính ghép)                                 | DA    |
+| Nhân viên                  | [`staff_certifications`](#staff_certifications)   | `StaffCertification`  | BangCapNhanVien             | Bằng cấp, chứng chỉ của nhân viên; nhân viên tự khai báo, chủ spa duyệt (Q-74)         | ĐX    |
+| Nhân viên                  | [`work_schedules`](#work_schedules)               | `WorkSchedule`        | LichLamViec                 | Ca làm việc của nhân viên (giờ Việt Nam — ADR-0003)                                    | DA    |
+| Khuyến mãi                 | [`promotions`](#promotions)                       | `Promotion`           | KhuyenMai                   | Chương trình khuyến mãi                                                                | DA    |
+| Giỏ, đơn, thanh toán       | [`carts`](#carts)                                 | `Cart`                | GioHang                     | Giỏ hàng (mỗi khách 1 giỏ)                                                             | DA    |
+| Giỏ, đơn, thanh toán       | [`cart_items`](#cart_items)                       | `CartItem`            | ChiTietGioHang              | Sản phẩm trong giỏ                                                                     | DA    |
+| Giỏ, đơn, thanh toán       | [`orders`](#orders)                               | `Order`               | DonHang                     | Đơn hàng                                                                               | DA    |
+| Giỏ, đơn, thanh toán       | [`order_items`](#order_items)                     | `OrderItem`           | ChiTietDonHang              | Sản phẩm trong đơn (lưu tên, giá lúc mua)                                              | DA    |
+| Giỏ, đơn, thanh toán       | [`payments`](#payments)                           | `Payment`             | ThanhToan                   | Lần thanh toán qua cổng hoặc thu tiền mặt tại quầy (một đơn có thể nhiều lần thử)      | DA    |
+| Giỏ, đơn, thanh toán       | [`order_installments`](#order_installments)       | `OrderInstallment`    | (DotThanhToan — đề xuất)    | Đợt thanh toán của đơn trả theo đợt; mỗi đợt mở một nhóm buổi liên tiếp của gói (Q-86) | ĐX    |
+| Khuyến mãi                 | [`promotion_redemptions`](#promotion_redemptions) | `PromotionRedemption` | ApDungKhuyenMai             | Khuyến mãi áp dụng cho đơn (1 đơn tối đa 1 mã)                                         | DA    |
+| Quyền sử dụng & liệu trình | [`service_entitlements`](#service_entitlements)   | `ServiceEntitlement`  | DichVuKhachHang             | Quyền sử dụng một dịch vụ lẻ đã mua                                                    | DA    |
+| Quyền sử dụng & liệu trình | [`customer_packages`](#customer_packages)         | `CustomerPackage`     | GoiKhachHang                | Gói dịch vụ khách đã mua                                                               | DA    |
+| Quyền sử dụng & liệu trình | [`treatment_plans`](#treatment_plans)             | `TreatmentPlan`       | LieuTrinh                   | Liệu trình gắn với gói đã mua (1-1)                                                    | DA    |
+| Quyền sử dụng & liệu trình | [`treatment_sessions`](#treatment_sessions)       | `TreatmentSession`    | BuoiChamSoc                 | Các buổi trong liệu trình theo thứ tự                                                  | DA    |
+| Lịch hẹn                   | [`appointments`](#appointments)                   | `Appointment`         | LichHen                     | Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003)                   | DA    |
+| Chăm sóc                   | [`skin_profiles`](#skin_profiles)                 | `SkinProfile`         | HoSoDa                      | Hồ sơ da lập theo từng lần chăm sóc                                                    | DA    |
+| Chăm sóc                   | [`customer_allergies`](#customer_allergies)       | `CustomerAllergy`     | DiUngKhachHang              | Thông tin dị ứng của khách                                                             | DA    |
+| Đánh giá                   | [`reviews`](#reviews)                             | `Review`              | DanhGia                     | Đánh giá dịch vụ hoặc gói                                                              | DA    |
+| Trợ lý AI                  | [`ai_chat_messages`](#ai_chat_messages)           | `AiChatMessage`       | LichSuTroChuyenAI           | Lịch sử hỏi – đáp với trợ lý AI                                                        | DA    |
+| Thông báo                  | [`notifications`](#notifications)                 | `Notification`        | ThongBao                    | Thông báo gửi đến người dùng                                                           | DA    |
+| Tài khoản                  | [`otp_codes`](#otp_codes)                         | `OtpCode`             | (MaOtp — đề xuất)           | OTP đăng ký / quên mật khẩu (UC-SPA-01, 03)                                            | ĐX    |
+| Tài khoản                  | [`refresh_tokens`](#refresh_tokens)               | `RefreshToken`        | (RefreshToken — đề xuất)    | Phiên đăng nhập JWT, refresh token xoay vòng                                           | ĐX    |
+| Tài khoản                  | [`user_external_logins`](#user_external_logins)   | `UserExternalLogin`   | (LienKetDangNhap — đề xuất) | Tài khoản Google liên kết với người dùng, đăng nhập bằng Google trên web (Q-84)        | ĐX    |
+| Dịch vụ & gói              | [`spa_profiles`](#spa_profiles)                   | `SpaProfile`          | (ThongTinSpa — đề xuất)     | Thông tin giới thiệu, liên hệ, giờ mở cửa (UC-SPA-08)                                  | ĐX    |
+| Sản phẩm chăm sóc          | [`care_products`](#care_products)                 | `CareProduct`         | (SanPhamChamSoc — đề xuất)  | Danh mục sản phẩm chăm sóc spa dùng trong buổi (UC-SPA-35)                             | ĐX    |
+| Sản phẩm chăm sóc          | [`appointment_products`](#appointment_products)   | `AppointmentProduct`  | (SanPhamLichHen — đề xuất)  | Sản phẩm đã dùng trong một buổi chăm sóc, chỉ xem nội bộ KTV & chủ spa (UC-SPA-36)     | ĐX    |
 
 ## Chi tiết bảng
 
@@ -102,22 +115,22 @@ erDiagram
 
 `User` · DA: NguoiDung · Sprint 1 · Tài khoản dùng chung cho khách hàng, nhân viên, chủ spa. UC: UC-SPA-01, UC-SPA-02, UC-SPA-03, UC-SPA-04, UC-SPA-05, UC-SPA-22, UC-SPA-25.
 
-| Cột              | PostgreSQL   | C#                       | Null  | Ràng buộc             | Mô tả                                   | DA          |
-| ---------------- | ------------ | ------------------------ | ----- | --------------------- | --------------------------------------- | ----------- |
-| `id`             | uuid         | `Id`: Guid               | không | PK                    | Mã người dùng                           | MaNguoiDung |
-| `full_name`      | varchar(100) | `FullName`: string       | không | —                     | Họ và tên                               | HoTen       |
-| `email`          | citext       | `Email`: string          | không | UQ                    | Email đăng nhập                         | Email       |
-| `phone_number`   | varchar(15)  | `PhoneNumber`: string    | không | UQ                    | Số điện thoại                           | SDT         |
-| `password_hash`  | varchar(255) | `PasswordHash`: string   | không | —                     | Mật khẩu đã băm (ASP.NET Core Identity) | MatKhauHash |
-| `role`           | varchar(30)  | `Role`: UserRole         | không | CHECK enum UserRole   | Vai trò                                 | VaiTro      |
-| `avatar_url`     | varchar(500) | `AvatarUrl`: string      | có    | —                     | Ảnh đại diện                            | AnhDaiDien  |
-| `status`         | varchar(30)  | `Status`: UserStatus     | không | CHECK enum UserStatus | Trạng thái tài khoản                    | TrangThai   |
-| `date_of_birth`  | date         | `DateOfBirth`: DateOnly  | có    | —                     | Ngày sinh                               | NgaySinh    |
-| `gender`         | varchar(30)  | `Gender`: Gender         | có    | CHECK enum Gender     | Giới tính                               | GioiTinh    |
-| `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime | không | —                     | Thời điểm tạo                           | NgayTao     |
-| `updated_at_utc` | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                     | Thời điểm cập nhật gần nhất             | NgayCapNhat |
-| `created_by`     | uuid         | `CreatedBy`: Guid        | có    | —                     | Người tạo (từ BaseAuditableEntity)      | —           |
-| `updated_by`     | uuid         | `UpdatedBy`: Guid        | có    | —                     | Người cập nhật (từ BaseAuditableEntity) | —           |
+| Cột              | PostgreSQL   | C#                       | Null  | Ràng buộc             | Mô tả                                                                                                      | DA          |
+| ---------------- | ------------ | ------------------------ | ----- | --------------------- | ---------------------------------------------------------------------------------------------------------- | ----------- |
+| `id`             | uuid         | `Id`: Guid               | không | PK                    | Mã người dùng                                                                                              | MaNguoiDung |
+| `full_name`      | varchar(100) | `FullName`: string       | không | —                     | Họ và tên                                                                                                  | HoTen       |
+| `email`          | citext       | `Email`: string          | không | UQ                    | Email đăng nhập                                                                                            | Email       |
+| `phone_number`   | varchar(15)  | `PhoneNumber`: string    | không | UQ                    | Số điện thoại                                                                                              | SDT         |
+| `password_hash`  | varchar(255) | `PasswordHash`: string   | không | —                     | Mật khẩu đã băm (ASP.NET Core Identity); chuỗi rỗng khi tài khoản tạo bằng Google chưa đặt mật khẩu (Q-84) | MatKhauHash |
+| `role`           | varchar(30)  | `Role`: UserRole         | không | CHECK enum UserRole   | Vai trò                                                                                                    | VaiTro      |
+| `avatar_url`     | varchar(500) | `AvatarUrl`: string      | có    | —                     | Ảnh đại diện                                                                                               | AnhDaiDien  |
+| `status`         | varchar(30)  | `Status`: UserStatus     | không | CHECK enum UserStatus | Trạng thái tài khoản                                                                                       | TrangThai   |
+| `date_of_birth`  | date         | `DateOfBirth`: DateOnly  | có    | —                     | Ngày sinh                                                                                                  | NgaySinh    |
+| `gender`         | varchar(30)  | `Gender`: Gender         | có    | CHECK enum Gender     | Giới tính                                                                                                  | GioiTinh    |
+| `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime | không | —                     | Thời điểm tạo                                                                                              | NgayTao     |
+| `updated_at_utc` | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                     | Thời điểm cập nhật gần nhất                                                                                | NgayCapNhat |
+| `created_by`     | uuid         | `CreatedBy`: Guid        | có    | —                     | Người tạo (từ BaseAuditableEntity)                                                                         | —           |
+| `updated_by`     | uuid         | `UpdatedBy`: Guid        | có    | —                     | Người cập nhật (từ BaseAuditableEntity)                                                                    | —           |
 
 ### owner_profiles
 
@@ -241,6 +254,31 @@ erDiagram
 | `staff_member_id` | uuid       | `StaffMemberId`: Guid | không | PK, FK → staff_members.id | Nhân viên | IdNhanVien |
 | `spa_service_id`  | uuid       | `SpaServiceId`: Guid  | không | PK, FK → spa_services.id  | Dịch vụ   | IdDichVu   |
 
+### staff_certifications
+
+`StaffCertification` · DA: BangCapNhanVien · Sprint 2 · Bằng cấp, chứng chỉ của nhân viên; nhân viên tự khai báo, chủ spa duyệt (Q-74). UC: UC-SPA-22.
+
+| Cột                   | PostgreSQL   | C#                                                    | Null  | Ràng buộc                                                                 | Mô tả                                                | DA              |
+| --------------------- | ------------ | ----------------------------------------------------- | ----- | ------------------------------------------------------------------------- | ---------------------------------------------------- | --------------- |
+| `id`                  | uuid         | `Id`: Guid                                            | không | PK                                                                        | Mã bằng                                              | Id              |
+| `staff_member_id`     | uuid         | `StaffMemberId`: Guid                                 | không | FK → staff_members.id; IDX                                                | Nhân viên                                            | IdNhanVien      |
+| `name`                | varchar(200) | `Name`: string                                        | không | —                                                                         | Tên bằng/chứng chỉ                                   | TenBang         |
+| `issuer`              | varchar(200) | `Issuer`: string                                      | có    | —                                                                         | Nơi cấp                                              | NoiCap          |
+| `credential_number`   | varchar(100) | `CredentialNumber`: string                            | có    | —                                                                         | Số hiệu                                              | SoHieu          |
+| `issued_on`           | date         | `IssuedOn`: DateOnly                                  | có    | —                                                                         | Ngày cấp                                             | NgayCap         |
+| `expires_on`          | date         | `ExpiresOn`: DateOnly                                 | có    | CHECK expires_on >= issued_on                                             | Ngày hết hạn (null = vô thời hạn)                    | NgayHetHan      |
+| `is_public`           | boolean      | `IsPublic`: bool                                      | không | mặc định true                                                             | Hiển thị cho khách                                   | HienThiChoKhach |
+| `note`                | varchar(500) | `Note`: string                                        | có    | —                                                                         | Ghi chú nội bộ                                       | GhiChu          |
+| `image_url`           | varchar(500) | `ImageUrl`: string                                    | có    | —                                                                         | Ảnh chụp bằng (Cloudinary, tạm thời công khai, Q-74) | AnhBang         |
+| `verification_status` | varchar(30)  | `VerificationStatus`: CertificationVerificationStatus | không | CHECK enum CertificationVerificationStatus; mặc định pending              | Trạng thái duyệt                                     | TrangThaiDuyet  |
+| `rejection_reason`    | varchar(500) | `RejectionReason`: string                             | có    | CHECK (verification_status = 'rejected') = (rejection_reason IS NOT NULL) | Lý do từ chối                                        | LyDoTuChoi      |
+| `reviewed_at_utc`     | timestamptz  | `ReviewedAtUtc`: DateTime                             | có    | —                                                                         | Thời điểm chủ spa duyệt/từ chối                      | NgayDuyet       |
+| `reviewed_by_user_id` | uuid         | `ReviewedByUserId`: Guid                              | có    | FK → users.id                                                             | Người duyệt                                          | IdNguoiDuyet    |
+| `created_at_utc`      | timestamptz  | `CreatedAtUtc`: DateTime                              | không | —                                                                         | Thời điểm tạo                                        | NgayTao         |
+| `updated_at_utc`      | timestamptz  | `UpdatedAtUtc`: DateTime                              | có    | —                                                                         | Thời điểm cập nhật gần nhất                          | NgayCapNhat     |
+| `created_by`          | uuid         | `CreatedBy`: Guid                                     | có    | —                                                                         | Người tạo (từ BaseAuditableEntity)                   | —               |
+| `updated_by`          | uuid         | `UpdatedBy`: Guid                                     | có    | —                                                                         | Người cập nhật (từ BaseAuditableEntity)              | —               |
+
 ### work_schedules
 
 `WorkSchedule` · DA: LichLamViec · Sprint 1 · Ca làm việc của nhân viên (giờ Việt Nam — ADR-0003). UC: UC-SPA-15, UC-SPA-16, UC-SPA-17, UC-SPA-23, UC-SPA-24.
@@ -303,24 +341,26 @@ erDiagram
 
 `Order` · DA: DonHang · Sprint 2 · Đơn hàng. UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-15, UC-SPA-18, UC-SPA-33.
 
-| Cột                   | PostgreSQL    | C#                           | Null  | Ràng buộc                                                     | Mô tả                                             | DA                 |
-| --------------------- | ------------- | ---------------------------- | ----- | ------------------------------------------------------------- | ------------------------------------------------- | ------------------ |
-| `id`                  | uuid          | `Id`: Guid                   | không | PK                                                            | Mã định danh đơn                                  | Id                 |
-| `code`                | varchar(50)   | `Code`: string               | không | UQ                                                            | Mã đơn hiển thị                                   | MaDonHang          |
-| `customer_id`         | uuid          | `CustomerId`: Guid           | không | FK → customers.id                                             | Khách tạo đơn                                     | IdKhachHang        |
-| `subtotal`            | numeric(12,0) | `Subtotal`: decimal          | không | CHECK >= 0                                                    | Tổng tiền hàng trước giảm                         | TongTienHang       |
-| `discount_total`      | numeric(12,0) | `DiscountTotal`: decimal     | không | CHECK 0 <= discount_total <= subtotal                         | Tổng giảm giá                                     | TongGiamGia        |
-| `grand_total`         | numeric(12,0) | `GrandTotal`: decimal        | không | CHECK grand_total = subtotal - discount_total                 | Tổng thanh toán                                   | TongThanhToan      |
-| `status`              | varchar(30)   | `Status`: OrderStatus        | không | CHECK enum OrderStatus                                        | Trạng thái đơn                                    | TrangThai          |
-| `note`                | text          | `Note`: string               | có    | —                                                             | Ghi chú                                           | GhiChu             |
-| `payment_due_at_utc`  | timestamptz   | `PaymentDueAtUtc`: DateTime  | không | CHECK > created_at_utc; IDX một phần khi pending_payment      | Hết hạn thanh toán                                | HetHanThanhToanLuc |
-| `idempotency_key`     | uuid          | `IdempotencyKey`: Guid       | có    | UQ (customer_id, idempotency_key) khi khác null               | Khóa chống tạo đơn trùng (header Idempotency-Key) | —                  |
-| `cancelled_at_utc`    | timestamptz   | `CancelledAtUtc`: DateTime   | có    | CHECK (status = 'cancelled') = (cancelled_at_utc IS NOT NULL) | Thời điểm hủy đơn                                 | HuyLuc             |
-| `cancellation_reason` | text          | `CancellationReason`: string | có    | —                                                             | Lý do hủy đơn                                     | LyDoHuy            |
-| `created_at_utc`      | timestamptz   | `CreatedAtUtc`: DateTime     | không | IDX                                                           | Thời điểm tạo                                     | NgayTao            |
-| `updated_at_utc`      | timestamptz   | `UpdatedAtUtc`: DateTime     | có    | —                                                             | Thời điểm cập nhật gần nhất                       | NgayCapNhat        |
-| `created_by`          | uuid          | `CreatedBy`: Guid            | có    | —                                                             | Người tạo (từ BaseAuditableEntity)                | —                  |
-| `updated_by`          | uuid          | `UpdatedBy`: Guid            | có    | —                                                             | Người cập nhật (từ BaseAuditableEntity)           | —                  |
+| Cột                   | PostgreSQL    | C#                                  | Null  | Ràng buộc                                                                                                            | Mô tả                                                                  | DA                 |
+| --------------------- | ------------- | ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------ |
+| `id`                  | uuid          | `Id`: Guid                          | không | PK                                                                                                                   | Mã định danh đơn                                                       | Id                 |
+| `code`                | varchar(50)   | `Code`: string                      | không | UQ                                                                                                                   | Mã đơn hiển thị                                                        | MaDonHang          |
+| `customer_id`         | uuid          | `CustomerId`: Guid                  | không | FK → customers.id                                                                                                    | Khách tạo đơn                                                          | IdKhachHang        |
+| `subtotal`            | numeric(12,0) | `Subtotal`: decimal                 | không | CHECK >= 0                                                                                                           | Tổng tiền hàng trước giảm                                              | TongTienHang       |
+| `discount_total`      | numeric(12,0) | `DiscountTotal`: decimal            | không | CHECK 0 <= discount_total <= subtotal                                                                                | Tổng giảm giá                                                          | TongGiamGia        |
+| `grand_total`         | numeric(12,0) | `GrandTotal`: decimal               | không | CHECK grand_total = subtotal - discount_total                                                                        | Tổng thanh toán                                                        | TongThanhToan      |
+| `status`              | varchar(30)   | `Status`: OrderStatus               | không | CHECK enum OrderStatus                                                                                               | Trạng thái đơn                                                         | TrangThai          |
+| `payment_plan`        | varchar(30)   | `PaymentPlan`: PaymentPlan          | không | CHECK enum PaymentPlan                                                                                               | Hình thức thanh toán: trả một lần hoặc theo đợt (Q-85)                 | —                  |
+| `payment_method`      | varchar(30)   | `PaymentMethod`: OrderPaymentMethod | không | CHECK enum OrderPaymentMethod                                                                                        | Phương thức thanh toán chọn lúc đặt: vnpay hoặc pay_at_spa (BR-BKC-01) | —                  |
+| `note`                | text          | `Note`: string                      | có    | —                                                                                                                    | Ghi chú                                                                | GhiChu             |
+| `payment_due_at_utc`  | timestamptz   | `PaymentDueAtUtc`: DateTime         | có    | CHECK theo payment_method (vnpay: > created_at_utc, pay_at_spa: NULL); IDX một phần khi pending_payment và khác null | Hết hạn thanh toán                                                     | HetHanThanhToanLuc |
+| `idempotency_key`     | uuid          | `IdempotencyKey`: Guid              | có    | UQ (customer_id, idempotency_key) khi khác null                                                                      | Khóa chống tạo đơn trùng (header Idempotency-Key)                      | —                  |
+| `cancelled_at_utc`    | timestamptz   | `CancelledAtUtc`: DateTime          | có    | CHECK (status = 'cancelled') = (cancelled_at_utc IS NOT NULL)                                                        | Thời điểm hủy đơn                                                      | HuyLuc             |
+| `cancellation_reason` | text          | `CancellationReason`: string        | có    | —                                                                                                                    | Lý do hủy đơn                                                          | LyDoHuy            |
+| `created_at_utc`      | timestamptz   | `CreatedAtUtc`: DateTime            | không | IDX                                                                                                                  | Thời điểm tạo                                                          | NgayTao            |
+| `updated_at_utc`      | timestamptz   | `UpdatedAtUtc`: DateTime            | có    | —                                                                                                                    | Thời điểm cập nhật gần nhất                                            | NgayCapNhat        |
+| `created_by`          | uuid          | `CreatedBy`: Guid                   | có    | —                                                                                                                    | Người tạo (từ BaseAuditableEntity)                                     | —                  |
+| `updated_by`          | uuid          | `UpdatedBy`: Guid                   | có    | —                                                                                                                    | Người cập nhật (từ BaseAuditableEntity)                                | —                  |
 
 ### order_items
 
@@ -340,24 +380,41 @@ erDiagram
 
 ### payments
 
-`Payment` · DA: ThanhToan · Sprint 2 · Lần thanh toán qua cổng (một đơn có thể nhiều lần thử). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-33.
+`Payment` · DA: ThanhToan · Sprint 2 · Lần thanh toán qua cổng hoặc thu tiền mặt tại quầy (một đơn có thể nhiều lần thử). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-33.
 
-| Cột                       | PostgreSQL    | C#                              | Null  | Ràng buộc                | Mô tả                                      | DA                |
-| ------------------------- | ------------- | ------------------------------- | ----- | ------------------------ | ------------------------------------------ | ----------------- |
-| `id`                      | uuid          | `Id`: Guid                      | không | PK                       | Mã lần thanh toán                          | Id                |
-| `order_id`                | uuid          | `OrderId`: Guid                 | không | FK → orders.id           | Đơn được thanh toán                        | IdDonHang         |
-| `provider`                | varchar(50)   | `Provider`: string              | không | —                        | Nhà cung cấp cổng                          | NhaCungCap        |
-| `amount`                  | numeric(12,0) | `Amount`: decimal               | không | CHECK >= 0               | Số tiền                                    | SoTien            |
-| `status`                  | varchar(30)   | `Status`: PaymentStatus         | không | CHECK enum PaymentStatus | Trạng thái                                 | TrangThai         |
-| `request_code`            | varchar(50)   | `RequestCode`: string           | không | UQ                       | Mã yêu cầu gửi cổng (dùng cho idempotency) | MaYeuCau          |
-| `provider_transaction_id` | varchar(100)  | `ProviderTransactionId`: string | có    | —                        | Mã giao dịch do cổng cấp                   | MaGiaoDich        |
-| `payment_url`             | varchar(1000) | `PaymentUrl`: string            | có    | —                        | Đường dẫn thanh toán                       | PaymentUrl        |
-| `expires_at_utc`          | timestamptz   | `ExpiresAtUtc`: DateTime        | không | —                        | Hết hạn lần thanh toán                     | ThoiGianHetHan    |
-| `paid_at_utc`             | timestamptz   | `PaidAtUtc`: DateTime           | có    | IDX                      | Thời điểm thanh toán thành công            | ThoiGianThanhToan |
-| `created_at_utc`          | timestamptz   | `CreatedAtUtc`: DateTime        | không | —                        | Thời điểm tạo                              | NgayTao           |
-| `updated_at_utc`          | timestamptz   | `UpdatedAtUtc`: DateTime        | có    | —                        | Thời điểm cập nhật gần nhất                | NgayCapNhat       |
-| `created_by`              | uuid          | `CreatedBy`: Guid               | có    | —                        | Người tạo (từ BaseAuditableEntity)         | —                 |
-| `updated_by`              | uuid          | `UpdatedBy`: Guid               | có    | —                        | Người cập nhật (từ BaseAuditableEntity)    | —                 |
+| Cột                       | PostgreSQL    | C#                              | Null  | Ràng buộc                                                                  | Mô tả                                                           | DA                |
+| ------------------------- | ------------- | ------------------------------- | ----- | -------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------- |
+| `id`                      | uuid          | `Id`: Guid                      | không | PK                                                                         | Mã lần thanh toán                                               | Id                |
+| `order_id`                | uuid          | `OrderId`: Guid                 | không | FK → orders.id; UQ một phần khi provider = 'cash' AND status = 'succeeded' | Đơn được thanh toán                                             | IdDonHang         |
+| `installment_id`          | uuid          | `InstallmentId`: Guid           | có    | FK → order_installments.id                                                 | Đợt được thanh toán (null với đơn trả một lần, BR-INS-05)       | —                 |
+| `provider`                | varchar(50)   | `Provider`: string              | không | —                                                                          | Nhà cung cấp cổng hoặc cash khi thu tại quầy                    | NhaCungCap        |
+| `amount`                  | numeric(12,0) | `Amount`: decimal               | không | CHECK >= 0 (cash > 0)                                                      | Số tiền                                                         | SoTien            |
+| `status`                  | varchar(30)   | `Status`: PaymentStatus         | không | CHECK enum PaymentStatus                                                   | Trạng thái                                                      | TrangThai         |
+| `request_code`            | varchar(50)   | `RequestCode`: string           | không | UQ                                                                         | Mã yêu cầu gửi cổng hoặc mã thu tại quầy (dùng cho idempotency) | MaYeuCau          |
+| `provider_transaction_id` | varchar(100)  | `ProviderTransactionId`: string | có    | —                                                                          | Mã giao dịch do cổng cấp                                        | MaGiaoDich        |
+| `payment_url`             | varchar(1000) | `PaymentUrl`: string            | có    | —                                                                          | Đường dẫn thanh toán                                            | PaymentUrl        |
+| `expires_at_utc`          | timestamptz   | `ExpiresAtUtc`: DateTime        | có    | CHECK theo provider (online NOT NULL, cash NULL)                           | Hết hạn lần thanh toán                                          | ThoiGianHetHan    |
+| `paid_at_utc`             | timestamptz   | `PaidAtUtc`: DateTime           | có    | IDX                                                                        | Thời điểm thanh toán thành công                                 | ThoiGianThanhToan |
+| `collected_by_user_id`    | uuid          | `CollectedByUserId`: Guid       | có    | FK → users.id; CHECK cash succeeded bắt buộc có người thu                  | Người thu tiền tại quầy (BR-BKC-03)                             | —                 |
+| `created_at_utc`          | timestamptz   | `CreatedAtUtc`: DateTime        | không | —                                                                          | Thời điểm tạo                                                   | NgayTao           |
+| `updated_at_utc`          | timestamptz   | `UpdatedAtUtc`: DateTime        | có    | —                                                                          | Thời điểm cập nhật gần nhất                                     | NgayCapNhat       |
+| `created_by`              | uuid          | `CreatedBy`: Guid               | có    | —                                                                          | Người tạo (từ BaseAuditableEntity)                              | —                 |
+| `updated_by`              | uuid          | `UpdatedBy`: Guid               | có    | —                                                                          | Người cập nhật (từ BaseAuditableEntity)                         | —                 |
+
+### order_installments
+
+`OrderInstallment` · DA: (DotThanhToan — đề xuất) · Sprint 2 · Đợt thanh toán của đơn trả theo đợt; mỗi đợt mở một nhóm buổi liên tiếp của gói (Q-86). UC: UC-SPA-11.
+
+| Cột                    | PostgreSQL    | C#                          | Null  | Ràng buộc                                              | Mô tả                         | DA  |
+| ---------------------- | ------------- | --------------------------- | ----- | ------------------------------------------------------ | ----------------------------- | --- |
+| `id`                   | uuid          | `Id`: Guid                  | không | PK                                                     | Mã đợt                        | —   |
+| `order_id`             | uuid          | `OrderId`: Guid             | không | FK → orders.id; UQ (order_id, sequence_number)         | Đơn chứa đợt                  | —   |
+| `sequence_number`      | integer       | `SequenceNumber`: int       | không | CHECK >= 1                                             | Số thứ tự đợt (1..n)          | —   |
+| `first_session_number` | integer       | `FirstSessionNumber`: int   | không | CHECK 1 <= first_session_number <= last_session_number | Buổi đầu tiên đợt mở khóa     | —   |
+| `last_session_number`  | integer       | `LastSessionNumber`: int    | không | —                                                      | Buổi cuối cùng đợt mở khóa    | —   |
+| `amount`               | numeric(12,0) | `Amount`: decimal           | không | CHECK > 0                                              | Số tiền của đợt (BR-INS-03)   | —   |
+| `status`               | varchar(30)   | `Status`: InstallmentStatus | không | CHECK enum InstallmentStatus                           | Trạng thái đợt                | —   |
+| `paid_at_utc`          | timestamptz   | `PaidAtUtc`: DateTime       | có    | CHECK (status = 'paid') = (paid_at_utc IS NOT NULL)    | Thời điểm đợt được thanh toán | —   |
 
 ### promotion_redemptions
 
@@ -436,7 +493,7 @@ erDiagram
 
 ### appointments
 
-`Appointment` · DA: LichHen · Sprint 1 · Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-15, UC-SPA-16, UC-SPA-17, UC-SPA-19, UC-SPA-20, UC-SPA-21, UC-SPA-22, UC-SPA-23, UC-SPA-25, UC-SPA-26, UC-SPA-27, UC-SPA-28, UC-SPA-32.
+`Appointment` · DA: LichHen · Sprint 1 · Lịch hẹn — bảng trung tâm của thuật toán chống trùng lịch (ADR-0003). UC: UC-SPA-11, UC-SPA-12, UC-SPA-13, UC-SPA-15, UC-SPA-16, UC-SPA-17, UC-SPA-19, UC-SPA-20, UC-SPA-21, UC-SPA-22, UC-SPA-23, UC-SPA-25, UC-SPA-26, UC-SPA-27, UC-SPA-28, UC-SPA-32, UC-SPA-36.
 
 | Cột                      | PostgreSQL  | C#                           | Null  | Ràng buộc                                                                                                                                    | Mô tả                                    | DA                |
 | ------------------------ | ----------- | ---------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------- |
@@ -495,22 +552,22 @@ erDiagram
 
 `Review` · DA: DanhGia · Sprint 2 · Đánh giá dịch vụ hoặc gói. UC: UC-SPA-07, UC-SPA-29, UC-SPA-30, UC-SPA-31.
 
-| Cột                  | PostgreSQL   | C#                       | Null  | Ràng buộc                                                                            | Mô tả                                   | DA             |
-| -------------------- | ------------ | ------------------------ | ----- | ------------------------------------------------------------------------------------ | --------------------------------------- | -------------- |
-| `id`                 | uuid         | `Id`: Guid               | không | PK                                                                                   | Mã đánh giá                             | Id             |
-| `customer_id`        | uuid         | `CustomerId`: Guid       | không | FK → customers.id                                                                    | Khách gửi                               | IdKhachHang    |
-| `spa_service_id`     | uuid         | `SpaServiceId`: Guid     | có    | FK → spa_services.id                                                                 | Dịch vụ được đánh giá                   | IdDichVu       |
-| `service_package_id` | uuid         | `ServicePackageId`: Guid | có    | FK → service_packages.id; CHECK num_nonnulls(spa_service_id, service_package_id) = 1 | Gói được đánh giá                       | IdGoiDichVu    |
-| `comment`            | text         | `Comment`: string        | có    | —                                                                                    | Nội dung nhận xét                       | NoiDungDanhGia |
-| `owner_reply`        | text         | `OwnerReply`: string     | có    | —                                                                                    | Phản hồi của spa                        | PhanHoiTuSpa   |
-| `replied_at_utc`     | timestamptz  | `RepliedAtUtc`: DateTime | có    | —                                                                                    | Thời điểm phản hồi                      | PhanHoiLuc     |
-| `rating`             | integer      | `Rating`: int            | không | CHECK rating BETWEEN 1 AND 5                                                         | Số sao                                  | SoSao          |
-| `image_url`          | varchar(500) | `ImageUrl`: string       | có    | —                                                                                    | Ảnh đính kèm                            | HinhAnh        |
-| `status`             | varchar(30)  | `Status`: ReviewStatus   | không | CHECK enum ReviewStatus                                                              | Trạng thái hiển thị                     | TrangThai      |
-| `created_at_utc`     | timestamptz  | `CreatedAtUtc`: DateTime | không | —                                                                                    | Thời điểm tạo                           | NgayTao        |
-| `updated_at_utc`     | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                                                                                    | Thời điểm cập nhật gần nhất             | NgayCapNhat    |
-| `created_by`         | uuid         | `CreatedBy`: Guid        | có    | —                                                                                    | Người tạo (từ BaseAuditableEntity)      | —              |
-| `updated_by`         | uuid         | `UpdatedBy`: Guid        | có    | —                                                                                    | Người cập nhật (từ BaseAuditableEntity) | —              |
+| Cột                  | PostgreSQL   | C#                       | Null  | Ràng buộc                                                                                                                                | Mô tả                                   | DA             |
+| -------------------- | ------------ | ------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------- |
+| `id`                 | uuid         | `Id`: Guid               | không | PK                                                                                                                                       | Mã đánh giá                             | Id             |
+| `customer_id`        | uuid         | `CustomerId`: Guid       | không | FK → customers.id                                                                                                                        | Khách gửi                               | IdKhachHang    |
+| `spa_service_id`     | uuid         | `SpaServiceId`: Guid     | có    | FK → spa_services.id; UQ (customer_id, spa_service_id) khi khác null                                                                     | Dịch vụ được đánh giá                   | IdDichVu       |
+| `service_package_id` | uuid         | `ServicePackageId`: Guid | có    | FK → service_packages.id; UQ (customer_id, service_package_id) khi khác null; CHECK num_nonnulls(spa_service_id, service_package_id) = 1 | Gói được đánh giá                       | IdGoiDichVu    |
+| `comment`            | text         | `Comment`: string        | có    | —                                                                                                                                        | Nội dung nhận xét                       | NoiDungDanhGia |
+| `owner_reply`        | text         | `OwnerReply`: string     | có    | —                                                                                                                                        | Phản hồi của spa                        | PhanHoiTuSpa   |
+| `replied_at_utc`     | timestamptz  | `RepliedAtUtc`: DateTime | có    | —                                                                                                                                        | Thời điểm phản hồi                      | PhanHoiLuc     |
+| `rating`             | integer      | `Rating`: int            | không | CHECK rating BETWEEN 1 AND 5                                                                                                             | Số sao                                  | SoSao          |
+| `image_url`          | varchar(500) | `ImageUrl`: string       | có    | —                                                                                                                                        | Ảnh đính kèm                            | HinhAnh        |
+| `status`             | varchar(30)  | `Status`: ReviewStatus   | không | CHECK enum ReviewStatus                                                                                                                  | Trạng thái hiển thị                     | TrangThai      |
+| `created_at_utc`     | timestamptz  | `CreatedAtUtc`: DateTime | không | —                                                                                                                                        | Thời điểm tạo                           | NgayTao        |
+| `updated_at_utc`     | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                                                                                                                                        | Thời điểm cập nhật gần nhất             | NgayCapNhat    |
+| `created_by`         | uuid         | `CreatedBy`: Guid        | có    | —                                                                                                                                        | Người tạo (từ BaseAuditableEntity)      | —              |
+| `updated_by`         | uuid         | `UpdatedBy`: Guid        | có    | —                                                                                                                                        | Người cập nhật (từ BaseAuditableEntity) | —              |
 
 ### ai_chat_messages
 
@@ -528,15 +585,18 @@ erDiagram
 
 `Notification` · DA: ThongBao · Sprint 3 · Thông báo gửi đến người dùng. UC: UC-SPA-15, UC-SPA-28, UC-SPA-34.
 
-| Cột              | PostgreSQL   | C#                       | Null  | Ràng buộc                   | Mô tả                           | DA          |
-| ---------------- | ------------ | ------------------------ | ----- | --------------------------- | ------------------------------- | ----------- |
-| `id`             | uuid         | `Id`: Guid               | không | PK                          | Mã thông báo                    | Id          |
-| `user_id`        | uuid         | `UserId`: Guid           | không | FK → users.id               | Người nhận                      | IdNguoiDung |
-| `title`          | varchar(200) | `Title`: string          | không | —                           | Tiêu đề                         | TieuDe      |
-| `body`           | text         | `Body`: string           | không | —                           | Nội dung                        | NoiDung     |
-| `type`           | varchar(30)  | `Type`: NotificationType | không | CHECK enum NotificationType | Nhóm thông báo                  | Loai        |
-| `read_at_utc`    | timestamptz  | `ReadAtUtc`: DateTime    | có    | —                           | Thời điểm đọc (null = chưa đọc) | DocLuc      |
-| `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime | không | —                           | Thời điểm tạo                   | NgayTao     |
+| Cột              | PostgreSQL   | C#                                         | Null  | Ràng buộc                                                                             | Mô tả                                             | DA          |
+| ---------------- | ------------ | ------------------------------------------ | ----- | ------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------- |
+| `id`             | uuid         | `Id`: Guid                                 | không | PK                                                                                    | Mã thông báo                                      | Id          |
+| `user_id`        | uuid         | `UserId`: Guid                             | không | FK → users.id; IDX (user_id, created_at_utc DESC); IDX (user_id) khi read_at_utc null | Người nhận                                        | IdNguoiDung |
+| `title`          | varchar(200) | `Title`: string                            | không | —                                                                                     | Tiêu đề                                           | TieuDe      |
+| `body`           | text         | `Body`: string                             | không | —                                                                                     | Nội dung                                          | NoiDung     |
+| `type`           | varchar(30)  | `Type`: NotificationType                   | không | CHECK enum NotificationType                                                           | Nhóm thông báo                                    | Loai        |
+| `reference_type` | varchar(30)  | `ReferenceType`: NotificationReferenceType | có    | CHECK enum NotificationReferenceType                                                  | Loại đối tượng liên quan (ĐX, UC-SPA-34)          | —           |
+| `reference_id`   | uuid         | `ReferenceId`: Guid                        | có    | CHECK num_nonnulls(reference_type, reference_id) <> 1                                 | Mã đối tượng liên quan, không FK vì đa hình (ĐX)  | —           |
+| `dedup_key`      | varchar(150) | `DedupKey`: string                         | có    | UQ (user_id, dedup_key) khi khác null                                                 | Khóa chống trùng, ví dụ nhắc lịch (ĐX, BR-NTF-06) | —           |
+| `read_at_utc`    | timestamptz  | `ReadAtUtc`: DateTime                      | có    | —                                                                                     | Thời điểm đọc (null = chưa đọc)                   | DocLuc      |
+| `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime                   | không | —                                                                                     | Thời điểm tạo                                     | NgayTao     |
 
 ### otp_codes
 
@@ -567,6 +627,19 @@ erDiagram
 | `revoked_at_utc` | timestamptz  | `RevokedAtUtc`: DateTime | có    | —             | Thu hồi khi đăng xuất, đổi mật khẩu, bị khóa | —   |
 | `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime | không | —             | Thời điểm tạo                                | —   |
 
+### user_external_logins
+
+`UserExternalLogin` · DA: (LienKetDangNhap — đề xuất) · Sprint 1 · Tài khoản Google liên kết với người dùng, đăng nhập bằng Google trên web (Q-84). UC: UC-SPA-02.
+
+| Cột              | PostgreSQL   | C#                                | Null  | Ràng buộc                                                     | Mô tả                                                         | DA  |
+| ---------------- | ------------ | --------------------------------- | ----- | ------------------------------------------------------------- | ------------------------------------------------------------- | --- |
+| `id`             | uuid         | `Id`: Guid                        | không | PK                                                            | Mã                                                            | —   |
+| `user_id`        | uuid         | `UserId`: Guid                    | không | FK → users.id; UQ (user_id, provider)                         | Người dùng được liên kết (mỗi nhà cung cấp một tài khoản)     | —   |
+| `provider`       | varchar(30)  | `Provider`: ExternalLoginProvider | không | CHECK enum ExternalLoginProvider; UQ (provider, provider_key) | Nhà cung cấp đăng nhập                                        | —   |
+| `provider_key`   | varchar(255) | `ProviderKey`: string             | không | —                                                             | Mã tài khoản bất biến của nhà cung cấp (claim sub của Google) | —   |
+| `email`          | citext       | `Email`: string                   | không | —                                                             | Email của tài khoản Google lúc liên kết (chỉ để tham khảo)    | —   |
+| `created_at_utc` | timestamptz  | `CreatedAtUtc`: DateTime          | không | —                                                             | Thời điểm liên kết                                            | —   |
+
 ### spa_profiles
 
 `SpaProfile` · DA: (ThongTinSpa — đề xuất) · Sprint 1 · Thông tin giới thiệu, liên hệ, giờ mở cửa (UC-SPA-08). UC: UC-SPA-08.
@@ -581,26 +654,69 @@ erDiagram
 | `opening_hours` | jsonb        | `OpeningHours`: string (JSON) | có    | —         | Giờ mở cửa theo thứ            | —   |
 | `policies`      | jsonb        | `Policies`: string (JSON)     | có    | —         | Chính sách (giữ chỗ, đổi/hủy…) | —   |
 
+### care_products
+
+`CareProduct` · DA: (SanPhamChamSoc — đề xuất) · Sprint 3 · Danh mục sản phẩm chăm sóc spa dùng trong buổi (UC-SPA-35). UC: UC-SPA-35, UC-SPA-36.
+
+| Cột              | PostgreSQL    | C#                              | Null  | Ràng buộc                      | Mô tả                                            | DA          |
+| ---------------- | ------------- | ------------------------------- | ----- | ------------------------------ | ------------------------------------------------ | ----------- |
+| `id`             | uuid          | `Id`: Guid                      | không | PK                             | Mã sản phẩm chăm sóc                             | —           |
+| `name`           | varchar(150)  | `Name`: string                  | không | UQ (lower(f_unaccent(name)))   | Tên sản phẩm (duy nhất bỏ qua hoa thường và dấu) | —           |
+| `brand`          | varchar(100)  | `Brand`: string                 | có    | —                              | Thương hiệu                                      | —           |
+| `category`       | varchar(30)   | `Category`: CareProductCategory | không | CHECK enum CareProductCategory | Loại sản phẩm                                    | —           |
+| `description`    | varchar(1000) | `Description`: string           | có    | —                              | Mô tả ngắn                                       | —           |
+| `image_url`      | varchar(500)  | `ImageUrl`: string              | có    | —                              | Ảnh đại diện (Cloudinary care-products/{id})     | —           |
+| `is_active`      | boolean       | `IsActive`: bool                | không | DEFAULT true                   | Đang dùng (true) hay ngừng dùng (false)          | —           |
+| `created_at_utc` | timestamptz   | `CreatedAtUtc`: DateTime        | không | —                              | Thời điểm tạo                                    | NgayTao     |
+| `updated_at_utc` | timestamptz   | `UpdatedAtUtc`: DateTime        | có    | —                              | Thời điểm cập nhật gần nhất                      | NgayCapNhat |
+| `created_by`     | uuid          | `CreatedBy`: Guid               | có    | —                              | Người tạo (từ BaseAuditableEntity)               | —           |
+| `updated_by`     | uuid          | `UpdatedBy`: Guid               | có    | —                              | Người cập nhật (từ BaseAuditableEntity)          | —           |
+
+### appointment_products
+
+`AppointmentProduct` · DA: (SanPhamLichHen — đề xuất) · Sprint 3 · Sản phẩm đã dùng trong một buổi chăm sóc, chỉ xem nội bộ KTV & chủ spa (UC-SPA-36). UC: UC-SPA-35, UC-SPA-36.
+
+| Cột               | PostgreSQL   | C#                       | Null  | Ràng buộc                                                                      | Mô tả                                     | DA          |
+| ----------------- | ------------ | ------------------------ | ----- | ------------------------------------------------------------------------------ | ----------------------------------------- | ----------- |
+| `id`              | uuid         | `Id`: Guid               | không | PK                                                                             | Mã dòng sản phẩm của buổi                 | —           |
+| `appointment_id`  | uuid         | `AppointmentId`: Guid    | không | FK → appointments.id (ON DELETE CASCADE); UQ (appointment_id, care_product_id) | Lịch hẹn                                  | —           |
+| `care_product_id` | uuid         | `CareProductId`: Guid    | không | FK → care_products.id (ON DELETE RESTRICT); IDX                                | Sản phẩm trong danh mục                   | —           |
+| `product_name`    | varchar(150) | `ProductName`: string    | không | —                                                                              | Ảnh chụp tên sản phẩm lúc ghi (BR-CPR-04) | —           |
+| `brand`           | varchar(100) | `Brand`: string          | có    | —                                                                              | Ảnh chụp thương hiệu lúc ghi              | —           |
+| `note`            | varchar(255) | `Note`: string           | có    | —                                                                              | Ghi chú ngắn cho buổi                     | —           |
+| `sort_order`      | integer      | `SortOrder`: int         | không | CHECK sort_order >= 1                                                          | Thứ tự sử dụng trong buổi                 | —           |
+| `created_at_utc`  | timestamptz  | `CreatedAtUtc`: DateTime | không | —                                                                              | Thời điểm tạo                             | NgayTao     |
+| `updated_at_utc`  | timestamptz  | `UpdatedAtUtc`: DateTime | có    | —                                                                              | Thời điểm cập nhật gần nhất               | NgayCapNhat |
+| `created_by`      | uuid         | `CreatedBy`: Guid        | có    | —                                                                              | Người tạo (từ BaseAuditableEntity)        | —           |
+| `updated_by`      | uuid         | `UpdatedBy`: Guid        | có    | —                                                                              | Người cập nhật (từ BaseAuditableEntity)   | —           |
+
 ## Enum
 
-| Enum C#                  | Dùng ở                                | Thành viên C# → giá trị lưu (DA)                                                                                                                                                                                                                                                       | Ghi chú                                                           |
-| ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `UserRole`               | users.role                            | `Customer` → `customer` (KhachHang), `Staff` → `staff` (NhanVien), `Owner` → `owner` (ChuSpa)                                                                                                                                                                                          | —                                                                 |
-| `UserStatus`             | users.status                          | `Active` → `active` (HoatDong), `Locked` → `locked` (BiKhoa), `Inactive` → `inactive` (NgungHoatDong)                                                                                                                                                                                  | Locked: chủ spa khóa (UC-SPA-05); Inactive: nhân viên nghỉ việc   |
-| `Gender`                 | users.gender                          | `Male` → `male` (Nam), `Female` → `female` (Nu), `Other` → `other` (Khac)                                                                                                                                                                                                              | —                                                                 |
-| `CatalogStatus`          | spa_services, service_packages.status | `OnSale` → `on_sale` (DangBan), `Discontinued` → `discontinued` (NgungBan)                                                                                                                                                                                                             | —                                                                 |
-| `WorkScheduleStatus`     | work_schedules.status                 | `Active` → `active` (HoatDong), `Cancelled` → `cancelled` (DaHuy)                                                                                                                                                                                                                      | Ca cancelled không dùng để tính giờ trống                         |
-| `DiscountType`           | promotions.discount_type              | `Percentage` → `percentage` (PhanTram), `FixedAmount` → `fixed_amount` (SoTien)                                                                                                                                                                                                        | —                                                                 |
-| `PromotionStatus`        | promotions.status                     | `Active` → `active` (HoatDong), `Stopped` → `stopped` (NgungApDung)                                                                                                                                                                                                                    | —                                                                 |
-| `OrderStatus`            | orders.status                         | `PendingPayment` → `pending_payment` (ChoThanhToan), `Paid` → `paid` (DaThanhToan), `Cancelled` → `cancelled` (DaHuy), `Expired` → `expired` (HetHan)                                                                                                                                  | —                                                                 |
-| `PaymentStatus`          | payments.status                       | `Pending` → `pending` (DangCho), `Succeeded` → `succeeded` (ThanhCong), `Failed` → `failed` (ThatBai), `Expired` → `expired` (HetHan)                                                                                                                                                  | Một đơn có nhiều lần thử, tối đa 1 succeeded                      |
-| `EntitlementStatus`      | service_entitlements.status           | `Available` → `available` (ChuaSuDung), `Booked` → `booked` (DaDatLich), `Used` → `used` (DaSuDung), `Expired` → `expired` (HetHan)                                                                                                                                                    | —                                                                 |
-| `CustomerPackageStatus`  | customer_packages.status              | `Active` → `active` (DangSuDung), `Completed` → `completed` (HoanThanh), `Expired` → `expired` (HetHan), `Cancelled` → `cancelled` (DaHuy)                                                                                                                                             | —                                                                 |
-| `TreatmentPlanStatus`    | treatment_plans.status                | `NotStarted` → `not_started` (ChuaBatDau), `InProgress` → `in_progress` (DangThucHien), `Completed` → `completed` (HoanThanh), `Paused` → `paused` (TamDung), `Cancelled` → `cancelled` (DaHuy)                                                                                        | —                                                                 |
-| `TreatmentSessionStatus` | treatment_sessions.status             | `NotBooked` → `not_booked` (ChuaDat), `Booked` → `booked` (DaDatLich), `Completed` → `completed` (HoanThanh), `Skipped` → `skipped` (BoQua)                                                                                                                                            | —                                                                 |
-| `AppointmentStatus`      | appointments.status                   | `Held` → `held` (GiuCho), `PendingConfirmation` → `pending_confirmation` (ChoXacNhan), `Confirmed` → `confirmed` (DaXacNhan), `Completed` → `completed` (HoanThanh), `Cancelled` → `cancelled` (DaHuy), `NoShow` → `no_show` (KhongDen), `HoldExpired` → `hold_expired` (HetHanGiuCho) | held/pending_confirmation/confirmed chiếm chỗ (ràng buộc EXCLUDE) |
-| `SkinType`               | skin_profiles.skin_type               | `Normal` → `normal` (Thuong), `Dry` → `dry` (Kho), `Oily` → `oily` (Dau), `Combination` → `combination` (HonHop), `Sensitive` → `sensitive` (NhayCam)                                                                                                                                  | —                                                                 |
-| `AllergySeverity`        | customer_allergies.severity           | `Mild` → `mild` (Nhe), `Moderate` → `moderate` (TrungBinh), `Severe` → `severe` (Nang)                                                                                                                                                                                                 | —                                                                 |
-| `ReviewStatus`           | reviews.status                        | `Visible` → `visible` (HienThi), `Hidden` → `hidden` (An)                                                                                                                                                                                                                              | —                                                                 |
-| `NotificationType`       | notifications.type                    | `Appointment` → `appointment` (LichHen), `Payment` → `payment` (ThanhToan), `Treatment` → `treatment` (LieuTrinh), `Promotion` → `promotion` (KhuyenMai), `System` → `system` (HeThong)                                                                                                | —                                                                 |
-| `OtpPurpose`             | otp_codes.purpose                     | `Registration` → `registration`, `PasswordReset` → `password_reset`                                                                                                                                                                                                                    | —                                                                 |
+| Enum C#                           | Dùng ở                                   | Thành viên C# → giá trị lưu (DA)                                                                                                                                                                                                                                                       | Ghi chú                                                           |
+| --------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `UserRole`                        | users.role                               | `Customer` → `customer` (KhachHang), `Staff` → `staff` (NhanVien), `Owner` → `owner` (ChuSpa)                                                                                                                                                                                          | —                                                                 |
+| `UserStatus`                      | users.status                             | `Active` → `active` (HoatDong), `Locked` → `locked` (BiKhoa), `Inactive` → `inactive` (NgungHoatDong)                                                                                                                                                                                  | Locked: chủ spa khóa (UC-SPA-05); Inactive: nhân viên nghỉ việc   |
+| `Gender`                          | users.gender                             | `Male` → `male` (Nam), `Female` → `female` (Nu), `Other` → `other` (Khac)                                                                                                                                                                                                              | —                                                                 |
+| `CatalogStatus`                   | spa_services, service_packages.status    | `OnSale` → `on_sale` (DangBan), `Discontinued` → `discontinued` (NgungBan)                                                                                                                                                                                                             | —                                                                 |
+| `WorkScheduleStatus`              | work_schedules.status                    | `Active` → `active` (HoatDong), `Cancelled` → `cancelled` (DaHuy)                                                                                                                                                                                                                      | Ca cancelled không dùng để tính giờ trống                         |
+| `CertificationVerificationStatus` | staff_certifications.verification_status | `Pending` → `pending` (ChoDuyet), `Verified` → `verified` (DaDuyet), `Rejected` → `rejected` (TuChoi)                                                                                                                                                                                  | Nhân viên thêm/sửa → pending; chủ spa duyệt (BR-STF-14)           |
+| `DiscountType`                    | promotions.discount_type                 | `Percentage` → `percentage` (PhanTram), `FixedAmount` → `fixed_amount` (SoTien)                                                                                                                                                                                                        | —                                                                 |
+| `PromotionStatus`                 | promotions.status                        | `Active` → `active` (HoatDong), `Stopped` → `stopped` (NgungApDung)                                                                                                                                                                                                                    | —                                                                 |
+| `OrderStatus`                     | orders.status                            | `PendingPayment` → `pending_payment` (ChoThanhToan), `PartiallyPaid` → `partially_paid`, `Paid` → `paid` (DaThanhToan), `Cancelled` → `cancelled` (DaHuy), `Expired` → `expired` (HetHan)                                                                                              | partially_paid: đơn trả theo đợt đã trả đợt 1 (Q-86)              |
+| `PaymentPlan`                     | orders.payment_plan                      | `Full` → `full`, `Installment` → `installment`                                                                                                                                                                                                                                         | Trả theo đợt chỉ cho đơn một gói (Q-85)                           |
+| `OrderPaymentMethod`              | orders.payment_method                    | `Vnpay` → `vnpay`, `PayAtSpa` → `pay_at_spa`                                                                                                                                                                                                                                           | Phương thức thanh toán chọn lúc đặt lịch dịch vụ lẻ (BR-BKC-01)   |
+| `InstallmentStatus`               | order_installments.status                | `Pending` → `pending`, `Paid` → `paid`, `Cancelled` → `cancelled`                                                                                                                                                                                                                      | expired chỉ tính khi đọc khi gói hết hạn (BR-INS-07)              |
+| `PaymentStatus`                   | payments.status                          | `Pending` → `pending` (DangCho), `Succeeded` → `succeeded` (ThanhCong), `Failed` → `failed` (ThatBai), `Expired` → `expired` (HetHan)                                                                                                                                                  | Một đơn có nhiều lần thử, tối đa 1 succeeded                      |
+| `EntitlementStatus`               | service_entitlements.status              | `Available` → `available` (ChuaSuDung), `Booked` → `booked` (DaDatLich), `Used` → `used` (DaSuDung), `Expired` → `expired` (HetHan)                                                                                                                                                    | —                                                                 |
+| `CustomerPackageStatus`           | customer_packages.status                 | `Active` → `active` (DangSuDung), `Completed` → `completed` (HoanThanh), `Expired` → `expired` (HetHan), `Cancelled` → `cancelled` (DaHuy)                                                                                                                                             | —                                                                 |
+| `TreatmentPlanStatus`             | treatment_plans.status                   | `NotStarted` → `not_started` (ChuaBatDau), `InProgress` → `in_progress` (DangThucHien), `Completed` → `completed` (HoanThanh), `Paused` → `paused` (TamDung), `Cancelled` → `cancelled` (DaHuy)                                                                                        | —                                                                 |
+| `TreatmentSessionStatus`          | treatment_sessions.status                | `NotBooked` → `not_booked` (ChuaDat), `Booked` → `booked` (DaDatLich), `Completed` → `completed` (HoanThanh), `Skipped` → `skipped` (BoQua)                                                                                                                                            | —                                                                 |
+| `AppointmentStatus`               | appointments.status                      | `Held` → `held` (GiuCho), `PendingConfirmation` → `pending_confirmation` (ChoXacNhan), `Confirmed` → `confirmed` (DaXacNhan), `Completed` → `completed` (HoanThanh), `Cancelled` → `cancelled` (DaHuy), `NoShow` → `no_show` (KhongDen), `HoldExpired` → `hold_expired` (HetHanGiuCho) | held/pending_confirmation/confirmed chiếm chỗ (ràng buộc EXCLUDE) |
+| `SkinType`                        | skin_profiles.skin_type                  | `Normal` → `normal` (Thuong), `Dry` → `dry` (Kho), `Oily` → `oily` (Dau), `Combination` → `combination` (HonHop), `Sensitive` → `sensitive` (NhayCam)                                                                                                                                  | —                                                                 |
+| `AllergySeverity`                 | customer_allergies.severity              | `Mild` → `mild` (Nhe), `Moderate` → `moderate` (TrungBinh), `Severe` → `severe` (Nang)                                                                                                                                                                                                 | —                                                                 |
+| `ReviewStatus`                    | reviews.status                           | `Visible` → `visible` (HienThi), `Hidden` → `hidden` (An)                                                                                                                                                                                                                              | —                                                                 |
+| `NotificationType`                | notifications.type                       | `Appointment` → `appointment` (LichHen), `Payment` → `payment` (ThanhToan), `Treatment` → `treatment` (LieuTrinh), `Promotion` → `promotion` (KhuyenMai), `System` → `system` (HeThong)                                                                                                | —                                                                 |
+| `NotificationReferenceType`       | notifications.reference_type             | `Appointment` → `appointment`, `Order` → `order`, `TreatmentPlan` → `treatment_plan`, `Review` → `review`, `WorkSchedule` → `work_schedule`                                                                                                                                            | Đối tượng thông báo trỏ tới (UC-SPA-34)                           |
+| `OtpPurpose`                      | otp_codes.purpose                        | `Registration` → `registration`, `PasswordReset` → `password_reset`                                                                                                                                                                                                                    | —                                                                 |
+| `ExternalLoginProvider`           | user_external_logins.provider            | `Google` → `google`                                                                                                                                                                                                                                                                    | Đăng nhập bằng Google trên web (Q-84)                             |
+| `CareProductCategory`             | care_products.category                   | `Cleanser` → `cleanser`, `Toner` → `toner`, `Exfoliant` → `exfoliant`, `Serum` → `serum`, `Mask` → `mask`, `Moisturizer` → `moisturizer`, `Sunscreen` → `sunscreen`, `MassageOil` → `massage_oil`, `HairCare` → `hair_care`, `BodyCare` → `body_care`, `Other` → `other`               | Loại sản phẩm chăm sóc (UC-SPA-35)                                |

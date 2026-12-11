@@ -5,6 +5,8 @@
 - **Trạng thái triển khai:** đợt 1 đã triển khai backend 27/10/2026 theo [plan](../superpowers/plans/2026-10-27-uc-spa-10-11-14-orders.md); đợt 2 (UC-SPA-12, 13) đã triển khai backend 01/11/2026 theo [plan](../superpowers/plans/2026-11-01-uc-spa-12-13-orders.md); thử VNPay sandbox thật (ORD-T26) còn chờ khóa sandbox — xem [progress.md](../progress.md)
 - **Đã đặc tả (đợt 1, chỉ backend):** UC-SPA-14 (chủ spa quản lý khuyến mãi), UC-SPA-10 (giỏ hàng), UC-SPA-11 (thanh toán VNPay cho đơn từ giỏ hoặc mua ngay một sản phẩm), job nền hết hạn đơn. Đặt ngay có giữ chỗ đã làm cùng UC-SPA-15 (đợt 2 của [bookings.md](bookings.md), 30/10/2026).
 - **Đợt 2 (chỉ backend, đặc tả và duyệt 01/11/2026):** UC-SPA-12 (danh sách đơn của tôi, hủy đơn chưa thanh toán; thanh toán lại dùng `POST /me/orders/{id}/payments` của UC-SPA-11), UC-SPA-13 (chủ spa tìm, xem, hủy đơn chưa thanh toán). Kèm BR-ORD-04, BR-ORD-11, BR-ORD-12, Q-43…Q-45, migration `AddOrderCancellation`.
+- **Đợt 3 (đặc tả 21/11/2026, triển khai 22/11/2026):** thanh toán gói theo đợt, xem [order-installments.md](order-installments.md) (BR-INS-01…11, Q-85…Q-91).
+- **Đợt 4 (đề xuất 29/11/2026, triển khai 30/11/2026):** thanh toán tại spa (`orders.payment_method = pay_at_spa`, `payment_due_at_utc` null, `payments.provider = cash` với `collected_by_user_id`) cho đặt ngay một dịch vụ lẻ, thu qua `POST /appointments/{id}/collect-payment` (quyền `payment.collect`), hủy đồng bộ lịch–đơn và bảo vệ `order_not_payable` trên endpoint VNPay — xem [bookings.md](bookings.md#bổ-sung-đề-xuất-ngày-29112026--đặt-dịch-vụ-lẻ-trả-tại-spa) (BR-BKC-01…06, Q-97, migration `AddCounterBookingPayment`).
 - **Quyết định đã chốt 27/10/2026:** cổng thanh toán **VNPay** (sandbox, Q-08); Q-19…Q-23 theo mục [Câu hỏi còn mở](#câu-hỏi-còn-mở); đợt này chỉ mua từ giỏ hoặc mua ngay một sản phẩm, chưa giữ chỗ lịch hẹn; đơn quá hạn do **job nền** (hosted service) chuyển sang `expired`.
 
 ## Use case
@@ -330,23 +332,23 @@ Ghi chú so với `data_api.py` (sửa dòng tại chỗ để giữ mã `SPA-AP
 
 ## Cấu hình
 
-| Biến `.env`                   | Khóa cấu hình                     | Mặc định (`appsettings.json`)                          |
-| ----------------------------- | --------------------------------- | ------------------------------------------------------ |
-| `VNPAY_TMN_CODE`              | `Vnpay:TmnCode`                   | — (bắt buộc cho thanh toán)                            |
-| `VNPAY_HASH_SECRET`           | `Vnpay:HashSecret`                | — (bắt buộc, chỉ ở `.env`, không bao giờ ghi log)      |
-| — (`appsettings.json`)        | `Vnpay:PaymentUrl`                | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html`   |
-| — (`appsettings.json`)        | `Vnpay:MinAmount`                 | `5000`                                                 |
-| — (`appsettings.json`)        | `Vnpay:ProcessReturnUrl`          | `false`; `appsettings.Development.json`: `true` (Q-19) |
-| `PAYMENT_PUBLIC_API_BASE_URL` | `Payment:PublicApiBaseUrl`        | — (dev: `https://localhost:7001`)                      |
-| `PAYMENT_WEB_RETURN_URL`      | `Payment:ClientReturnUrls:Web`    | — (dev: `http://localhost:5173/payment/result`)        |
-| `PAYMENT_MOBILE_RETURN_URL`   | `Payment:ClientReturnUrls:Mobile` | — (deep link Expo, đặt khi làm mobile)                 |
-| — (`appsettings.json`)        | `Payment:MaxAttemptsPerOrder`     | `5`                                                    |
-| — (`appsettings.json`)        | `Order:PaymentTimeoutMinutes`     | `15` (Q-03)                                            |
-| — (`appsettings.json`)        | `Cart:MaxItems`                   | `20`                                                   |
-| — (`appsettings.json`)        | `OrderExpiry:Enabled`             | `true` (test tích hợp: `false`)                        |
-| — (`appsettings.json`)        | `OrderExpiry:IntervalSeconds`     | `60`                                                   |
-| — (`appsettings.json`)        | `OrderExpiry:GraceMinutes`        | `5`                                                    |
-| — (`appsettings.json`)        | `OrderExpiry:BatchSize`           | `200`                                                  |
+| Biến `.env`                   | Khóa cấu hình                     | Mặc định (`appsettings.json`)                                                                                                               |
+| ----------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VNPAY_TMN_CODE`              | `Vnpay:TmnCode`                   | — (bắt buộc cho thanh toán)                                                                                                                 |
+| `VNPAY_HASH_SECRET`           | `Vnpay:HashSecret`                | — (bắt buộc, chỉ ở `.env`, không bao giờ ghi log)                                                                                           |
+| — (`appsettings.json`)        | `Vnpay:PaymentUrl`                | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html`                                                                                        |
+| — (`appsettings.json`)        | `Vnpay:MinAmount`                 | `5000`                                                                                                                                      |
+| — (`appsettings.json`)        | `Vnpay:ProcessReturnUrl`          | `false`; `appsettings.Development.json`: `true` (Q-19)                                                                                      |
+| `PAYMENT_PUBLIC_API_BASE_URL` | `Payment:PublicApiBaseUrl`        | — (dev: `https://localhost:7001`)                                                                                                           |
+| `PAYMENT_WEB_RETURN_URL`      | `Payment:ClientReturnUrls:Web`    | — (dev: `http://localhost:5173/payment/result`)                                                                                             |
+| `PAYMENT_MOBILE_RETURN_URL`   | `Payment:ClientReturnUrls:Mobile` | — (deep link màn kết quả: Expo Go `exp://<IP LAN>:8081/--/payment/result`, bản build `nhunguyetspa://payment/result`; `npm run dev` tự đặt) |
+| — (`appsettings.json`)        | `Payment:MaxAttemptsPerOrder`     | `5`                                                                                                                                         |
+| — (`appsettings.json`)        | `Order:PaymentTimeoutMinutes`     | `15` (Q-03)                                                                                                                                 |
+| — (`appsettings.json`)        | `Cart:MaxItems`                   | `20`                                                                                                                                        |
+| — (`appsettings.json`)        | `OrderExpiry:Enabled`             | `true` (test tích hợp: `false`)                                                                                                             |
+| — (`appsettings.json`)        | `OrderExpiry:IntervalSeconds`     | `60`                                                                                                                                        |
+| — (`appsettings.json`)        | `OrderExpiry:GraceMinutes`        | `5`                                                                                                                                         |
+| — (`appsettings.json`)        | `OrderExpiry:BatchSize`           | `200`                                                                                                                                       |
 
 Đợt 2 thêm (không có biến `.env` mới):
 
@@ -437,16 +439,16 @@ Unit test (Application, Domain) dùng NSubstitute và đồng hồ giả; integr
 
 Chưa triển khai lần này. Khi làm, mở rộng spec này và cập nhật [progress.md](../progress.md).
 
-| Mã           | Việc                                                                                                                                            | Ghi chú                                                  | Làm cùng                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
-| ORD-LATER-01 | **(đặc tả ở đợt 2, 01/11/2026)** Danh sách đơn của tôi, hủy đơn chưa thanh toán (`GET /me/orders`, `POST /me/orders/{id}/cancel`, BR-ORD-04)    | Hủy → `cancelled`, lần thanh toán `pending` → `expired`  | UC-SPA-12                   |
-| ORD-LATER-02 | **(đặc tả ở đợt 2, 01/11/2026)** Chủ spa xem, tìm, hủy đơn (`/orders`, quyền `order.manage`)                                                    |                                                          | UC-SPA-13                   |
-| ORD-LATER-07 | Hoàn tiền (khi kết quả thành công đến sau khi đơn đã hủy/đã trả bằng lần khác): trạng thái, API refund VNPay                                    | Hiện chỉ log cảnh báo (RS-21, Q-20)                      | —                           |
-| ORD-LATER-08 | Thông báo cho khách khi chủ spa hủy đơn (BR-NTF)                                                                                                | Ghi `notifications`; chưa gửi mail                       | UC-SPA-34                   |
-| ORD-LATER-03 | **(đã làm 30/10/2026, UC-SPA-15)** Đặt ngay có giữ chỗ: tạo `appointments` `held` cùng đơn, xác nhận khi thanh toán, job giải phóng khi hết hạn | Dùng lại tạo đơn, bộ xử lý kết quả và `OrderExpiryJob`   | UC-SPA-15 luồng 1           |
-| ORD-LATER-04 | Thông báo khi thanh toán thành công / thất bại (BR-NTF-01)                                                                                      | Ghi `notifications` loại `payment`                       | UC-SPA-34                   |
-| ORD-LATER-05 | Đối soát giao dịch VNPay (`querydr`) cho lần thanh toán `pending` khi không nhận được IPN                                                       | Thay cho Q-19 khi tắt xử lý return URL                   | —                           |
-| ORD-LATER-06 | shared-types, api-client, màn hình giỏ, thanh toán, kết quả (SCR-W10/W11/W12, SCR-M19), khuyến mãi (SCR-W35)                                    | Trang kết quả poll `GET /me/orders/{id}` tối đa 10 × 2 s | Đợt FE (web làm 08/11/2026) |
+| Mã           | Việc                                                                                                                                                | Ghi chú                                                  | Làm cùng                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
+| ORD-LATER-01 | **(đặc tả ở đợt 2, 01/11/2026)** Danh sách đơn của tôi, hủy đơn chưa thanh toán (`GET /me/orders`, `POST /me/orders/{id}/cancel`, BR-ORD-04)        | Hủy → `cancelled`, lần thanh toán `pending` → `expired`  | UC-SPA-12                   |
+| ORD-LATER-02 | **(đặc tả ở đợt 2, 01/11/2026)** Chủ spa xem, tìm, hủy đơn (`/orders`, quyền `order.manage`)                                                        |                                                          | UC-SPA-13                   |
+| ORD-LATER-07 | Hoàn tiền (khi kết quả thành công đến sau khi đơn đã hủy/đã trả bằng lần khác): trạng thái, API refund VNPay                                        | Hiện chỉ log cảnh báo (RS-21, Q-20)                      | —                           |
+| ORD-LATER-08 | ~~Thông báo cho khách khi chủ spa hủy đơn (BR-NTF)~~ Đã làm ở UC-SPA-34 (16/11/2026)                                                                | Ghi `notifications`; chưa gửi mail                       | UC-SPA-34                   |
+| ORD-LATER-03 | **(đã làm 30/10/2026, UC-SPA-15)** Đặt ngay có giữ chỗ: tạo `appointments` `held` cùng đơn, xác nhận khi thanh toán, job giải phóng khi hết hạn     | Dùng lại tạo đơn, bộ xử lý kết quả và `OrderExpiryJob`   | UC-SPA-15 luồng 1           |
+| ORD-LATER-04 | ~~Thông báo khi thanh toán thành công / thất bại (BR-NTF-01)~~ Đã làm ở UC-SPA-34 (16/11/2026, chỉ thanh toán thành công; thất bại không báo, Q-80) | Ghi `notifications` loại `payment`                       | UC-SPA-34                   |
+| ORD-LATER-05 | Đối soát giao dịch VNPay (`querydr`) cho lần thanh toán `pending` khi không nhận được IPN                                                           | Thay cho Q-19 khi tắt xử lý return URL                   | —                           |
+| ORD-LATER-06 | shared-types, api-client, màn hình giỏ, thanh toán, kết quả (SCR-W10/W11/W12, SCR-M19), khuyến mãi (SCR-W35)                                        | Trang kết quả poll `GET /me/orders/{id}` tối đa 10 × 2 s | Đợt FE (web làm 08/11/2026) |
 
 ## Giao diện (web) — UC-SPA-10, UC-SPA-11
 
@@ -810,3 +812,272 @@ Nhãn trạng thái dùng lại `orderStatusBadge` (Chờ thanh toán `warning`,
 | ORD-UI-T32 | Hủy: lý do rỗng hoặc > 500 ký tự báo lỗi, không gọi API; hợp lệ gọi `POST /orders/{id}/cancel` với lý do đã cắt khoảng trắng, toast, đóng, danh sách tải lại                                                                       |
 | ORD-UI-T33 | Hủy lỗi `409 order_not_cancellable` hiện thông báo trong hộp thoại và làm mới danh sách; `404 order_not_found` toast và đóng                                                                                                       |
 | ORD-UI-T34 | Route `/owner/orders` render trang thật trong `OwnerLayout`, menu "Đơn hàng"; `/owner/payments` không còn                                                                                                                          |
+
+## Giao diện (mobile): Giỏ hàng & Thanh toán (UC-SPA-10, UC-SPA-11)
+
+Phạm vi: Triển khai giao diện Giỏ hàng, Đặt mua & Thanh toán trực tuyến qua cổng VNPay trên nền tảng React Native / Expo (`apps/mobile`), phục vụ khách hàng (`role = customer`) và hỗ trợ chuyển đổi mượt mà từ khách vãng lai.
+
+### SCR-M19a — Giỏ hàng (UC-SPA-10)
+
+- **Mã và route:** `SCR-M19a` · **Route file:** `app/(customer)/cart.tsx` · **Vai trò:** Khách hàng (`role = customer`, quyền `cart.self`). Khách vãng lai truy cập tự động chuyển hướng sang `/(public)/login?redirect=/(customer)/cart`.
+- **Layout:** Customer Stack (tiêu đề "Giỏ hàng", nút quay lại `ArrowLeft`).
+- **Mẫu bố cục:** Danh sách sản phẩm cuộn dọc (`FlatList`) + Thẻ tóm tắt & nút thanh toán dính ở chân màn hình (`StickyBottomBar`).
+- **Dữ liệu:**
+  - `GET /api/v1/me/cart` (`ordersQueryKeys.cart`) qua `OrdersApi.getCart()`.
+  - Hiển thị danh sách các dòng `CartItem`:
+    - Ảnh sản phẩm (80×80dp, bo góc `radius.small`, fallback `Sparkles` icon trên nền `colors.secondary`).
+    - Nhãn loại sản phẩm: Tag "Dịch vụ" (màu xô thơm hữu cơ `#e6ede8`, chữ xanh `#2e593f`) hoặc "Gói liệu trình" (màu mận nhạt, chữ mận).
+    - Tên sản phẩm (`numberOfLines={2}`, font chữ đậm `colors.text`).
+    - Mức giá hiện tại `currentPrice` (`formatCurrency`, 16px đậm `colors.text`).
+    - Cảnh báo đổi giá: Nếu `priceChanged = true` $\rightarrow$ hiện nhãn nhỏ "Giá đã đổi (lúc thêm: {formatCurrency(unitPrice)})" màu cam đất.
+    - Cảnh báo ngừng bán: Nếu `isAvailable = false` $\rightarrow$ làm mờ dòng (opacity 0.5), gắn badge "Ngừng bán", ghi chú "Sản phẩm không còn mở bán, hãy xóa khỏi giỏ".
+    - Nút xóa sản phẩm: Icon `Trash2` (vùng chạm $\ge 48$dp, `accessibilityLabel="Xóa {name} khỏi giỏ hàng"`). Bấm nút mở hộp thoại xác nhận `Alert.alert` ("Xóa khỏi giỏ hàng?", "Bạn có chắc muốn bỏ {name} khỏi giỏ?").
+- **Thanh tổng tiền dính chân màn hình (`StickyBottomBar`):**
+  - Cột trái: Nhãn "Tạm tính ({số lượng còn bán} mục)", mức giá `totalAmount` (20px, font đậm `colors.primary`). Backend chỉ tính tổng tiền của các sản phẩm còn bán.
+  - Cột phải: Nút "Thanh toán" (`AppButton`, variant `primary`, chiều rộng $\ge 140$dp).
+  - Vô hiệu hóa nút khi: Giỏ hàng rỗng, hoặc tất cả sản phẩm đều ngừng bán (`isAvailable = false`). Nếu giỏ có sản phẩm ngừng bán nhưng vẫn còn sản phẩm hợp lệ, nút vẫn bật và có banner cảnh báo phía trên danh sách.
+- **Biểu tượng Giỏ hàng trên Header (`CartBadgeButton`):**
+  - Tích hợp trên thanh header của màn hình Dịch vụ (`SCR-M02`), Chi tiết dịch vụ (`SCR-M03`), Gói (`SCR-M04`), Chi tiết gói (`SCR-M05`).
+  - Hiển thị icon `ShoppingCart` kèm badge số đỏ/mận nếu `itemCount > 0`. Bấm vào điều hướng tới `/(customer)/cart`. Khách chưa đăng nhập bấm vào chuyển tới `/(public)/login?redirect=/(customer)/cart`.
+- **Nút "Thêm vào giỏ" trên màn hình chi tiết:**
+  - Trên `ServiceDetailScreen` (`SCR-M03`) và `PackageDetailScreen` (`SCR-M05`): Nút phụ "Thêm vào giỏ" (icon `ShoppingCart` hoặc nút outline) bên cạnh nút "Đặt lịch ngay" / "Mua gói".
+  - Thao tác: Gọi mutation `POST /me/cart/items`. Thành công hiển thị thông báo "Đã thêm vào giỏ hàng". Nếu sản phẩm đã có (`409 cart_item_exists`), hiển thị thông báo "Sản phẩm đã có trong giỏ hàng".
+- **Hành động & Mutation:**
+
+| Hành động              | Mutation API                                                   | Làm mới dữ liệu                                     |
+| :--------------------- | :------------------------------------------------------------- | :-------------------------------------------------- |
+| Thêm vào giỏ           | `POST /me/cart/items` `{ spaServiceId? \| servicePackageId? }` | `ordersQueryKeys.cart`                              |
+| Xóa khỏi giỏ           | `DELETE /me/cart/items/{itemId}`                               | Cập nhật `ordersQueryKeys.cart` bằng dữ liệu trả về |
+| Chuyển sang thanh toán | Điều hướng `router.push('/(customer)/checkout?source=cart')`   | —                                                   |
+
+- **Mã lỗi & Cách xử lý:**
+  - `404 cart_item_not_found`: Báo thông báo "Sản phẩm không còn trong giỏ", tự động tải lại giỏ hàng.
+  - `400 cart_full`: Báo thông báo "Giỏ hàng đã đầy (tối đa 20 sản phẩm)".
+  - `409 cart_item_exists`: Báo thông báo "Sản phẩm đã có sẵn trong giỏ hàng".
+  - `401 unauthorized`: Hết phiên đăng nhập $\rightarrow$ chuyển hướng về đăng nhập kèm redirect.
+- **Trạng thái giao diện:**
+  - _Đang tải:_ Danh sách 3 thẻ skeleton mô phỏng đúng cấu trúc dòng giỏ hàng + skeleton khối thanh toán.
+  - _Lỗi mạng/hệ thống:_ `AppNotice` tone error "Không thể tải giỏ hàng" kèm nút `AppTextButton` "Thử lại".
+  - _Giỏ hàng rỗng:_ Icon `ShoppingCart` rỗng lớn mờ, tiêu đề "Giỏ hàng của bạn đang trống", mô tả "Hãy chọn dịch vụ hoặc gói chăm sóc phù hợp cho bản thân", 2 nút CTA `AppButton` "Khám phá dịch vụ" (`/(public)/services`) và "Xem gói liệu trình" (`/(public)/packages`).
+  - _Có dữ liệu:_ Danh sách cuộn mượt mà với pull-to-refresh.
+
+---
+
+### SCR-M19b — Thanh toán trực tuyến (UC-SPA-11)
+
+- **Mã và route:** `SCR-M19b` · **Route file:** `app/(customer)/checkout.tsx` · **Vai trò:** Khách hàng (`role = customer`, quyền `order.self`).
+- **Layout:** Customer Stack (tiêu đề "Xác nhận & Thanh toán", nút quay lại).
+- **Tham số nhận vào (Query Params):**
+  - Chế độ 1 — Chuẩn bị đơn: `?source=cart` hoặc `?source=buy_now&spaServiceId=...` hoặc `?source=buy_now&servicePackageId=...`.
+  - Chế độ 2 — Thanh toán đơn có sẵn: `?orderId=...`.
+  - Tham số không hợp lệ $\rightarrow$ hiển thị thông báo lỗi "Liên kết thanh toán không hợp lệ" kèm nút "Về giỏ hàng".
+- **Mẫu bố cục:** Trang cuộn nội dung (`ScrollView`) gồm các khối thông tin mạch lạc + Chân trang cố định chứa tổng tiền và nút bấm thanh toán.
+- **Nội dung hiển thị:**
+  1. _Khối thời hạn giữ đơn:_
+     - Chế độ chuẩn bị: Hộp thông tin mềm mại (`backgroundColor: colors.surface`, viền mỏng): Icon `Clock` + "Đơn hàng sẽ được giữ chỗ 15 phút để bạn hoàn tất thanh toán."
+     - Chế độ đơn có sẵn (`?orderId=`): Dòng đếm ngược thời gian thanh toán còn lại tính theo `paymentDueAtUtc`. Nếu đã hết hạn $\rightarrow$ báo "Đơn hàng đã hết hạn thanh toán".
+  2. _Khối sản phẩm thanh toán:_
+     - Danh sách tóm tắt các dòng sản phẩm (`OrderPreviewItem`): Tên sản phẩm, nhãn phân loại ("Dịch vụ" / "Gói"), đơn giá, số tiền giảm (nếu có, ví dụ `−50.000 đ`), thành tiền dòng.
+     - Cảnh báo sản phẩm ngừng bán: Nếu `unavailableItems` có phần tử $\rightarrow$ hiển thị cảnh báo `AppNotice` "Các sản phẩm sau không còn mở bán và không được tính vào đơn hàng: {danh sách tên}". Nếu không còn sản phẩm nào khả dụng $\rightarrow$ ẩn nút xác nhận thanh toán, hiện nút "Về giỏ hàng".
+  3. _Khối mã khuyến mãi (chỉ hiện ở chế độ chuẩn bị đơn):_
+     - Ô nhập mã khuyến mãi (`AppInput` tự động in hoa ký tự, cắt khoảng trắng 2 đầu, giới hạn 50 ký tự) kèm nút "Áp dụng".
+     - Khi áp mã thành công: Hiển thị dòng màu xanh lá dịu: "Mã {code}: −{formatCurrency(discountAmount)}" kèm nút text nhỏ "Bỏ mã".
+     - Khi mã không hợp lệ (`promotionError` từ backend): Hiển thị thông báo lỗi trực tiếp màu đỏ dưới ô nhập, các số tiền giữ nguyên không chiết khấu.
+  4. _Khối phương thức thanh toán:_
+     - Thẻ lựa chọn phương thức:
+       - **Cổng thanh toán VNPay (Sandbox)**: Tùy chọn mặc định được kích hoạt, biểu tượng chữ VN kèm huy hiệu "Khuyên dùng" và icon bảo mật `ShieldCheck`.
+       - Các cổng MoMo, ZaloPay, Thẻ quốc tế: Hiển thị mờ (disabled) kèm tag "Sắp có".
+  5. _Khối tổng kết tiền thanh toán:_
+     - Tạm tính (`subtotal`): `formatCurrency(subtotal)`.
+     - Giảm giá khuyến mãi (`discountTotal`): `−{formatCurrency(discountTotal)}` (màu xanh lá/mận nếu > 0).
+     - Tổng thanh toán (`grandTotal`): Font chữ lớn 22px, in đậm `colors.primary`.
+     - Lưu ý: Nếu `0 < grandTotal < 5.000 đ`, cảnh báo "Mức thanh toán tối thiểu qua VNPay là 5.000 đ" và vô hiệu hóa nút thanh toán.
+- **Thanh chân trang dính (`StickyBottomBar`):**
+  - Hiển thị mức giá tổng thanh toán `grandTotal`.
+  - Nút chính: "Thanh toán VNPay" (`AppButton`, icon `ArrowRight`, `minHeight: 48`).
+- **Luồng kích hoạt thanh toán & Điều hướng:**
+  1. Client sinh mã `Idempotency-Key` (chuỗi UUID duy nhất cho phiên chuẩn bị đơn, lưu trong `useRef`; khi người dùng đổi mã khuyến mãi hoặc đổi sản phẩm thì sinh UUID mới).
+  2. Bấm "Thanh toán VNPay":
+     - Nếu ở chế độ chuẩn bị: Gọi `POST /api/v1/me/orders` kèm header `Idempotency-Key` $\rightarrow$ nhận `order.id`.
+     - Sau khi có `orderId` (hoặc ở chế độ đơn có sẵn): Gọi `POST /api/v1/me/orders/{orderId}/payments` với `{ client: "mobile" }` $\rightarrow$ nhận `paymentUrl`.
+  3. _Xử lý mở cổng VNPay trên Mobile:_
+     - Sử dụng `WebBrowser.openAuthSessionAsync(paymentUrl, redirectUrl)` từ `expo-web-browser` (với `redirectUrl` là deep-link scheme của app: `nhunguyetspa://payment/result` hoặc return URL được cấu hình).
+     - Khi khách hàng hoàn tất hoặc hủy thanh toán trên cổng VNPay: Trình duyệt in-app đóng lại $\rightarrow$ app nhận URL kết quả và điều hướng mượt mà sang màn hình Kết quả thanh toán: `/(customer)/payment/result?orderId={orderId}`.
+     - _Ngoại lệ đơn 0 đ:_ Nếu áp mã giảm 100% dẫn đến `grandTotal = 0`, đơn được đánh dấu `paid` ngay tại backend mà không sinh lượt thanh toán cổng $\rightarrow$ chuyển thẳng sang `/(customer)/payment/result?orderId={orderId}`.
+- **Mã lỗi & Cách xử lý:**
+  - `400 cart_empty`: Báo lỗi giỏ trống, chuyển về `/(customer)/cart`.
+  - `400 order_items_unavailable`: Báo tên sản phẩm không còn mở bán, tải lại preview.
+  - `400 promotion_invalid` / `promotion_not_applicable`: Hiện thông báo lỗi trực tiếp dưới ô nhập mã.
+  - `409 order_not_payable`: Báo "Đơn hàng đã hết hạn hoặc không còn chờ thanh toán", tải lại thông tin đơn.
+  - `409 payment_attempts_exceeded`: Báo "Đã vượt quá số lần thử thanh toán cho phép đối với đơn này", vô hiệu hóa nút thanh toán lại.
+  - `503 payment_gateway_unavailable`: Báo "Cổng thanh toán VNPay đang bảo trì hoặc chưa sẵn sàng. Vui lòng thử lại sau.", giữ nguyên đơn hàng và cho phép thử lại.
+
+---
+
+### SCR-M19c — Kết quả thanh toán (UC-SPA-11)
+
+- **Mã và route:** `SCR-M19c` · **Route file:** `app/(customer)/payment/result.tsx` · **Vai trò:** Khách hàng (`role = customer`).
+- **Layout:** Customer Stack (nút "Về trang chủ" hoặc icon đóng `X`).
+- **Tham số nhận vào (Query Params):** `?orderId=...` (hoặc `?error=invalid_payment_result`). Thiếu `orderId` $\rightarrow$ báo lỗi "Không tìm thấy thông tin kết quả giao dịch" + nút "Về trang chủ".
+- **Mẫu bố cục:** Trang nội dung tập trung một cột (Centered card layout) với huy hiệu trạng thái đồ họa lớn.
+- **Cơ chế Polling cập nhật trạng thái (Polling Mechanism):**
+  - Khi mở màn hình, nếu đơn có trạng thái `pending_payment` và lần thanh toán mới nhất đang `pending`: Tiến hành tự động gọi `GET /api/v1/me/orders/{id}` mỗi 2 giây, tối đa 10 lần (20 giây), hiển thị trạng thái "Đang xác nhận giao dịch từ ngân hàng...".
+  - Khi đơn chuyển sang `paid` hoặc `failed`: Lập tức dừng polling và hiển thị giao diện kết quả chính thức.
+  - Nếu hết 10 lần polling vẫn chưa nhận được kết quả cuối cùng: Dừng polling, hiển thị thông báo "Hệ thống đang xử lý giao dịch. Nếu tài khoản của bạn đã bị trừ tiền, dịch vụ sẽ được cập nhật tự động trong ít phút." kèm nút "Kiểm tra lại" (`refetch`) và nút "Về trang chủ".
+- **Trường hợp hiển thị kết quả chi tiết:**
+
+| Trạng thái đơn & lần thanh toán                         | Giao diện hiển thị                                                                                                                                                                                                           | Hành động khả dụng                                                                                                                                                                            |
+| :------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Đã thanh toán (`paid`)**                              | Icon tròn xanh lá `CheckCircle2`, tiêu đề "Thanh toán thành công!", mô tả "Dịch vụ đã được kích hoạt trong tài khoản của bạn.", thẻ tóm tắt (Mã đơn hàng, Tổng thanh toán, Thời gian thanh toán, Danh sách sản phẩm đã mua). | - "Đặt lịch ngay" $\rightarrow$ `/(customer)/bookings`<br/>- "Xem gói của tôi" (nếu có gói) $\rightarrow$ `/(customer)/packages`<br/>- "Tiếp tục khám phá" $\rightarrow$ `/(public)/services` |
+| **Thất bại (`pending_payment`, lần mới nhất `failed`)** | Icon tròn cam/đỏ `XCircle`, tiêu đề "Giao dịch chưa hoàn tất", mô tả "Giao dịch qua VNPay không thành công hoặc bạn đã hủy giao dịch. Đơn hàng được giữ đến {paymentDueAtUtc}."                                              | - "Thanh toán lại" $\rightarrow$ mở lại `/(customer)/checkout?orderId={orderId}` (khi `isPayable = true`)<br/>- "Về giỏ hàng" $\rightarrow$ `/(customer)/cart`                                |
+| **Đơn hết hạn (`expired`)**                             | Icon xám `AlertCircle`, tiêu đề "Đơn hàng đã hết hạn", mô tả "Đơn hàng đã quá thời hạn thanh toán 15 phút."                                                                                                                  | - "Đặt mua lại" $\rightarrow$ `/(customer)/cart`<br/>- "Về trang chủ" $\rightarrow$ `/(customer)/home`                                                                                        |
+| **Đã hủy (`cancelled`)**                                | Icon xám `XCircle`, tiêu đề "Đơn hàng đã bị hủy", mô tả thời gian và lý do hủy nếu có.                                                                                                                                       | - "Về trang chủ" $\rightarrow$ `/(customer)/home`                                                                                                                                             |
+
+- **Trạng thái dữ liệu:**
+  - _Đang tải:_ Skeleton thẻ trạng thái và các dòng thông tin.
+  - _Lỗi truy vấn:_ `AppNotice` lỗi + nút "Thử lại".
+  - _Lỗi chữ ký/tham số (`error=invalid_payment_result`):_ Báo cảnh báo "Không thể xác thực tính toàn vẹn của kết quả giao dịch. Vui lòng kiểm tra lại trạng thái đơn hàng hoặc liên hệ spa hỗ trợ."
+
+---
+
+### Tiếp cận a11y & Touch Target trên Mobile
+
+- Toàn bộ nút bấm, icon thao tác (xóa dòng, thêm giỏ, áp mã, thanh toán) đều có chiều cao/vùng chạm tối thiểu $48\times 48$dp (`hitSlop={8}`).
+- Định dạng tiền tệ thống nhất theo chuẩn tiếng Việt `vi-VN` kèm ký hiệu đ (`formatCurrency`).
+- Mọi trường nhập và nút bấm có thuộc tính `accessibilityLabel`, `accessibilityRole="button"`, trạng thái disabled được khai báo rõ ràng qua `accessibilityState={{ disabled: true }}`.
+
+---
+
+### Bảng kiểm thử giao diện mobile Giỏ hàng & Thanh toán (`ORD-M-UI-T01…T16`)
+
+| Mã               | Tình huống kiểm thử                                            | Kết quả mong đợi                                                                                                                                                                                                        |
+| :--------------- | :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ORD-M-UI-T01** | Khách xem giỏ hàng rỗng (`/cart`)                              | Hiển thị màn hình rỗng với minh họa giỏ trống, lời nhắn thân thiện và 2 nút CTA "Khám phá dịch vụ", "Xem gói liệu trình".                                                                                               |
+| **ORD-M-UI-T02** | Khách xem giỏ hàng có dữ liệu                                  | Hiển thị đúng danh sách sản phẩm với ảnh, tên, loại, đơn giá và tổng tiền tạm tính `totalAmount` ở thanh chân trang dính.                                                                                               |
+| **ORD-M-UI-T03** | Giỏ hàng có sản phẩm đổi giá (`priceChanged = true`)           | Hiển thị dòng cảnh báo nhỏ kèm mức giá cũ lúc thêm vào giỏ; tổng tiền tính theo `currentPrice`.                                                                                                                         |
+| **ORD-M-UI-T04** | Giỏ hàng có sản phẩm ngừng bán (`isAvailable = false`)         | Dòng sản phẩm bị làm mờ, gắn nhãn "Ngừng bán", không cộng vào tổng tạm tính. Nút xóa sản phẩm vẫn hoạt động bình thường.                                                                                                |
+| **ORD-M-UI-T05** | Xóa sản phẩm khỏi giỏ hàng                                     | Bấm icon xóa mở hộp thoại xác nhận. Xác nhận xóa gọi `DELETE /me/cart/items/{id}` thành công, danh sách giỏ và tổng tiền tự động cập nhật.                                                                              |
+| **ORD-M-UI-T06** | Thêm sản phẩm vào giỏ từ màn hình chi tiết dịch vụ/gói         | Bấm "Thêm vào giỏ" gọi `POST /me/cart/items`, hiện thông báo thành công và badge giỏ hàng trên Header tăng lên. Khách vãng lai bấm chuyển sang màn đăng nhập.                                                           |
+| **ORD-M-UI-T07** | Mở trang Checkout với `source=cart`                            | Gọi `POST /me/orders/preview` với `{ source: "cart" }`, hiển thị danh sách dòng hàng, tạm tính và tổng thanh toán.                                                                                                      |
+| **ORD-M-UI-T08** | Mở trang Checkout chế độ mua ngay (`source=buy_now`)           | Gọi preview với đúng `spaServiceId` hoặc `servicePackageId`, hiển thị đúng sản phẩm được chọn mua.                                                                                                                      |
+| **ORD-M-UI-T09** | Áp dụng mã khuyến mãi hợp lệ trên Checkout                     | Nhập mã, bấm "Áp dụng": Gọi lại preview mang `promotionCode`, tự động viết hoa mã, hiển thị dòng giảm giá và cập nhật tổng thanh toán mới.                                                                              |
+| **ORD-M-UI-T10** | Áp dụng mã khuyến mãi không hợp lệ hoặc không đủ điều kiện     | Hiển thị thông báo lỗi `promotionError.message` ngay dưới ô nhập mã; tổng tiền giữ nguyên như không áp mã.                                                                                                              |
+| **ORD-M-UI-T11** | Bấm "Bỏ mã" khuyến mãi                                         | Gọi lại preview không có mã, mức giảm xóa về 0 đ và tổng thanh toán hoàn về giá gốc.                                                                                                                                    |
+| **ORD-M-UI-T12** | Xác nhận thanh toán VNPay                                      | Gọi `POST /me/orders` kèm `Idempotency-Key` (UUID), sau đó gọi `POST /me/orders/{id}/payments` nhận `paymentUrl` và mở qua `WebBrowser.openAuthSessionAsync`. Nút thanh toán hiển thị trạng thái loading chống bấm đúp. |
+| **ORD-M-UI-T13** | Đơn hàng 0 đ (áp mã giảm 100%)                                 | Đơn chuyển trạng thái `paid` ngay lập tức, không mở cổng VNPay mà điều hướng thẳng sang màn hình kết quả thành công `/(customer)/payment/result`.                                                                       |
+| **ORD-M-UI-T14** | Màn hình kết quả khi thanh toán thành công (`status = 'paid'`) | Hiển thị icon thành công `CheckCircle2`, mã đơn hàng, số tiền, ngày giờ thanh toán và các nút điều hướng "Đặt lịch ngay", "Về trang chủ".                                                                               |
+| **ORD-M-UI-T15** | Màn hình kết quả khi đơn đang xử lý (`pending_payment`)        | Kích hoạt polling 2s/lần (tối đa 10 lần). Đơn chuyển `paid` giữa chừng thì dừng polling và hiển thị giao diện thành công. Hết 10 lần vẫn pending thì hiện thông báo chờ xử lý và nút "Kiểm tra lại".                    |
+| **ORD-M-UI-T16** | Màn hình kết quả khi thanh toán thất bại (`failed`)            | Hiển thị thông báo giao dịch thất bại, thời hạn giữ đơn và nút "Thanh toán lại" điều hướng về lại `/checkout?orderId=...`.                                                                                              |
+
+---
+
+## Giao diện Quản lý đơn hàng đã mua trên Mobile (UC-SPA-12)
+
+### SCR-M20a — Danh sách đơn hàng của tôi (My Orders List)
+
+- **Mã và route:** `SCR-M20a` · **Route file:** `app/my-orders/index.tsx` (Route `/my-orders`) · **Vai trò:** Khách hàng (`role = customer`).
+- **Layout:** Standalone Stack thuộc Root Stack (ẩn bottom tabs để mở rộng không gian hiển thị thẻ và bộ lọc, nút back `←` điều hướng về trang Tài khoản `app/(customer)/profile.tsx`).
+- **Nút mở từ:** Menu "Đơn hàng của tôi" trong `CustomerProfileScreen.tsx` (`app/(customer)/profile.tsx`), hoặc từ liên kết xem lại đơn sau thanh toán.
+- **Mẫu bố cục:** Danh sách thẻ cuộn dọc (`FlatList`), bộ lọc trạng thái dạng chip cuộn ngang trên cùng, kéo để làm mới (`RefreshControl`), phân trang tự động khi cuộn xuống cuối danh sách (`onEndReached`).
+- **Thanh lọc trạng thái (Status Filter Chips):**
+  - Mặc định: `Tất cả` (`status = undefined`).
+  - Các chip lọc: `Chờ thanh toán` (`status = 'pending_payment'`), `Đã thanh toán` (`status = 'paid'`), `Đã hủy` (`status = 'cancelled'`), `Hết hạn` (`status = 'expired'`).
+  - Chuyển chip tự động reset về trang 1 và refetch query.
+- **Thẻ đơn hàng (`MyOrderCard`):**
+  - _Dòng đầu:_ Mã đơn hàng (chữ đậm font monospace / brand color, vd: `DH261108UHSGCY`), ngày giờ tạo đơn (định dạng `dd/MM/yyyy HH:mm`), và badge trạng thái `OrderStatusBadge` với tông màu theo chuẩn thiết kế:
+    - `pending_payment`: Tông cảnh báo cam/vàng (`warning`), nhãn `Chờ thanh toán`.
+    - `paid`: Tông xanh lá (`success`), nhãn `Đã thanh toán`.
+    - `cancelled`: Tông đỏ (`danger`), nhãn `Đã hủy`.
+    - `expired`: Tông xám (`neutral`), nhãn `Đã hết hạn`.
+  - _Thân thẻ:_ Tóm tắt danh sách tên sản phẩm trong đơn (`productNames.join(', ')`), số lượng món (`{itemCount} sản phẩm`), tổng giá trị thanh toán cuối cùng (`formatCurrency(grandTotal)`).
+  - _Cảnh báo hạn thanh toán (với đơn `pending_payment`):_ Dòng đếm ngược thời gian thanh toán `paymentDueAtUtc` nếu đơn còn hạn thanh toán (`isPayable = true`).
+  - _Hành động trên thẻ:_
+    - Nút phụ "Chi tiết" $\rightarrow$ điều hướng sang `app/my-orders/[orderId].tsx`. Bấm vào vùng thân thẻ cũng mở chi tiết đơn.
+    - Nếu đơn `pending_payment` và `isPayable = true`: Nút chính "Thanh toán lại" (variant `primary`, gọi `createPayment` mở VNPay) và nút "Hủy đơn" (variant `outline`, mở modal xác nhận hủy).
+    - Nếu đơn `paid`: Nút phụ "Xem dịch vụ/gói đã mua" điều hướng nhanh tới `/(customer)/packages` hoặc đặt lịch.
+- **Trạng thái giao diện:**
+  - _Đang tải (Loading):_ Skeleton thẻ đơn hàng với animation nhẹ (`CartSkeleton` biến thể thẻ đơn).
+  - _Lỗi (Error):_ `AppNotice` hiển thị lỗi kèm nút "Thử lại".
+  - _Rỗng (Empty):_ Biểu tượng hộp đơn hàng trống, tiêu đề "Bạn chưa có đơn hàng nào" (kèm mô tả theo bộ lọc nếu đang lọc trạng thái), nút CTA "Khám phá dịch vụ ngay" điều hướng về `/(public)/services`.
+  - _Khách vãng lai (Guest):_ Nếu chưa đăng nhập, hiển thị thẻ mời đăng nhập thân thiện với 2 nút "Đăng nhập" và "Đăng ký".
+
+---
+
+### SCR-M20b — Chi tiết đơn hàng của tôi (Order Detail)
+
+- **Mã và route:** `SCR-M20b` · **Route file:** `app/my-orders/[orderId].tsx` (Route `/my-orders/:orderId`) · **Vai trò:** Khách hàng (`role = customer`).
+- **Layout:** Standalone Stack (Header có nút back `←` quay về `/my-orders`, tiêu đề "Chi tiết đơn hàng").
+- **Mẫu bố cục:** Trang nội dung cuộn dọc (`ScrollView`), chia thành các khối thẻ thông tin theo chiều dọc, thanh chân trang cố định (`StickyBottomBar`) cho các nút thao tác chính.
+- **Nội dung hiển thị:**
+  1. _Thẻ trạng thái đơn hàng:_
+     - Mã đơn hàng, ngày tạo, huy hiệu trạng thái `OrderStatusBadge`.
+     - Nếu `status = 'pending_payment'`: Hộp cảnh báo đếm ngược hạn thanh toán `paymentDueAtUtc` (15 phút từ lúc tạo).
+     - Nếu `status = 'cancelled'`: Hộp thông tin hủy đơn với thời gian hủy `cancelledAtUtc` và lý do hủy `cancellationReason`.
+     - Nếu đơn hàng có giữ chỗ lịch hẹn (`appointment != null` - từ luồng đặt ngay UC-SPA-15): Khối thông tin lịch hẹn giữ chỗ (Dịch vụ, ngày hẹn, khung giờ, chuyên viên thực hiện) kèm dòng lưu ý: "Lịch hẹn đang được giữ chỗ tạm thời cho đến khi thanh toán hoàn tất."
+  2. _Thẻ danh sách sản phẩm trong đơn (`items`):_
+     - Từng dòng sản phẩm: Tên dịch vụ/gói, phân loại (`Dịch vụ lẻ` hoặc `Gói liệu trình`), đơn giá gốc `unitPrice`, số tiền giảm giá theo dòng `discountAmount`, thành tiền `lineTotal`.
+  3. _Thẻ tổng kết thanh toán:_
+     - Tạm tính (`subtotal`).
+     - Giảm giá khuyến mãi (`discountTotal` - hiển thị mã code nếu có, vd: `-50.000 đ (Mã: TRIAN2026)`).
+     - Tổng thanh toán (`grandTotal`).
+  4. _Thẻ lịch sử giao dịch thanh toán (`payments`):_
+     - Danh sách các lượt thử thanh toán qua VNPay: Phương thức thanh toán (VNPay), số tiền, thời gian giao dịch, trạng thái lượt thanh toán (`succeeded` - xanh lá, `pending` - vàng, `failed` - đỏ, `expired` - xám).
+- **Thanh hành động chân trang (`StickyBottomBar`):**
+  - Khi `isPayable = true`: Nút "Thanh toán lại" (kích hoạt mở cổng VNPay qua `openAuthSessionAsync`) và nút "Hủy đơn hàng" (mở modal hủy đơn).
+  - Khi đơn `paid`: Nút "Đặt lịch ngay" hoặc "Xem gói đã mua".
+  - Khi đơn `cancelled` hoặc `expired`: Nút "Đặt mua lại" (điều hướng sang giỏ hàng hoặc catalog).
+
+---
+
+### Modal hủy đơn hàng (`CancelOrderModal`)
+
+- **Bố cục:** Bottom Sheet / Modal phủ trung tâm.
+- **Tiêu đề:** "Hủy đơn hàng {code}".
+- **Cảnh báo rõ ràng:** "Lưu ý: Hủy đơn hàng sẽ hủy toàn bộ các sản phẩm và giải phóng lịch hẹn giữ chỗ (nếu có). Thao tác này không thể hoàn tác."
+- **Ô nhập lý do:** Ô nhập text có gợi ý placeholder, đếm số ký tự (1 – 500 ký tự theo quy định BR-ORD-04 / Q-43).
+- **Các chip lý do nhanh:** Khách có thể bấm chọn nhanh các lý do phổ biến:
+  - _"Đổi ý không mua nữa"_
+  - _"Muốn thay đổi sản phẩm / gói dịch vụ"_
+  - _"Chọn nhầm thông tin hoặc phương thức thanh toán"_
+  - _"Bận đột xuất, không thể đến theo lịch hẹn"_
+- **Hành động:** Nút "Xác nhận hủy" (màu đỏ / danger, gọi `POST /me/orders/{id}/cancel`, hiển thị spinner loading khi đang gửi) và nút "Quay lại" (đóng modal).
+
+---
+
+### Quy trình thanh toán lại trên Mobile (Repayment Flow)
+
+1. Khách bấm "Thanh toán lại" tại thẻ đơn hàng hoặc màn hình chi tiết đơn (`isPayable = true`).
+2. Client gọi `POST /me/orders/{id}/payments` với body `{ client: "mobile" }`.
+3. Hệ thống trả về `paymentUrl` kèm chữ ký hợp lệ của VNPay sandbox.
+4. Client mở phiên trình duyệt `WebBrowser.openAuthSessionAsync(paymentUrl, deepLink)` (tương tự như màn hình Checkout UC-SPA-11).
+5. Khi khách hoàn tất thanh toán hoặc hủy trên cổng VNPay, cổng điều hướng về deep link `app/payment/result.tsx?orderId=...`.
+6. Client đóng phiên duyệt web và chuyển sang màn hình kết quả thanh toán `SCR-M19c`.
+
+---
+
+### Xử lý lỗi API (Error Codes Handling)
+
+| Mã lỗi                      | Ngữ cảnh phát sinh                                  | Cách xử lý trên giao diện Mobile                                                                                                                        |
+| :-------------------------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `order_not_found`           | Đơn hàng không tồn tại hoặc không thuộc khách       | Hiển thị `AppNotice` thông báo "Không tìm thấy đơn hàng" kèm nút "Về danh sách đơn".                                                                    |
+| `order_not_cancellable`     | Đơn đã được thanh toán, hết hạn hoặc đã hủy         | Toast thông báo "Đơn hàng này không còn ở trạng thái chờ thanh toán để hủy." và tự động làm mới lại chi tiết đơn hàng (`invalidateQueries`).            |
+| `order_payment_in_progress` | Vừa tạo lượt thanh toán chưa quá thời gian cho phép | Toast thông báo "Giao dịch thanh toán đang được xử lý. Vui lòng kiểm tra lại sau ít phút hoặc không hủy đơn lúc này."                                   |
+| `validation_error`          | Lý do hủy bị trống hoặc dài quá 500 ký tự           | Hiển thị thông báo lỗi ngay dưới ô nhập lý do hủy: "Vui lòng nhập lý do hủy (1 – 500 ký tự)."                                                           |
+| `payment_attempts_exceeded` | Đã vượt quá 5 lần thử thanh toán cho đơn này        | Vô hiệu hóa nút thanh toán lại, hiển thị thông báo "Đã vượt quá số lần thử thanh toán cho phép đối với đơn này. Vui lòng tạo đơn mới hoặc liên hệ spa." |
+| `order_expired`             | Đơn hàng đã quá hạn thanh toán 15 phút              | Cập nhật badge sang "Hết hạn", ẩn nút thanh toán lại và hiển thị nút "Đặt mua lại".                                                                     |
+
+---
+
+### Bảng kiểm thử giao diện mobile Quản lý đơn hàng (`ORD-M-UI-T17…T25`)
+
+| Mã               | Tình huống kiểm thử                                    | Kết quả mong đợi                                                                                                                                                                        |
+| :--------------- | :----------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ORD-M-UI-T17** | Khách xem danh sách đơn hàng rỗng (`/my-orders`)       | Hiển thị trạng thái rỗng thân thiện, thông báo chưa có đơn hàng nào kèm nút CTA "Khám phá dịch vụ ngay" điều hướng về `/services`.                                                      |
+| **ORD-M-UI-T18** | Khách xem danh sách đơn hàng có dữ liệu                | Hiển thị danh sách thẻ `MyOrderCard` theo thứ tự mới nhất trước, hiển thị đúng mã đơn, ngày tạo, badge trạng thái và tổng tiền định dạng tiền tệ `vi-VN`.                               |
+| **ORD-M-UI-T19** | Lọc đơn hàng theo chip trạng thái                      | Chọn chip "Chờ thanh toán", "Đã thanh toán", "Đã hủy", "Hết hạn" gửi đúng param `status` lên server và hiển thị đúng các đơn hàng tương ứng. Bấm "Tất cả" trả về danh sách đầy đủ.      |
+| **ORD-M-UI-T20** | Thao tác hủy đơn hàng chưa thanh toán thành công       | Bấm "Hủy đơn" mở `CancelOrderModal`. Chọn chip lý do gợi ý hoặc gõ lý do, bấm "Xác nhận hủy" gọi `POST /me/orders/{id}/cancel`. Đơn chuyển sang `cancelled`, badge cập nhật thành công. |
+| **ORD-M-UI-T21** | Validate lý do hủy đơn hàng                            | Bỏ trống lý do hoặc nhập toàn khoảng trắng $\rightarrow$ nút "Xác nhận hủy" bị vô hiệu hóa hoặc báo lỗi "Vui lòng nhập lý do hủy".                                                      |
+| **ORD-M-UI-T22** | Thao tác thanh toán lại đơn hàng (`isPayable = true`)  | Bấm "Thanh toán lại" gọi `POST /me/orders/{id}/payments`, nhận URL và mở cổng VNPay qua `openAuthSessionAsync`. Nút hiển thị trạng thái đang xử lý.                                     |
+| **ORD-M-UI-T23** | Xem màn hình chi tiết đơn hàng (`/my-orders/:orderId`) | Hiển thị đầy đủ thông tin: Mã đơn, badge trạng thái, danh sách từng sản phẩm, dòng tạm tính, giảm giá khuyến mãi, tổng tiền, lịch sử các lần thử thanh toán qua VNPay.                  |
+| **ORD-M-UI-T24** | Đơn hàng đặt ngay có lịch hẹn giữ chỗ                  | Trong chi tiết đơn hiển thị khối thông tin lịch hẹn giữ chỗ (ngày, giờ, chuyên viên) và thông điệp giữ chỗ tạm thời.                                                                    |
+| **ORD-M-UI-T25** | Khách vãng lai truy cập `/my-orders`                   | Hiển thị màn hình nhắc đăng nhập thành viên với 2 nút CTA "Đăng nhập" và "Đăng ký", không bị crash hay hiển thị màn hình trắng.                                                         |

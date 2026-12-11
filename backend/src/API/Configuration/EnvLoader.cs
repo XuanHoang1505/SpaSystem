@@ -16,6 +16,7 @@ public static class EnvLoader
             ["PAYMENT_WEB_RETURN_URL"] = "Payment:ClientReturnUrls:Web",
             ["PAYMENT_MOBILE_RETURN_URL"] = "Payment:ClientReturnUrls:Mobile",
             ["GEMINI_API_KEY"] = "Ai:ApiKey",
+            ["GOOGLE_CLIENT_ID"] = "GoogleSignIn:ClientId",
         };
 
     private static readonly IReadOnlyDictionary<string, string> JwtKeyAliases =
@@ -51,6 +52,18 @@ public static class EnvLoader
         {
             ["TMN_CODE"] = "TmnCode",
             ["HASH_SECRET"] = "HashSecret",
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> SmsKeyAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ENABLED"] = "Enabled",
+            ["PROVIDER"] = "Provider",
+            ["TIMEOUT_SECONDS"] = "TimeoutSeconds",
+            ["INFINIREACH_BASE_URL"] = "InfiniReach:BaseUrl",
+            ["INFINIREACH_API_KEY"] = "InfiniReach:ApiKey",
+            ["INFINIREACH_FROM_NUMBER"] = "InfiniReach:FromNumber",
+            ["INFINIREACH_CHANNEL"] = "InfiniReach:Channel",
         };
 
     private static readonly IReadOnlyDictionary<string, string> NoAliases = new Dictionary<string, string>();
@@ -107,6 +120,7 @@ public static class EnvLoader
         if (TryResolvePrefixedKey(envKey, "SEED_", "Seed", NoAliases, out var seedKey)) return seedKey;
         if (TryResolvePrefixedKey(envKey, "CLOUDINARY_", "Cloudinary", CloudinaryKeyAliases, out var cloudinaryKey)) return cloudinaryKey;
         if (TryResolvePrefixedKey(envKey, "VNPAY_", "Vnpay", VnpayKeyAliases, out var vnpayKey)) return vnpayKey;
+        if (TryResolvePrefixedKey(envKey, "SMS_", "Sms", SmsKeyAliases, out var smsKey)) return smsKey;
         return null;
     }
 

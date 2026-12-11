@@ -403,12 +403,12 @@ Unit test thuật toán là hàm thuần (đầu vào: ca, lịch đã chiếm, 
 | BKG-LATER-06 | **(đợt 3 đã làm)** Phần còn lại của UC-SPA-16: `GET /me/appointments` (danh sách), đổi, hủy lịch của tôi (BR-BKG-07, Q-04)                                                                                                                                                                                                                                           | UC-SPA-16                      |
 | BKG-LATER-08 | Giới hạn số lần khách đổi một lịch (cần cột đếm hoặc bảng lịch sử thay đổi lịch hẹn); hiện không giới hạn trong hạn 24 giờ                                                                                                                                                                                                                                           | Khi chủ spa yêu cầu            |
 | BKG-LATER-09 | Khách hủy lịch `held` cùng đơn chờ thanh toán (Q-41)                                                                                                                                                                                                                                                                                                                 | UC-SPA-12                      |
-| BKG-LATER-10 | Thông báo cho chủ spa/nhân viên khi khách đổi hoặc hủy lịch                                                                                                                                                                                                                                                                                                          | UC-SPA-34                      |
+| BKG-LATER-10 | ~~Thông báo cho chủ spa/nhân viên khi khách đổi hoặc hủy lịch~~ Đã làm ở UC-SPA-34 (16/11/2026) | UC-SPA-34                      |
 | BKG-LATER-07 | Khóa dòng ca khi khách đặt lịch song song với chủ spa sửa/hủy ca (như BKG-LATER-04)                                                                                                                                                                                                                                                                                  | STF-LATER-04                   |
 | BKG-LATER-01 | **(đợt 2 làm)** Hai luồng khách đặt lịch (`book-now` giữ chỗ + đơn, đặt từ quyền/buổi) và lọc giờ trống theo buổi gói                                                                                                                                                                                                                                                | UC-SPA-15 đợt 2, UC-SPA-11, 18 |
 | BKG-LATER-05 | **(đợt 2 làm)** Đặt lịch với "nhân viên bất kỳ": `staffMemberId` tùy chọn, server tự phân công trong giao dịch (cùng thứ tự khóa), mặc định người ít lịch nhất trong ngày (Q-26). Giao diện: chọn giờ trước, client gộp khung giờ của mọi nhân viên từ `GET /availability`                                                                                           | UC-SPA-15 đợt 2                |
 | BKG-LATER-02 | **(đợt 2 làm: lịch `held` của đơn hết hạn)** Job nền chuyển `held` quá hạn → `hold_expired` (A10), mở rộng `OrderExpiryJob`; hiện xử lý lười (BR-BKG-11)                                                                                                                                                                                                             | UC-SPA-15 đợt 2 (ORD-LATER-03) |
-| BKG-LATER-03 | Thông báo cho khách khi chủ spa đổi giờ, đổi nhân viên, hủy, xác nhận (BR-NTF-01)                                                                                                                                                                                                                                                                                    | UC-SPA-34                      |
+| BKG-LATER-03 | ~~Thông báo cho khách khi chủ spa đổi giờ, đổi nhân viên, hủy, xác nhận (BR-NTF-01)~~ Đã làm ở UC-SPA-34 (16/11/2026) | UC-SPA-34                      |
 | BKG-LATER-04 | **(đợt 2 làm phần thứ tự khóa; khóa ca → BKG-LATER-07)** Khóa dòng ca khi sửa/hủy ca song song với ghi lịch vào ca (STF-LATER-04). Đặt lịch của khách phải lấy cùng thứ tự khóa như UC-SPA-17: lịch hẹn → nhân viên `LockForBookingAsync` (tránh deadlock giữa hai lần kiểm tra `EXCLUDE`) → khách `LockCustomerForBookingAsync` (BR-BKG-04 không có ràng buộc CSDL) | UC-SPA-15 đợt 2                |
 
 ## Giao diện (web): UC-SPA-15, UC-SPA-16
@@ -699,3 +699,305 @@ Lịch `held`, `hold_expired`, `completed`, `cancelled`, `no_show` không có n�
 | BKG-UI-T33 | Kéo thả (bằng bàn phím trong test): thả mở hộp xác nhận nêu giờ/nhân viên cũ và mới; xác nhận gửi `reschedule { date, startTime }` hoặc `assign-staff { staffMemberId }`; "Quay lại" không gọi API; lỗi `slot_unavailable`, `staff_not_on_shift`, `appointment_in_past` hiện toast thông điệp backend, thẻ ở chỗ cũ, lịch ngày được tải lại |
 | BKG-UI-T34 | Nhãn `no_show` hiện "Không đến" ở lịch hẹn của chủ spa, lịch hẹn của tôi và lịch sử sử dụng dịch vụ                                                                                                                                                                                                                                         |
 | BKG-UI-T31 | Route `/owner/bookings` yêu cầu chủ spa (khách và nhân viên → `/forbidden`), không còn `PlaceholderPage`, mục "Lịch hẹn" trong sidebar được đánh dấu                                                                                                                                                                                        |
+
+## Giao diện (mobile): UC-SPA-15, UC-SPA-16
+
+### Ánh xạ màn hình & Route (Expo Router)
+
+> **Quy tắc điều hướng Mobile:** Các màn hình luồng đặt lịch có thanh công cụ cố định ở đáy (`/booking/new`, `/booking/success`) được đặt làm **Standalone Stack Screen** ở Root Stack (`app/booking/new.tsx`, `app/booking/success.tsx`, đăng ký trong `app/_layout.tsx` với `headerShown: false`) tương tự `/cart` và `/checkout` để không bị đè bởi thanh Bottom Tab Bar của `(customer)`. Trong khi đó, danh sách và chi tiết lịch hẹn nằm trong tab **Lịch hẹn** (`app/(customer)/bookings/index.tsx` và `app/(customer)/bookings/[bookingId].tsx`).
+
+| Mã màn hình | Route Expo Router | File route | UC | Vai trò |
+| :--- | :--- | :--- | :--- | :--- |
+| **SCR-M18** | `/booking/new` | `apps/mobile/app/booking/new.tsx` | UC-SPA-15 | `customer` |
+| **SCR-M18b** | `/booking/success` | `apps/mobile/app/booking/success.tsx` | UC-SPA-15 | `customer` |
+| **SCR-M11** | `/(customer)/bookings` | `apps/mobile/app/(customer)/bookings/index.tsx` | UC-SPA-16 | `customer` |
+| **SCR-M12** | `/booking/[bookingId]` | `apps/mobile/app/booking/[bookingId].tsx` | UC-SPA-16 | `customer` |
+| **SCR-M02 / M03** *(cập nhật)* | `/(public)/services`, `/(public)/services/[serviceId]` | `ServiceDetailScreen.tsx`, `ServicesListScreen.tsx` | UC-SPA-15 | `guest`, `customer` |
+| **SCR-M19c** *(cập nhật)* | `/payment/result?orderId=` | `PaymentResultScreen.tsx` | UC-SPA-11, 15 | `customer` |
+
+---
+
+### SCR-M18 — Đặt lịch hẹn (`/booking/new`) — UC-SPA-15
+
+- **Route & Tham số truy vấn (`useLocalSearchParams`):**
+  - **Luồng 1 — Đặt ngay & Thanh toán (`book_now`):** `?serviceId=<guid>` (tùy chọn kèm `&date=yyyy-MM-dd&startTime=HH:mm&staffMemberId=<guid>`).
+  - **Luồng 2a — Dùng quyền dịch vụ lẻ đã mua (`entitlement`):** `?serviceEntitlementId=<guid>`.
+  - **Luồng 2b — Dùng buổi trong gói liệu trình (`session`):** `?treatmentSessionId=<guid>&treatmentPlanId=<guid>` (nếu thiếu `treatmentPlanId`, tự dò trong `GET /me/treatments`).
+  - **Tham số không hợp lệ** (không có nguồn nào, có từ 2 nguồn trở lên, hoặc giá trị không phải GUID hợp lệ): hiển thị `AppNotice` lỗi `"Không xác định được dịch vụ hoặc quyền sử dụng cần đặt lịch."` kèm nút `"Khám phá dịch vụ"` (`/(public)/services`).
+- **Bảo vệ route:**
+  - Chưa đăng nhập (`status !== 'authenticated'`): chuyển hướng `/(public)/login?redirect=<encoded_current_url>`.
+  - Đã đăng nhập nhưng `user.role !== 'customer'` (`staff` hoặc `owner`): chuyển hướng `/forbidden`.
+- **Dữ liệu nguồn (`useBookingSource`):**
+  - **Luồng 1 (`serviceId`):** `GET /api/v1/services/{serviceId}` (`CatalogApi.getService`). Nếu dịch vụ có `status === 'discontinued'`, hiển thị `AppNotice` cảnh báo `"Dịch vụ này hiện tạm ngừng nhận đặt lịch mới."` và khóa toàn bộ bước chọn giờ/xác nhận.
+  - **Luồng 2a (`serviceEntitlementId`):** `GET /api/v1/me/purchases/services/{serviceEntitlementId}` (`PurchasesApi.getService`). Nếu `!canBook` (`status !== 'available'`), hiển thị `AppNotice` nêu rõ lý do (đã đặt lịch / đã sử dụng / đã hết hạn); nếu `appointment` khác `null`, hiện nút `"Xem lịch hẹn đã đặt"` → `/(customer)/bookings/${appointment.id}`.
+  - **Luồng 2b (`treatmentSessionId`):** `GET /api/v1/me/treatments/{treatmentPlanId}` (hoặc tìm trong `GET /api/v1/me/treatments`) để lấy thông tin gói và buổi `MyTreatmentSession`. Nếu `!session.canBook`, hiển thị `AppNotice` với thông điệp từ `session.reason` (hoặc mô tả trạng thái buổi) và khóa nút đặt lịch; nếu `session.earliestDate` có giá trị, tự động khởi tạo ngày chọn đầu tiên là `max(todayVn, session.earliestDate)`.
+- **Bố cục màn hình (Standalone Stack Screen, `AppScreen scroll={false}`):**
+  1. **Header cố định trên cùng:** Nút quay lại (`ArrowLeft`, vùng chạm $\ge 48 \times 48\text{dp}$), tiêu đề `"Đặt lịch hẹn"`, phụ đề nhỏ phân biệt luồng (`"Đặt trực tiếp & thanh toán"` hoặc `"Sử dụng gói / dịch vụ đã mua"`).
+  2. **Vùng cuộn (`ScrollView`) gồm các khối theo thứ tự:**
+     - **Thẻ Nguồn đặt lịch (`BookingSourceCard`):**
+       - Luồng 1: Ảnh thu nhỏ dịch vụ (hoặc icon `Sparkles`), tên dịch vụ, thời lượng (`formatDuration(durationMinutes)`), giá niêm yết (`formatCurrency(price)`).
+       - Luồng 2a: Nhãn `"DỊCH VỤ ĐÃ MUA"`, tên dịch vụ, thời lượng, mã đơn gốc (`order.code`), hạn sử dụng (`expiresAtUtc ? formatLocalDate(...) : 'Không giới hạn'`), huy hiệu `"0 ₫ hôm nay"`.
+       - Luồng 2b: Nhãn `"BUỔI LIỆU TRÌNH"`, tên gói (`packageName`), dòng `"Buổi {sequenceNumber}/{totalSessions}: {serviceName}"`, thời lượng, nhân viên phụ trách gợi ý (`primaryStaff?.fullName`), ghi chú khoảng cách ngày tối thiểu nếu có `earliestDate`, huy hiệu `"0 ₫ hôm nay"`.
+     - **Bước 1 — Chọn ngày, giờ và kỹ thuật viên (`DateStripPicker` + `StaffSlotPicker`):**
+       - **Chọn ngày (`DateStripPicker`):** Thanh cuộn ngang hiển thị dải ngày từ `minDate` (`todayVn` theo múi giờ `Asia/Ho_Chi_Minh`, hoặc `earliestDate` nếu lớn hơn `todayVn`) đến `todayVn + 60 ngày` (`BR-BKG-01`). Đổi ngày sẽ xóa khung giờ đã chọn và gọi lại `GET /api/v1/availability`.
+       - **Chọn khung giờ chia Sáng / Chiều (`StaffSlotPicker` — đồng bộ logic với Web):**
+         - Hợp nhất các mốc `startTime` (`anyStaffTimes`) và ẩn các giờ đã qua nếu là ngày hôm nay (`hideElapsedTimes`).
+         - Chia khung giờ thành 2 buổi: **SÁNG** (`time < '12:00'`, kèm icon `Sunrise`) và **CHIỀU** (`time >= '12:00'`, kèm icon `Sunset`), hiển thị dạng lưới 4 cột.
+         - Khi chưa chọn giờ: hiển thị hộp nhắc nét đứt `"Vui lòng chọn một khung giờ phía trên để xem các kỹ thuật viên sẵn sàng phục vụ."`
+         - Khi đã chọn một khung giờ `chosen`: hiển thị khu vực **`"Kỹ thuật viên rảnh lúc {chosen}"`** (kèm icon `UserRound`) gồm:
+           - Nút **`"Kỹ thuật viên bất kỳ"`** (kèm icon `Sparkles`, mặc định được chọn khi vừa bấm giờ — `staffMemberId = undefined`).
+           - Danh sách các kỹ thuật viên thực sự rảnh tại khung giờ `chosen` (`member.slots.some(s => s.startTime === chosen)`), kèm nhãn `"Phụ trách"` nếu trùng `primaryStaffId` hoặc ghi chú `"Đang là kỹ thuật viên của lịch này"` khi đổi giờ hẹn.
+     - **Bước 2 — Ghi chú cho kỹ thuật viên (`note`):**
+       - Hàng chip gợi ý nhanh (`+ Da nhạy cảm, tránh lực mạnh`, `+ Tránh tinh dầu mùi nồng`, `+ Cần soi da trước buổi hẹn`, `+ Có thể đến trễ 5–10 phút`) + ô `TextInput` đa dòng tùy chọn (tối đa 500 ký tự, bộ đếm `{note.length}/500`).
+       - *(Mã khuyến mãi không đặt ở trang chọn lịch mà đặt ở bước **Xác nhận & Thanh toán (`/checkout`)** để khách xem trực tiếp số tiền được giảm qua `useOrderPreview`).*
+     - **Thẻ Tóm tắt lịch hẹn (`BookingSummaryCard`):**
+       - Hiển thị: Dịch vụ/Buổi, Ngày hẹn (`formatLocalDate(date)`), Khung giờ (`HH:mm – HH:mm` hoặc `"Chưa chọn khung giờ"`), Kỹ thuật viên (`fullName` hoặc `"Kỹ thuật viên bất kỳ"`), Giá tạm tính (`formatCurrency(service.price)` ở Luồng 1; `"0 ₫ (Đã thanh toán)"` ở Luồng 2).
+  3. **Thanh công cụ cố định ở đáy (`stickyBottomBar`):**
+     - Bên trái: Tóm tắt giờ chọn (`{startTime} · {dd/MM}`) + số tiền (`formatCurrency(price)` hoặc `"0 ₫"`).
+     - Bên phải: Nút chính (`AppButton`):
+       - Luồng 1: **`"Tiếp tục thanh toán"`** → chuyển sang `/checkout?source=buy_now&spaServiceId=...&bookingDate=...&bookingStartTime=...&bookingStaffId=...&bookingNote=...` (tại `/checkout`, khách có thể áp mã giảm giá qua `PromotionInputCard`, xem tổng tiền sau giảm và bấm **"Thanh toán VNPay"** để gọi `POST /api/v1/me/appointments/book-now` kèm `Idempotency-Key`).
+       - Luồng 2: **`"Xác nhận đặt lịch"`** → gọi `POST /api/v1/me/appointments` và chuyển tới `/booking/success?appointmentId=`.
+
+- **Hành động & Luồng xử lý khi bấm xác nhận:**
+  - **Luồng 1 (`POST /api/v1/me/appointments/book-now`):**
+    - Quản lý `Idempotency-Key` (`BR-ORD-08`): sinh UUID v4 lưu trong `ref` cho tổ hợp `(spaServiceId, date, startTime, staffMemberId ?? '', promotionCode ?? '', note ?? '')`. Nếu thử lại khi lỗi mạng trên cùng tổ hợp thì giữ nguyên key; nếu khách đổi bất kỳ trường nào trong tổ hợp trên thì sinh key mới.
+    - Gọi `AppointmentsApi.bookNow(body, idempotencyKey)`.
+    - Khi thành công (`BookNowResult`):
+      - Làm mới cache: `appointmentsQueryKeys.all`, `ordersQueryKeys.all`, `availabilityQueryKeys.all`.
+      - Nếu `result.order.status === 'paid'` (đơn 0 ₫ sau khuyến mãi, lịch hẹn đã tự động `confirmed`): điều hướng `router.replace('/booking/success?appointmentId=' + result.appointment.id)`.
+      - Nếu `result.order.status === 'pending_payment'`: gọi tiếp `OrdersApi.createPayment(result.order.id, { client: 'mobile' })`:
+        - Mở `payment.paymentUrl` qua `Linking.openURL(payment.paymentUrl)` rồi điều hướng `router.replace('/payment/result?orderId=' + result.order.id)`.
+        - Nếu `createPayment` hoặc `Linking.openURL` thất bại: hiển thị `Alert` thông báo lịch đã được giữ chỗ 15 phút và chuyển sang `router.replace('/checkout?orderId=' + result.order.id)` để khách thanh toán lại.
+  - **Luồng 2 (`POST /api/v1/me/appointments`):**
+    - Gọi `AppointmentsApi.book({ serviceEntitlementId, treatmentSessionId, date, startTime, staffMemberId, note })`.
+    - Khi thành công (`MyAppointment` ở trạng thái `confirmed`):
+      - Làm mới cache: `appointmentsQueryKeys.all`, `purchasesQueryKeys.all`, `treatmentsQueryKeys.all`, `availabilityQueryKeys.all`.
+      - Điều hướng `router.replace('/booking/success?appointmentId=' + appointment.id)`.
+
+---
+
+### SCR-M18b — Đặt lịch thành công (`/booking/success`) & Cập nhật `PaymentResultScreen` (`SCR-M19c`)
+
+- **Màn hình `/booking/success?appointmentId=<guid>` (`BookingSuccessScreen`):**
+  - Tải chi tiết lịch hẹn qua `GET /api/v1/me/appointments/{appointmentId}` (`useMyAppointmentDetail`).
+  - Nếu lịch hẹn thuộc buổi gói (`appointment.treatmentSession !== null`), gọi phụ `GET /api/v1/me/purchases/packages/{customerPackageId}` (nếu lỗi mạng thì ẩn khối tiến độ, không chặn màn hình) để hiển thị thanh tiến độ gói: `"Đã sử dụng / đặt lịch: {usedSessions + bookedSessions}/{totalSessions} buổi"`.
+  - **Nội dung thẻ vé lịch hẹn (Ticket Card):**
+    - Biểu tượng thành công (`CheckCircle2`), tiêu đề `"Đặt lịch hẹn thành công!"`, phụ đề `"Chúng tôi đã ghi nhận lịch hẹn của bạn tại Như Nguyệt Spa."`
+    - Huy hiệu trạng thái (`AppointmentStatusBadge` — `"Đã xác nhận"`).
+    - Dịch vụ (`service.name`), Buổi liệu trình nếu có (`"Buổi {sequenceNumber} · {packageName}"`).
+    - Ngày & Giờ hẹn (`{formatLocalTime(startTime)} – {formatLocalTime(endTime)}, {formatLocalDate(date)}`).
+    - Kỹ thuật viên phụ trách (`staff.fullName`).
+    - Nguồn đặt & Mã đơn hàng (nếu `order !== null`: hiện `order.code`).
+    - Hạn chót đổi/hủy miễn phí (`changeDeadlineAtUtc`: `"Đổi hoặc hủy trước {formatDateTimeUtc(changeDeadlineAtUtc)}"`).
+  - **Các nút điều hướng:**
+    - Nút chính (`primary`): **`"Xem chi tiết lịch hẹn"`** → `router.replace('/booking/' + appointment.id)`.
+    - Nút phụ (`outline`): **`"Xem danh sách lịch hẹn"`** → `router.replace('/(customer)/bookings')`.
+    - Nút phụ (`outline`): **`"Về trang chủ"`** → `router.replace('/(customer)/home')`.
+- **Cập nhật `PaymentResultScreen` (`SCR-M19c` — `/payment/result?orderId=`):**
+  - Khi `order.appointment !== null`:
+    - Hiển thị thêm khối **"Thông tin lịch hẹn đi kèm"** ngay trong thẻ kết quả (Ngày `formatLocalDate(order.appointment.date)`, Giờ `formatLocalTime(startTime) – formatLocalTime(endTime)`, Kỹ thuật viên `order.appointment.staff.fullName`, Trạng thái lịch hẹn).
+    - Khi `order.status === 'paid'`, nút hành động chính đổi thành **`"Xem lịch hẹn vừa đặt"`** → `router.replace('/booking/success?appointmentId=' + order.appointment.id)`.
+
+---
+
+### SCR-M11 — Lịch hẹn của tôi (`/(customer)/bookings`) — UC-SPA-16
+
+- **Bảo vệ route:**
+  - Nếu khách chưa đăng nhập (`status !== 'authenticated'`): hiển thị trạng thái yêu cầu đăng nhập gọn gàng ngay trong tab (`"Đăng nhập để xem và quản lý lịch hẹn của bạn"` + nút `"Đăng nhập"` → `/(public)/login?redirect=%2F(customer)%2Fbookings`).
+- **Bố cục (`MyBookingsScreen`):**
+  1. **Header:** Sử dụng trực tiếp header `"Lịch hẹn"` của `(customer)` Bottom Tabs (không render thêm tiêu đề trùng lặp bên dưới).
+  2. **Thanh công cụ trên cùng (`tabsBar`):**
+     - **3 Tab phạm vi (`MyAppointmentScope`):** **`Sắp tới`** (`scope = 'upcoming'`, mặc định), **`Đã qua`** (`scope = 'past'`), **`Đã hủy`** (`scope = 'cancelled'`).
+     - Nút **`"+ Đặt lịch"`** (`router.push('/(public)/services')`).
+  3. **Danh sách lịch hẹn (`FlatList`):**
+     - Gọi `GET /api/v1/me/appointments?scope={scope}&pageNumber={page}&pageSize=10` (`useMyAppointments`).
+     - Hỗ trợ kéo để làm mới (`RefreshControl`) và phân trang (`Xem thêm` / tải trang kế tiếp).
+     - **Thẻ lịch hẹn (`AppointmentCard`):**
+       - Hàng đầu: Ngày hẹn nổi bật (`formatLocalDate(item.date)`) + khung giờ (`{formatLocalTime(item.startTime)} – {formatLocalTime(item.endTime)}`) + `AppointmentStatusBadge` (`held`: `"Đang giữ chỗ"`, `pending_confirmation`: `"Chờ xác nhận"`, `confirmed`: `"Đã xác nhận"`, `completed`: `"Hoàn thành"`, `cancelled`: `"Đã hủy"`, `no_show`: `"Không đến"`, `hold_expired`: `"Hết hạn giữ chỗ"`).
+       - Thân thẻ:
+         - Tên dịch vụ (`item.service.name`).
+         - Nhãn nguồn đặt:
+           - `source === 'session'` & `treatmentSession`: `"Buổi {sequenceNumber} · {packageName}"`
+           - `source === 'entitlement'`: `"Dịch vụ lẻ đã mua"`
+           - `source === 'book_now'`: `"Đặt trực tiếp"`
+         - Kỹ thuật viên: `"KTV: {item.staff.fullName}"`.
+         - Nếu `item.status === 'held'` và `item.holdExpiresAtUtc`: hiện đồng hồ đếm ngược `"Giữ chỗ còn {mm:ss}"` (tự động làm mới danh sách khi đếm về 0).
+       - Hàng nút thao tác ở chân thẻ:
+         - Nút **`"Chi tiết"`** → `router.push('/booking/' + item.id)`.
+         - Nếu `item.canReschedule === true`: hiện nút **`"Đổi giờ hẹn"`** (mở `RescheduleAppointmentModal` ngay cho lịch hẹn đó).
+         - Nếu `item.canCancel === true`: hiện nút **`"Hủy lịch"`** (mở `CancelAppointmentModal` ngay cho lịch hẹn đó).
+  4. **Trạng thái rỗng theo từng Tab:**
+     - `upcoming`: `"Bạn chưa có lịch hẹn nào sắp tới."` + nút `"Đặt lịch hẹn ngay"` → `/(public)/services`.
+     - `past`: `"Chưa có lịch hẹn nào đã hoàn thành hoặc đã qua."`
+     - `cancelled`: `"Không có lịch hẹn nào đã hủy hoặc hết hạn giữ chỗ."`
+
+---
+
+### SCR-M12 — Chi tiết lịch hẹn (`/booking/[bookingId]`, Root Stack) — UC-SPA-16
+
+- **Dữ liệu:** `GET /api/v1/me/appointments/{bookingId}` (`useMyAppointmentDetail`).
+- **Bố cục (`BookingDetailScreen`, `AppScreen scroll={false}`):**
+  1. **Header:** Nút quay lại (`ArrowLeft`), tiêu đề `"Chi tiết lịch hẹn"`.
+  2. **Vùng cuộn (`ScrollView`) gồm:**
+     - **Thẻ Trạng thái & Thời gian chính:**
+       - `AppointmentStatusBadge` + ngày giờ lớn (`{formatLocalTime(startTime)} – {formatLocalTime(endTime)} · {formatLocalDate(date)}`).
+       - **Khối cảnh báo giữ chỗ (`status === 'held'`):**
+         - Hiển thị đồng hồ đếm ngược tới `holdExpiresAtUtc`.
+         - Nếu `appointment.order?.status === 'pending_payment'`, hiển thị nút chính **`"Thanh toán ngay (VNPay)"`** (gọi `OrdersApi.createPayment(order.id, { client: 'mobile' })` → mở `paymentUrl` → chuyển sang `/payment/result?orderId=${order.id}`) và nút phụ **`"Xem đơn thanh toán"`** (`/checkout?orderId=${order.id}`).
+       - **Khối thông tin hủy (`status === 'cancelled'`):**
+         - Hiển thị thời điểm hủy (`cancelledAtUtc ? formatDateTimeUtc(cancelledAtUtc) : null`) và lý do hủy (`cancellationReason`).
+     - **Thẻ Thông tin dịch vụ & Kỹ thuật viên:**
+       - Dịch vụ: `service.name` + nút `"Xem dịch vụ"` (`/(public)/services/${service.id}`).
+       - Kỹ thuật viên phụ trách: `staff.fullName`.
+       - Nguồn đặt lịch:
+         - `book_now`: `"Đặt trực tiếp"` + Mã đơn hàng (`order?.code`).
+         - `entitlement`: `"Sử dụng quyền dịch vụ lẻ đã mua"`.
+         - `session`: `"Buổi {treatmentSession.sequenceNumber} thuộc gói {treatmentSession.packageName}"`.
+       - Ghi chú của khách (`note`): hiển thị nếu khác `null`/rỗng.
+       - Thời điểm tạo lịch: `formatDateTimeUtc(createdAtUtc)`.
+     - **Thẻ Quy định đổi / hủy lịch (`BR-BKG-15`):**
+       - Dựa hoàn toàn vào cờ `canReschedule`, `canCancel` và mốc `changeDeadlineAtUtc` từ backend (client không tự tính quy tắc 24h):
+       - Nếu `(canReschedule || canCancel)` và `changeDeadlineAtUtc`: hiển thị thông báo `"Bạn có thể đổi giờ hoặc hủy lịch hẹn trước {formatDateTimeUtc(changeDeadlineAtUtc)} (tối thiểu 24 giờ trước giờ hẹn)."`
+       - Nếu trạng thái là `pending_confirmation` hoặc `confirmed` nhưng `!canReschedule && !canCancel`: hiển thị thông báo `"Đã quá thời hạn đổi/hủy trực tuyến (trước giờ hẹn 24 giờ). Nếu có việc đột xuất, vui lòng liên hệ trực tiếp quầy lễ tân spa."`
+  3. **Thanh hành động cố định ở đáy (chỉ hiện khi `canReschedule || canCancel`):**
+     - Nút **`"Đổi giờ hẹn"`** (`variant="primary"`, hiện khi `canReschedule === true`) → mở `RescheduleAppointmentModal`.
+     - Nút **`"Hủy lịch hẹn"`** (`variant="outline"`, viền/chữ màu `colors.error`, hiện khi `canCancel === true`) → mở `CancelAppointmentModal`.
+
+---
+
+### Hộp thoại / Bottom Sheet Đổi giờ hẹn & Hủy lịch hẹn (UC-SPA-16)
+
+1. **`RescheduleAppointmentModal` (Đổi lịch hẹn):**
+   - Hiển thị thông tin lịch hiện tại: Dịch vụ (`service.name`), Giờ hiện tại (`{startTime} – {endTime}, {formatLocalDate(date)}`), Kỹ thuật viên hiện tại (`staff.fullName`).
+   - Cho phép chọn **Ngày mới** (`DateStripPicker`, từ hôm nay đến +60 ngày) và **Kỹ thuật viên / Khung giờ mới** (`StaffSlotPicker`).
+   - Gọi `GET /api/v1/availability?appointmentId={appointment.id}&date={newDate}` (`AvailabilityApi.forSource({ appointmentId: appointment.id }, newDate)` — backend tự loại trừ chính lịch hẹn đang đổi để không tự chặn giờ của mình).
+   - Mặc định chọn chip nhân viên hiện tại (`appointment.staff.id`) nếu nhân viên đó có trong danh sách; khách vẫn có thể chuyển sang `"Kỹ thuật viên bất kỳ"` hoặc nhân viên khác.
+   - Không cho phép bấm `"Xác nhận đổi lịch"` nếu khách chọn trùng ngày + giờ + nhân viên hiện tại.
+   - Khi bấm **`"Xác nhận đổi lịch"`**:
+     - Gọi `POST /api/v1/me/appointments/{id}/reschedule` với `{ date: newDate, startTime: newStartTime, staffMemberId }` (`staffMemberId` để `undefined` nếu chọn `"Kỹ thuật viên bất kỳ"`).
+     - Thành công: đóng modal, làm mới `appointmentsQueryKeys.all`, `availabilityQueryKeys.all`, `treatmentsQueryKeys.all`, `purchasesQueryKeys.all`, hiển thị `Alert` `"Đã cập nhật lịch hẹn thành công."`
+2. **`CancelAppointmentModal` (Hủy lịch hẹn):**
+   - Hiển thị tóm tắt lịch hẹn sắp hủy (Dịch vụ, Ngày giờ, Kỹ thuật viên).
+   - Hiển thị hộp lưu ý hoàn quyền (`BR-BKG-16`):
+     - Nếu `source === 'entitlement'` hoặc `source === 'session'`: `"Sau khi hủy, quyền sử dụng dịch vụ / buổi liệu trình sẽ được hoàn lại để bạn đặt lịch vào thời gian khác."`
+     - Nếu `source === 'book_now'`: `"Lịch hẹn sẽ chuyển sang trạng thái Đã hủy."`
+   - Ô nhập **Lý do hủy (`reason`)**: bắt buộc, `trim().length` từ 1 đến 500 ký tự (kiểm tra bằng Zod schema `cancelAppointmentSchema`), có các chip gợi ý nhanh (`"Bận việc đột xuất"`, `"Muốn đổi sang ngày khác"`, `"Đặt nhầm dịch vụ"`) để khách chạm chọn nhanh trên điện thoại.
+   - Nút **`"Quay lại"`** và **`"Xác nhận hủy lịch"`** (`POST /api/v1/me/appointments/{id}/cancel { reason }`).
+   - Thành công: đóng modal, làm mới `appointmentsQueryKeys.all`, `ordersQueryKeys.all`, `purchasesQueryKeys.all`, `treatmentsQueryKeys.all`, `availabilityQueryKeys.all`, hiển thị `Alert` `"Đã hủy lịch hẹn."`
+
+---
+
+### Bảng xử lý mã lỗi API (UC-SPA-15 & UC-SPA-16 Mobile)
+
+Mọi nhánh lỗi đều phân loại dựa trên `errorCodeOf(error)` (`ApiClientError.errors[0]?.code`) đối chiếu với `appointmentErrorCodes`, tuyệt đối không so khớp chuỗi `error.message`:
+
+| Mã lỗi (`errors[].code`) | Ngữ cảnh | Hành vi giao diện Mobile |
+| :--- | :--- | :--- |
+| `slot_unavailable` (`409`) | Đặt lịch, Đổi lịch | Hiển thị `AppNotice` / `Alert` `"Khung giờ vừa được khách khác đặt hoặc không còn kỹ thuật viên trống. Vui lòng chọn khung giờ khác."`, xóa `startTime` đang chọn và gọi `refetch()` lại `availability`. |
+| `customer_busy` (`409`) | Đặt lịch, Đổi lịch | Hiển thị thông điệp tiếng Việt của backend (khách đã có lịch khác trùng giờ), xóa `startTime` đang chọn và tải lại `availability`. |
+| `outside_work_schedule` (`409`) | Đặt lịch, Đổi lịch | Hiển thị thông điệp backend (`"Khung giờ nằm ngoài ca làm việc của kỹ thuật viên."`), xóa `startTime` đang chọn và tải lại `availability`. |
+| `slot_too_soon` (`400`), `appointment_in_past` (`400`) | Đặt lịch, Đổi lịch | Hiển thị thông điệp backend (`"Giờ bắt đầu phải cách thời điểm hiện tại tối thiểu 60 phút."`), xóa `startTime` đang chọn và tải lại `availability`. |
+| `session_too_early` (`400`), `session_too_late` (`400`) | Đặt lịch buổi gói / Đổi lịch buổi gói | Hiển thị thông điệp backend nêu rõ ngày hợp lệ sớm nhất / muộn nhất theo thứ tự buổi trong gói, giữ màn hình/modal để khách chọn lại ngày. |
+| `staff_not_qualified` (`400`), `staff_not_found` (`404`) | Đặt lịch, Đổi lịch | Hiển thị thông điệp backend, đặt lại bộ lọc nhân viên về `"Kỹ thuật viên bất kỳ"` và tải lại `availability`. |
+| `entitlement_not_eligible` (`409`), `entitlement_not_found` (`404`), `treatment_session_not_found` (`404`) | Đặt lịch Luồng 2 | Hiển thị `Alert` với thông điệp backend và làm mới dữ liệu nguồn (`refetch` nguồn đặt lịch). |
+| `service_not_found` (`404`) | Đặt lịch Luồng 1 | Hiển thị `AppNotice` lỗi dịch vụ không còn mở bán và vô hiệu hóa nút đặt. |
+| `promotion_invalid` (`400`), `promotion_not_applicable` (`409`), `order_amount_too_small` (`409`) | Đặt lịch Luồng 1 | Hiển thị lỗi trực tiếp dưới ô mã khuyến mãi trên màn hình `/booking/new`, giữ nguyên ngày, giờ và nhân viên đã chọn. |
+| `change_window_passed` (`409`) | Đổi lịch, Hủy lịch | Đóng modal, hiển thị `Alert` với thông điệp backend (đã quá hạn 24 giờ trước giờ hẹn), làm mới chi tiết và danh sách lịch hẹn. |
+| `appointment_status_invalid` (`409`) | Đổi lịch, Hủy lịch | Đóng modal, hiển thị `Alert` thông điệp backend (trạng thái lịch hẹn đã thay đổi), làm mới chi tiết và danh sách lịch hẹn. |
+| `appointment_not_found` (`404`) | Chi tiết, Đổi lịch, Hủy lịch | Đóng modal (nếu đang mở), hiển thị thông báo không tìm thấy lịch hẹn và quay về danh sách. |
+| `validation_error` (`400`) | Mọi form | Hiển thị lỗi dưới trường tương ứng (ví dụ: lý do hủy hoặc ghi chú vượt quá 500 ký tự). |
+| `status = 0`, `5xx` | Mọi thao tác | Hiển thị thông báo lỗi kết nối máy chủ, giữ nguyên dữ liệu khách đã chọn để thử lại (với cùng `Idempotency-Key` ở `bookNow`). |
+
+---
+
+### Bảng kiểm thử giao diện Mobile (`BKG-M-UI-T01…T16`)
+
+| Mã test | Nội dung kiểm tra |
+| :--- | :--- |
+| **BKG-M-UI-T01** | `AppointmentsApi` & `AvailabilityApi` mobile wrapper (`apps/mobile/src/lib/api/appointments.ts`): gọi đúng đường dẫn, query, headers (`Idempotency-Key`) và bóc tách `response.data`. |
+| **BKG-M-UI-T02** | `DateStripPicker` & helper lịch ngày VN: sinh đúng dải ngày từ `minDate` (`todayVn` hoặc `earliestDate`) đến `+60 ngày`, vô hiệu hóa các ngày trước `minDate`. |
+| **BKG-M-UI-T03** | `StaffSlotPicker`: hợp nhất đúng danh sách khung giờ khi chọn `"Kỹ thuật viên bất kỳ"` (đếm đúng số KTV trống mỗi giờ) và lọc đúng khung giờ khi chọn từng kỹ thuật viên cụ thể. |
+| **BKG-M-UI-T04** | `/booking/new` với tham số không hợp lệ (thiếu nguồn hoặc truyền cả `serviceId` lẫn `serviceEntitlementId`): hiển thị `AppNotice` lỗi và nút quay về danh sách dịch vụ. |
+| **BKG-M-UI-T05** | `/booking/new` Luồng 1 (`?serviceId=`): hiển thị thông tin dịch vụ, chọn ngày + giờ + KTV bất kỳ + ghi chú → bấm `"Giữ chỗ & Thanh toán"` gọi `bookNow` kèm `Idempotency-Key` → gọi `createPayment({ client: 'mobile' })` → mở `Linking.openURL` và chuyển tới `/payment/result?orderId=`. |
+| **BKG-M-UI-T06** | `/booking/new` Luồng 1 khi đơn 0 ₫ (`order.status === 'paid'`): chuyển thẳng tới `/booking/success?appointmentId=` mà không gọi `createPayment`. |
+| **BKG-M-UI-T07** | `/booking/new` Luồng 2a (`?serviceEntitlementId=`) & Luồng 2b (`?treatmentSessionId=&treatmentPlanId=`): hiển thị `"0 ₫ hôm nay"`, tôn trọng `earliestDate` và `primaryStaff`, bấm `"Xác nhận đặt lịch"` gọi `AppointmentsApi.book` và chuyển tới `/booking/success?appointmentId=`. |
+| **BKG-M-UI-T08** | `/booking/new` xử lý lỗi `slot_unavailable` / `customer_busy`: hiển thị thông báo lỗi tiếng Việt, xóa khung giờ đang chọn và tải lại `availability`; lỗi `promotion_invalid` hiển thị dưới ô mã khuyến mãi và giữ nguyên giờ đã chọn. |
+| **BKG-M-UI-T09** | `/booking/success?appointmentId=`: hiển thị thông tin vé lịch hẹn, tiến độ gói (nếu là buổi liệu trình), hạn chót đổi/hủy 24h và các nút điều hướng. |
+| **BKG-M-UI-T10** | `PaymentResultScreen` khi `order.appointment` tồn tại và `order.status === 'paid'`: hiển thị thông tin lịch hẹn đi kèm và nút `"Xem lịch hẹn vừa đặt"` điều hướng tới `/booking/success?appointmentId=`. |
+| **BKG-M-UI-T11** | `MyBookingsScreen` (`/(customer)/bookings`): chuyển đổi 3 tab `Sắp tới`, `Đã qua`, `Đã hủy` gọi đúng `scope`; hiển thị thẻ lịch hẹn với huy hiệu trạng thái, nguồn đặt, đếm ngược giữ chỗ (`held`) và trạng thái rỗng theo từng tab. |
+| **BKG-M-UI-T12** | `BookingDetailScreen` (`/(customer)/bookings/[bookingId]`): hiển thị đầy đủ chi tiết lịch hẹn, hạn chót `changeDeadlineAtUtc`, khối `"Thanh toán ngay (VNPay)"` khi `status === 'held'`, và ẩn/hiện nút `"Đổi giờ hẹn"` / `"Hủy lịch hẹn"` đúng theo cờ `canReschedule` / `canCancel` từ API. |
+| **BKG-M-UI-T13** | `RescheduleAppointmentModal`: tải giờ trống với `appointmentId`, gửi `POST /me/appointments/{id}/reschedule`, xử lý lỗi `slot_unavailable` và `change_window_passed`. |
+| **BKG-M-UI-T14** | `CancelAppointmentModal`: kiểm tra lý do bắt buộc (1–500 ký tự đã `trim`), chọn nhanh chip gợi ý lý do, gửi `POST /me/appointments/{id}/cancel` và làm mới danh sách/chi tiết. |
+| **BKG-M-UI-T15** | Điểm vào từ Catalog: bấm `"Đặt lịch ngay"` trên `ServiceDetailScreen` (hoặc thẻ dịch vụ) chuyển tới `/booking/new?serviceId=` khi đã đăng nhập hoặc `/(public)/login?redirect=` khi chưa đăng nhập. |
+| **BKG-M-UI-T16** | Không còn `PlaceholderScreen` tại `app/(customer)/bookings/index.tsx` và `app/(customer)/bookings/[bookingId].tsx`. |
+
+## Bổ sung đề xuất ngày 29/11/2026 — Đặt dịch vụ lẻ, trả tại spa
+
+**Trạng thái:** Đã triển khai backend, web và mobile ngày 30/11/2026 theo [kế hoạch](../superpowers/plans/2026-11-30-uc-spa-11-15-17-counter-payment-web-mobile.md) (migration `AddCounterBookingPayment`, dùng mặc định Q-97: quyền `payment.collect` cho chủ spa). UC chính là UC-SPA-15 (đặt lịch), UC-SPA-11 (thanh toán) và UC-SPA-17 (quản lý lịch). Các luồng liên quan gồm UC-SPA-12/13 (đơn), UC-SPA-16 (lịch của khách), UC-SPA-28 (hoàn tất buổi), báo cáo và thông báo. Bản bổ sung áp dụng cho lần đặt một dịch vụ lẻ từ `serviceId`, kể cả khi giờ hoặc nhân viên đã được điền sẵn. Khách đặt bằng lượt đã mua hoặc buổi liệu trình dùng luồng hiện hành. Giỏ hàng, mua gói và đóng kỳ trả góp thuộc phạm vi hiện có của [đặc tả đơn hàng](orders.md).
+
+### Luồng nghiệp vụ và phân quyền đề xuất
+
+1. Khách chọn ngày, giờ, nhân viên và xem giá sau khuyến mãi. Khách bấm **Tiếp tục** để xem lại lịch. Đến đây khung giờ vẫn có thể được khách khác đặt.
+2. Với số tiền dương, khách chọn **Trả tại spa** hoặc **VNPay**. Khi bấm nút cuối, backend kiểm tra lại khung giờ, ca làm, giá và mã khuyến mãi. Giá cuối khác giá khách vừa xác nhận thì yêu cầu duyệt lại giá. Hai người cùng chọn một chỗ thì chỉ một người đặt thành công.
+3. Với **Trả tại spa**, backend tạo một đơn `pending_payment` và lịch `confirmed` gắn dòng đơn trong cùng giao dịch. Lịch chiếm chỗ ngay, không có hạn giữ chỗ. Gửi thông báo xác nhận lịch một lần. Màn thành công hiển thị **Đã xác nhận lịch** và **Cần trả tại spa** kèm số tiền.
+4. Khi khách đến, chủ spa mở chi tiết lịch, kiểm tra khách và số tiền, nhận tiền rồi bấm **Xác nhận đã thu**. Backend lấy số tiền từ đơn, ghi giao dịch thành công, người thu và giờ thu, chuyển đơn sang `paid`, tạo lượt dịch vụ ở trạng thái `booked` và liên kết lượt với chính lịch này trong một giao dịch. Gửi thông báo đã thanh toán một lần. Kỹ thuật viên có thể hoàn tất buổi và lượt dịch vụ chuyển thành đã dùng.
+5. Với **VNPay**, tạo lịch `held` và đơn có hạn thanh toán. Mở cổng thanh toán, xử lý callback, thử lại và giải phóng chỗ theo đặc tả hiện hành. Với giá cuối **0 đ**, xác nhận lịch và cấp lượt theo luồng đơn miễn phí hiện có, bỏ qua lựa chọn và thao tác thu.
+
+| Mã | Quy tắc đề xuất | Nơi thực thi |
+| --- | --- | --- |
+| BR-BKC-01 | Một lịch đặt ngay có một đơn nguồn. Giữ nguyên số tiền sau giảm và phương thức khi đổi giờ hoặc đổi người phục vụ. Migration gán phương thức online cho đơn cũ. Client cũ bỏ qua trường phương thức vẫn đi VNPay. | Application, CSDL |
+| BR-BKC-02 | Hạn nộp tiền, thời gian chờ callback và mức tiền tối thiểu VNPay chỉ áp dụng cho VNPay. Lịch trả tại spa phải còn ở tương lai và hợp lệ theo ca, sức chứa và các quy tắc đặt lịch chung. Quota khuyến mãi tính cả đơn tại quầy đang chờ thu, được giải phóng khi hủy. | Booking, Orders, Promotions, job hết hạn |
+| BR-BKC-03 | Cho thu toàn bộ số tiền của đơn dịch vụ lẻ trả tại spa trên lịch đã xác nhận khi khách đến. Phiên bản đầu ghi nhận tiền mặt bằng quyền mới `payment.collect`, mặc định gán cho chủ spa theo mô hình vai trò hiện tại. Backend xác thực người thu. | RBAC, Application |
+| BR-BKC-04 | Retry sau mất mạng và hai thiết bị cùng xác nhận chỉ tạo một khoản thu, một lượt dịch vụ và một thông báo. Khóa và kiểm tra lại trạng thái của đơn và lịch cùng giao dịch với thay đổi. Ghi thu và hủy đồng thời phải có duy nhất một kết quả hợp lệ. | Application, ràng buộc duy nhất cho khoản thu tại quầy theo đơn |
+| BR-BKC-05 | Khi hủy lịch chưa thu hoặc đánh dấu khách không đến, hủy đơn kèm theo. Khi hủy từ phía đơn, hủy lịch trong cùng giao dịch, áp cùng quyền và hạn hủy lịch của khách ở cả hai lối vào. Lịch đã thu áp dụng chính sách hiện hành cho lịch có lượt đã mua. | Domain, Application |
+| BR-BKC-06 | Doanh thu ghi vào ngày thực thu theo `paidAtUtc`. Hoàn thành lịch khi chưa thu trả lỗi nghiệp vụ có thông báo hướng dẫn. Hành động thu, thanh toán online và hoàn tất do backend quyết định. | Payments, Care, báo cáo |
+
+### Hợp đồng backend cần bổ sung
+
+Đường dẫn dưới đây dùng tiền tố `/api/v1`. Các trường và mã lỗi ghi là mới là đề xuất cho backend trước khi nối FE.
+
+| Điểm vào | Hợp đồng đề xuất |
+| --- | --- |
+| `POST /me/appointments/book-now` (khách) | Mở rộng body hiện tại bằng `paymentMethod?: vnpay \| pay_at_spa` và `expectedTotal?: number` (web/app gửi giá đang hiển thị). Dùng lại `Idempotency-Key` và kết quả `{ appointment, order, created }` (201 lần đầu, 200 khi gửi lại). Cùng khóa với phương thức khác trả 409 `idempotency_conflict` (mới). Giá đã thay đổi trả 409 `order_total_changed` (mới), rollback trước khi giữ chỗ. |
+| `POST /appointments/{id}/collect-payment` (quyền `payment.collect`, mới) | Body rỗng. Trả 200 chi tiết lịch đã cập nhật khi thu thành công hoặc gửi lại cho cùng lịch đã thu. 401 chưa đăng nhập, 403 thiếu quyền, 404 `appointment_not_found`, 409 `counter_payment_unavailable` khi lịch/đơn không đủ điều kiện. |
+| Đọc lịch, đơn và checkout | Bổ sung phương thức, số tiền còn thu và trạng thái đơn vào projection trả cho màn cần hiển thị. Chi tiết quản lý có `canCollectPayment` tính theo quyền và trạng thái, dữ liệu giao dịch cho chủ spa có người thu và giờ thu. `isPayable` điều khiển nút VNPay. Booking preview phải cung cấp giá sau giảm cả khi thấp hơn ngưỡng VNPay. |
+| Tạo giao dịch online, hủy, đổi giờ và hoàn tất | API tạo VNPay từ chối đơn tại quầy với 409 `order_not_payable` kể cả khi gọi trực tiếp. Endpoint hủy/đổi giờ hiện có áp BR-BKC-05. Hoàn tất lịch chưa thu trả 409 `appointment_payment_required` (mới). |
+
+**Dữ liệu.** Đề xuất thêm `orders.payment_method`, cho phép `payment_due_at_utc` rỗng với đơn tại quầy và cập nhật các DTO/SQL đang so sánh hạn này. Dùng bảng `payments` hiện có, `provider = cash` cho khoản thu tiền mặt, lưu FK người thu và `paid_at_utc`, cho phép hạn giao dịch rỗng với khoản thu này. Tạo unique index có điều kiện cho khoản thu tiền mặt thành công theo đơn. Giữ lịch gắn `order_item_id` cả trước và sau thu. Dùng lại phần cấp quyền trong giao dịch thanh toán thành công, hỗ trợ gắn lượt với lịch `confirmed` và tách thông báo xác nhận lịch khỏi thông báo thu tiền. Cập nhật nguồn schema, migration, DTO và client sinh tài liệu theo quy ước repo khi triển khai. Không cần biến môi trường mới.
+
+### Giao diện web và mobile
+
+| Màn và vai trò | Hành động, trạng thái và dữ liệu |
+| --- | --- |
+| SCR-W13, khách, `/booking/new` | Đặt dịch vụ lẻ dùng nút **Tiếp tục**. Dialog cùng trang hiển thị dịch vụ, ngày giờ, nhân viên, tổng tiền sau giảm, lựa chọn phương thức. Với tại quầy dùng **Xác nhận đặt lịch**, với VNPay dùng **Đến VNPay** và hiện thời hạn giữ chỗ. Đóng dialog quay về đúng lựa chọn trước đó. |
+| SCR-M18 → SCR-M19b, khách, `/booking/new` → `/checkout` | Dùng checkout sẵn có ở chế độ đặt lịch. Hiển thị cùng dữ liệu, nhãn và hai lựa chọn như web. Khách có thể chỉnh mã khuyến mãi tại checkout. Gửi BookNow ở nút cuối. Với đơn tại quầy chuyển thẳng đến `/booking/success`. |
+| Thành công, danh sách và chi tiết lịch của khách, web `/booking/success`, `/my-bookings`; app SCR-M18b/M11/M12 | Từ dữ liệu API hiển thị riêng tình trạng lịch và khoản tiền phải thu. Ví dụ **Đã xác nhận lịch · Cần trả tại spa 650.000 đ**. Sau khi thu hiển thị **Đã thanh toán tại spa**. Hủy/no-show hiển thị trạng thái cuối. Đếm ngược, nút thử lại VNPay và lời nhắc trả online chỉ dành cho nhánh VNPay. |
+| SCR-W19/W37, SCR-M20a/M20b, đơn hàng khách/chủ spa | Các màn đơn hiện có hiển thị phương thức và số còn thu, chi tiết quản lý thêm người thu/giờ thu khi có. Dùng `isPayable` và `canCancel` của API. Mở lại checkout qua đường dẫn đơn cũng phải nhận đúng phương thức. |
+| SCR-W34/SCR-M31, chủ spa, `/owner/bookings` và `app/(owner)/bookings.tsx` | Dùng sheet chi tiết hiện có. Khi `canCollectPayment` đúng, hiển thị **Thu tiền tại quầy**. Hộp xác nhận có tên khách, dịch vụ, mã đơn, số thực thu và nút **Xác nhận đã thu**. Sau thành công hiển thị số đã thu và người thu. |
+| Chi tiết buổi của kỹ thuật viên, web và app | Với lịch chưa thu, giải thích **Cần thu tiền tại quầy trước khi hoàn tất buổi**. Tải lại lịch sau khi chủ spa thu cho phép hoàn tất theo quyền và điều kiện chăm sóc hiện tại. |
+
+**Dữ liệu và tương tác.** Mở dialog xem lại không gọi mutation. Dùng `appointmentsQueryKeys`, `availabilityQueryKeys`, `ordersQueryKeys` và query quản lý tương ứng. Sau đặt/hủy/đổi/thu làm mới lịch, giờ trống và đơn liên quan; sau thu làm mới cả quyền đã mua, lịch nhân viên và doanh thu trong cache của thiết bị. Khi mở lại màn trên thiết bị khác, lấy lại trạng thái từ API. Giữ bộ lọc, thứ tự, trang và tab hiện tại. Khóa nút trong khi gửi; khi mất phản hồi cho phép thử lại an toàn. Hiển thị skeleton lúc tải, lỗi đọc có **Thử lại**, danh sách trống dùng trạng thái rỗng hiện có. Web 320px dùng dialog một cột, hỗ trợ bàn phím và trả focus về **Tiếp tục**. App dùng nhóm lựa chọn có nhãn đọc màn hình, vùng chạm từ 48dp và nút cuối cuộn tới được.
+
+| Phản hồi từ API | Xử lý ở cả hai nền tảng |
+| --- | --- |
+| 409 `slot_unavailable`, `customer_busy`, `outside_work_schedule` | Quay lại chọn giờ, giữ ngày và dịch vụ, tải lại giờ trống. |
+| 400 `promotion_invalid`, `promotion_not_applicable`; 409 `order_total_changed` | Cho sửa mã hoặc tải lại giá, yêu cầu khách xác nhận lại số tiền. |
+| 400 `order_amount_too_small`, `slot_too_soon` riêng VNPay | Giải thích điều kiện VNPay và cho khách chọn trả tại spa nếu lịch còn hợp lệ. |
+| 409 `counter_payment_unavailable`, `appointment_payment_required`, `idempotency_conflict`, `order_not_payable` | Đọc lại lịch/đơn trước khi cho thao tác tiếp. Hiện nguyên nhân theo hành động, giữ nút hoàn tất khóa trong lúc chờ thu. |
+| 401, 403, 404 | Đăng nhập lại, hiển thị thiếu quyền hoặc lịch không còn khả dụng theo phản hồi thực tế. |
+
+### Kiểm thử nghiệm thu
+
+| Mã | Tình huống và kết quả mong đợi |
+| --- | --- |
+| BKC-T01 | Đặt lịch tại quầy cho ngày mai, chạy job sau hạn VNPay. Lịch vẫn chiếm chỗ và thu được đúng giá sau giảm. Hai khách tranh cùng chỗ chỉ có một lịch thành công. |
+| BKC-T02 | Thu thành công, thu đồng thời, retry sau mất phản hồi. Một giao dịch, một lượt đã gắn lịch, một thông báo đã thu. Đối chiếu doanh thu vào ngày thu, kỹ thuật viên hoàn tất được buổi. |
+| BKC-T03 | Hủy từ lịch, từ đơn, đổi lịch, no-show và hủy đồng thời với thu. Kiểm tra hạn hủy phía khách, trạng thái hai chiều, chỗ trống và quota khuyến mãi. |
+| BKC-T04 | Thu với khách/nhân viên thường/token hết hạn, gọi VNPay trên đơn tại quầy, hoàn tất trước thu. Đối chiếu 401/403/409 và xác nhận dữ liệu còn nhất quán. |
+| BKC-T05 | Client cũ, migration dữ liệu cũ, callback VNPay trễ, giá sau giảm 0 đ, giá dương dưới mức tối thiểu VNPay, đặt bằng lượt/gói và thanh toán kỳ. Chạy lại suite hiện có và `PersistenceModelTests`. |
+| BKC-UI-T01 | Trên web và app kiểm tra màn xem lại, sửa mã, đổi ý/quay lại, 0 đ, từng CTA, hộp thoại ở 320px và điều hướng bằng bàn phím/trình đọc màn hình. |
+| BKC-UI-T02 | Khách xem lịch và đơn từ liên kết trực tiếp ở các trạng thái chờ thu, đã thu, đã hủy. Kiểm tra tải/lỗi/rỗng/có dữ liệu, tab, bộ lọc và trang sau khi tải lại. |
+| BKC-UI-T03 | Chủ spa thu từ sheet trên cả hai nền tảng; nhân viên thường mở lịch chỉ thấy trạng thái. Kiểm tra lỗi quyền, xung đột chỗ, thay đổi giá và mất mạng khi gửi. |
+
+**Quyết định cần duyệt.** Mặc định đề xuất cho lần đầu là thu đủ bằng tiền mặt khi khách đến, chủ spa ghi nhận trên web hoặc app, kỹ thuật viên hoàn tất buổi sau khi thu. Nếu nghiệp vụ lễ tân cần được thu, cần chốt phạm vi xem lịch và ghi thu của nhân viên trước khi lập kế hoạch.
+

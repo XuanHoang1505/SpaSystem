@@ -13,7 +13,7 @@ public sealed record OwnerOrderDetailDto(
     decimal Subtotal,
     decimal DiscountTotal,
     decimal GrandTotal,
-    DateTime PaymentDueAtUtc,
+    DateTime? PaymentDueAtUtc,
     DateTime CreatedAtUtc,
     bool IsPayable,
     bool CanCancel,
@@ -23,7 +23,13 @@ public sealed record OwnerOrderDetailDto(
     IReadOnlyList<OrderItemDto> Items,
     IReadOnlyList<OwnerOrderPaymentDto> Payments,
     AppliedPromotionDto? Promotion,
-    OrderAppointmentDto? Appointment);
+    OrderAppointmentDto? Appointment,
+    PaymentPlan PaymentPlan = PaymentPlan.Full,
+    IReadOnlyList<OrderInstallmentDto>? Installments = null,
+    decimal PaidAmount = 0,
+    decimal RemainingAmount = 0,
+    NextInstallmentDto? NextInstallment = null,
+    OrderPaymentMethod PaymentMethod = OrderPaymentMethod.Vnpay);
 
 public sealed record OrderCustomerDto(Guid Id, string FullName, string PhoneNumber, string Email);
 
@@ -35,5 +41,8 @@ public sealed record OwnerOrderPaymentDto(
     string RequestCode,
     string? ProviderTransactionId,
     DateTime CreatedAtUtc,
-    DateTime ExpiresAtUtc,
-    DateTime? PaidAtUtc);
+    DateTime? ExpiresAtUtc,
+    DateTime? PaidAtUtc,
+    int? InstallmentSequenceNumber = null,
+    Guid? CollectedByUserId = null,
+    string? CollectedByName = null);

@@ -76,6 +76,13 @@ public sealed class Appointment : BaseEntity, IHasCreatedAt
         Status = AppointmentStatus.Confirmed;
     }
 
+    /// <summary>BR-BKC-03: collecting counter cash payment for a confirmed visit attaches its issued booked entitlement.</summary>
+    public void AttachCollectedEntitlement(Guid serviceEntitlementId)
+    {
+        EnsureStatus(Status == AppointmentStatus.Confirmed && ServiceEntitlementId == null);
+        ServiceEntitlementId = serviceEntitlementId;
+    }
+
     /// <summary>UC-SPA-28 (WF-01); the staff member's result is appended so earlier notes are kept.</summary>
     public void Complete(string? note)
     {

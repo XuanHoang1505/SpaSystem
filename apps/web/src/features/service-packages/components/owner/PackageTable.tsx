@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, ImageIcon, PackageIcon, PencilIcon, PowerIcon } from 'lucide-react';
 import type { PackageListItem } from '@spa/shared-types';
 import {
@@ -16,6 +16,7 @@ import { savingPercent } from '../../coursePlan';
 
 export interface PackageTableProps {
   data: readonly PackageListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -34,6 +35,7 @@ export interface PackageTableProps {
 
 export function PackageTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -74,6 +76,7 @@ export function PackageTable({
       {
         id: 'name',
         header: 'Tên gói dịch vụ',
+        hideable: false,
         cell: (row) => (
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-foreground">{row.name}</span>
@@ -203,6 +206,9 @@ export function PackageTable({
       columns={columns}
       getRowId={(row) => row.id}
       caption="Danh sách gói dịch vụ spa"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-packages' }}
+      stickyHeader
       page={page}
       isLoading={isLoading}
       isFetching={isFetching}

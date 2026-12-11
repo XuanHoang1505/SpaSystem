@@ -23,10 +23,22 @@ public static class Permissions
     public const string PurchaseSelf = "purchase.self";
     public const string ScheduleSelf = "schedule.self";
     public const string CareWrite = "care.write";
+    /// <summary>A staff member declares their own certifications (docs/specs/staff.md, BR-STF-14).</summary>
+    public const string CertificationSelf = "certification.self";
     public const string TreatmentManage = "treatment.manage";
     public const string ReportView = "report.view";
     /// <summary>Saved assistant history; guests chat anonymously without it (Q-01), staff and owners not at all (Q-60).</summary>
     public const string AiChat = "ai.chat";
+    /// <summary>A customer reviews what they used (UC-SPA-30).</summary>
+    public const string ReviewWrite = "review.write";
+    /// <summary>The owner replies to, hides and shows reviews (UC-SPA-31).</summary>
+    public const string ReviewManage = "review.manage";
+    /// <summary>Every signed-in user reads their own notifications; the owner too (RS-13, Q-79).</summary>
+    public const string NotificationSelf = "notification.self";
+    /// <summary>Collects counter cash payment for a confirmed pay-at-spa booking (BR-BKC-03).</summary>
+    public const string PaymentCollect = "payment.collect";
+    /// <summary>Owner manages the care-products catalog, images and Excel import (UC-SPA-35).</summary>
+    public const string CareProductManage = "care_product.manage";
 
     public static readonly IReadOnlyDictionary<string, string[]> Roles = new Dictionary<string, string[]>
     {
@@ -44,8 +56,14 @@ public static class Permissions
         [PurchaseSelf] = [SecurityRoles.Customer],
         [ScheduleSelf] = [SecurityRoles.Staff],
         [CareWrite] = [SecurityRoles.Staff],
+        [CertificationSelf] = [SecurityRoles.Staff],
         [TreatmentManage] = [SecurityRoles.Owner, SecurityRoles.Staff],
         [ReportView] = [SecurityRoles.Owner],
         [AiChat] = [SecurityRoles.Customer],
+        [ReviewWrite] = [SecurityRoles.Customer],
+        [ReviewManage] = [SecurityRoles.Owner],
+        [NotificationSelf] = [SecurityRoles.Customer, SecurityRoles.Staff, SecurityRoles.Owner],
+        [PaymentCollect] = [SecurityRoles.Owner],
+        [CareProductManage] = [SecurityRoles.Owner],
     };
 }

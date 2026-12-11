@@ -8,8 +8,10 @@ using NhuNguyetSpa.Application.DTOs.Orders;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
 using NhuNguyetSpa.Application.Interfaces.Services.Bookings;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Interfaces.Services.Orders;
 using NhuNguyetSpa.Application.UseCases.Catalog;
+using NhuNguyetSpa.Application.UseCases.Notifications;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
@@ -39,6 +41,7 @@ public sealed class CustomerBookingService : ICustomerBookingService
     private readonly IOptions<OrderExpiryOptions> _expiryOptions;
     private readonly IValidator<BookNowRequest> _bookNowValidator;
     private readonly IValidator<BookAppointmentRequest> _bookValidator;
+    private readonly INotificationPublisher _notifications;
 
     public CustomerBookingService(
         ISpaServiceRepository services,
@@ -55,8 +58,10 @@ public sealed class CustomerBookingService : ICustomerBookingService
         IOptions<OrderOptions> orderOptions,
         IOptions<OrderExpiryOptions> expiryOptions,
         IValidator<BookNowRequest> bookNowValidator,
-        IValidator<BookAppointmentRequest> bookValidator)
+        IValidator<BookAppointmentRequest> bookValidator,
+        INotificationPublisher notifications)
     {
+        _notifications = notifications;
         _services = services;
         _purchases = purchases;
         _appointments = appointments;
@@ -81,15 +86,19 @@ public sealed class CustomerBookingService : ICustomerBookingService
         ArgumentNullException.ThrowIfNull(request);
         await _bookNowValidator.ValidateAndThrowAsync(request, cancellationToken);
         var customerId = CustomerId;
+        var paymentMethod = request.PaymentMethod ?? OrderPaymentMethod.Vnpay;
         if (idempotencyKey is { } key && await _orders.FindIdByIdempotencyKeyAsync(customerId, key, cancellationToken) is { } existing)
-            return await BookNowResultAsync(existing, created: false, cancellationToken);
+            return await BookNowResultAsync(existing, created: false, expectedMethod: paymentMethod, cancellationToken);
 
         var service = await _services.GetDetailAsync(request.SpaServiceId!.Value, true, cancellationToken) ?? throw CatalogErrors.ServiceNotFound();
         var (date, start) = (request.Date!.Value, request.StartTime!.Value);
         var grace = TimeSpan.FromMinutes(_expiryOptions.Value.GraceMinutes);
-        // BR-BKG-06 / Q-03: the hold lasts as long as the order can still be paid, plus the IPN grace.
-        var holdEnd = _clock.UtcNow.AddMinutes(_orderOptions.Value.PaymentTimeoutMinutes).Add(grace);
-        EntitlementEligibility.EnsureBookNowStart(date, start, holdEnd);
+        if (paymentMethod == OrderPaymentMethod.Vnpay)
+        {
+            // BR-BKG-06 / Q-03: the hold lasts as long as the order can still be paid, plus the IPN grace.
+            var holdEnd = _clock.UtcNow.AddMinutes(_orderOptions.Value.PaymentTimeoutMinutes).Add(grace);
+            EntitlementEligibility.EnsureBookNowStart(date, start, holdEnd);
+        }
 
         Order order = null!;
         try
@@ -98,30 +107,37 @@ public sealed class CustomerBookingService : ICustomerBookingService
             {
                 var slot = await _reserver.ReserveAsync(customerId, service.Id, date, start, service.DurationMinutes, request.StaffMemberId, token);
                 order = await _placement.PlaceAsync(new OrderRequest(OrderSource.BuyNow, service.Id, null, request.PromotionCode), customerId,
-                    idempotencyKey, (placed, innerToken) => _appointments.AddAsync(new Appointment
+                    idempotencyKey, async (placed, innerToken) =>
                     {
-                        CustomerId = customerId,
-                        StaffMemberId = slot.StaffMemberId,
-                        OrderItemId = placed.Items.Single().Id,
-                        Date = date,
-                        StartTime = start,
-                        EndTime = slot.End,
-                        Status = AppointmentStatus.Held,
-                        HoldExpiresAtUtc = placed.PaymentDueAtUtc.Add(grace),
-                        Note = CleanNote(request.Note),
-                        CreatedAtUtc = _clock.UtcNow,
-                    }, innerToken), token);
+                        var isUnpaidCounter = paymentMethod == OrderPaymentMethod.PayAtSpa && placed.GrandTotal > 0;
+                        var appointment = new Appointment
+                        {
+                            CustomerId = customerId,
+                            StaffMemberId = slot.StaffMemberId,
+                            OrderItemId = placed.Items.Single().Id,
+                            Date = date,
+                            StartTime = start,
+                            EndTime = slot.End,
+                            Status = isUnpaidCounter ? AppointmentStatus.Confirmed : AppointmentStatus.Held,
+                            HoldExpiresAtUtc = isUnpaidCounter ? null : placed.PaymentDueAtUtc?.Add(grace),
+                            Note = CleanNote(request.Note),
+                            CreatedAtUtc = _clock.UtcNow,
+                        };
+                        await _appointments.AddAsync(appointment, innerToken);
+                        if (isUnpaidCounter)
+                            await _notifications.AppointmentConfirmedAsync(AppointmentNotice.Of(appointment, service.Id), null, notifyStaff: true, innerToken);
+                    }, token, paymentMethod, request.ExpectedTotal);
             }, cancellationToken);
         }
         catch (ConflictException) when (idempotencyKey != null)
         {
-            // The same key won a concurrent request (ux_orders_customer_id_idempotency_key); a slot conflict has no winner and rethrows.
+            // The same key won a concurrent request (ux_orders_customer_id_idempotency_key); a slot or total conflict has no winner and rethrows.
             var winner = await _orders.FindIdByIdempotencyKeyAsync(customerId, idempotencyKey.Value, cancellationToken);
             if (winner == null)
                 throw;
-            return await BookNowResultAsync(winner.Value, created: false, cancellationToken);
+            return await BookNowResultAsync(winner.Value, created: false, expectedMethod: paymentMethod, cancellationToken);
         }
-        return await BookNowResultAsync(order.Id, created: true, cancellationToken);
+        return await BookNowResultAsync(order.Id, created: true, expectedMethod: null, cancellationToken);
     }
 
     public async Task<OperationResult<MyAppointmentDto>> BookFromEntitlementAsync(BookAppointmentRequest request, CancellationToken cancellationToken)
@@ -185,6 +201,9 @@ public sealed class CustomerBookingService : ICustomerBookingService
                 appointment.TreatmentSessionId = session.Id;
             }
             await _appointments.AddAsync(appointment, token);
+            // NTF-E03 + E09, saved with the booking (BR-NTF-02). No actor: the event table gives the customer the confirmation of their
+            // own booking as a receipt (NTF-T13).
+            await _notifications.AppointmentConfirmedAsync(AppointmentNotice.Of(appointment, spaServiceId), null, notifyStaff: true, token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);
         return await GetAsync(appointment.Id, cancellationToken);
@@ -199,9 +218,12 @@ public sealed class CustomerBookingService : ICustomerBookingService
     private async Task<SessionBookingFacts> SessionFactsAsync(Guid sessionId, Guid customerId, CancellationToken cancellationToken) =>
         await _purchases.GetSessionFactsAsync(sessionId, customerId, cancellationToken) ?? throw BookingErrors.TreatmentSessionNotFound();
 
-    private async Task<OperationResult<BookNowResult>> BookNowResultAsync(Guid orderId, bool created, CancellationToken cancellationToken)
+    private async Task<OperationResult<BookNowResult>> BookNowResultAsync(Guid orderId, bool created, OrderPaymentMethod? expectedMethod,
+        CancellationToken cancellationToken)
     {
         var order = (await _orderService.GetAsync(orderId, cancellationToken)).Data!;
+        if (!created && expectedMethod.HasValue && order.PaymentMethod != expectedMethod.Value)
+            throw OrderErrors.IdempotencyConflict();
         // An Idempotency-Key first used for a plain order cannot be replayed as a booking.
         var appointmentId = order.Appointment?.Id
                             ?? throw new BusinessRuleException("Idempotency-Key này đã được dùng cho một đơn hàng khác.", "validation_error");

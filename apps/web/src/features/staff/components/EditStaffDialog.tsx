@@ -92,9 +92,9 @@ export function EditStaffDialog({ staff, open, onOpenChange, onSuccess }: EditSt
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Sửa thông tin nhân viên</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Sửa thông tin nhân viên</DialogTitle>
+          <DialogDescription className="sr-only">
             Cập nhật họ tên, số điện thoại, ngày vào làm hoặc chuyên môn.
           </DialogDescription>
         </DialogHeader>

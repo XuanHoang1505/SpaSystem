@@ -1,8 +1,20 @@
-import { RotateCcwIcon } from 'lucide-react';
+import { useMemo } from 'react';
+import { AlertCircleIcon } from 'lucide-react';
 import type { AppointmentStatus } from '@spa/shared-types';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+  DataTableDateRangeFilter,
+  DataTableToolbar,
+  type DataTableDateRangePreset,
+} from '@/components/shared/DataTable';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useServiceSearch } from '@/features/services/hooks/useServiceSearch';
+import { addDays, vietnamNow } from '@/lib/formatting/vietnamTime';
 
 export interface ServiceHistoryFilters {
   fromDate?: string;
@@ -11,101 +23,127 @@ export interface ServiceHistoryFilters {
   status?: AppointmentStatus;
 }
 
+export interface ServiceHistoryFilterToolbarProps {
+  filters: ServiceHistoryFilters;
+  onChange: (filters: ServiceHistoryFilters) => void;
+  onReset: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+}
+
 export function ServiceHistoryFilterToolbar({
   filters,
   onChange,
   onReset,
-}: {
-  filters: ServiceHistoryFilters;
-  onChange: (filters: ServiceHistoryFilters) => void;
-  onReset: () => void;
-}) {
-  const { data: serviceCatalog } = useServiceSearch({ pageSize: 50 });
+  onRefresh,
+  isRefreshing = false,
+}: ServiceHistoryFilterToolbarProps) {
+  const { data: serviceCatalog } = useServiceSearch({ pageSize: 100 });
 
-  const hasFilters = Boolean(
-    filters.fromDate || filters.toDate || filters.spaServiceId || filters.status,
+  const presets = useMemo<readonly DataTableDateRangePreset[]>(() => {
+    const today = vietnamNow().date;
+    const yearStart = `${today.slice(0, 4)}-01-01`;
+    return [
+      { id: 'today', label: 'Hôm nay', fromDate: today, toDate: today },
+      { id: 'last30', label: '30 ngày qua', fromDate: addDays(today, -29), toDate: today },
+      { id: 'last90', label: '90 ngày qua', fromDate: addDays(today, -89), toDate: today },
+      { id: 'thisYear', label: 'Năm nay', fromDate: yearStart, toDate: today },
+    ];
+  }, []);
+
+  const isDateRangeInvalid = Boolean(
+    filters.fromDate && filters.toDate && filters.fromDate > filters.toDate,
   );
 
+  const activeFilterCount = [
+    Boolean(filters.fromDate || filters.toDate),
+    Boolean(filters.spaServiceId),
+    Boolean(filters.status),
+  ].filter(Boolean).length;
+
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
-      <div className="space-y-1.5">
-        <label htmlFor="from-date" className="text-xs font-medium text-muted-foreground">
-          Từ ngày
-        </label>
-        <Input
-          id="from-date"
-          type="date"
-          value={filters.fromDate ?? ''}
-          onChange={(e) => onChange({ ...filters, fromDate: e.target.value || undefined })}
-          className="w-36 text-xs sm:text-sm"
-        />
-      </div>
+    <DataTableToolbar
+      filters={
+        <>
+          <DataTableDateRangeFilter
+            fromDate={filters.fromDate ?? ''}
+            toDate={filters.toDate ?? ''}
+            onChange={({ fromDate, toDate }) =>
+              onChange({
+                ...filters,
+                fromDate: fromDate || undefined,
+                toDate: toDate || undefined,
+              })
+            }
+            presets={presets}
+            placeholder="Khoảng ngày"
+            invalid={isDateRangeInvalid}
+            errorMessage={
+              isDateRangeInvalid ? 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.' : null
+            }
+            fromInputId="service-history-from-date"
+            toInputId="service-history-to-date"
+            ariaLabel="Chọn khoảng ngày sử dụng dịch vụ"
+          />
 
-      <div className="space-y-1.5">
-        <label htmlFor="to-date" className="text-xs font-medium text-muted-foreground">
-          Đến ngày
-        </label>
-        <Input
-          id="to-date"
-          type="date"
-          value={filters.toDate ?? ''}
-          onChange={(e) => onChange({ ...filters, toDate: e.target.value || undefined })}
-          className="w-36 text-xs sm:text-sm"
-        />
-      </div>
+          <Select
+            value={filters.spaServiceId ?? 'all'}
+            onValueChange={(value) =>
+              onChange({
+                ...filters,
+                spaServiceId: value === 'all' ? undefined : value,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label="Lọc theo dịch vụ"
+              className="h-9 max-w-[240px] min-w-[180px] text-sm"
+            >
+              <SelectValue placeholder="Tất cả dịch vụ" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả dịch vụ</SelectItem>
+              {serviceCatalog?.items.map((svc) => (
+                <SelectItem key={svc.id} value={svc.id}>
+                  {svc.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-      <div className="space-y-1.5">
-        <label htmlFor="service-select" className="text-xs font-medium text-muted-foreground">
-          Dịch vụ
-        </label>
-        <select
-          id="service-select"
-          value={filters.spaServiceId ?? ''}
-          onChange={(e) => onChange({ ...filters, spaServiceId: e.target.value || undefined })}
-          className="h-9 w-44 rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-xs transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
-        >
-          <option value="">Tất cả dịch vụ</option>
-          {serviceCatalog?.items.map((svc) => (
-            <option key={svc.id} value={svc.id}>
-              {svc.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor="status-select" className="text-xs font-medium text-muted-foreground">
-          Trạng thái
-        </label>
-        <select
-          id="status-select"
-          value={filters.status ?? ''}
-          onChange={(e) =>
-            onChange({
-              ...filters,
-              status: (e.target.value as AppointmentStatus) || undefined,
-            })
-          }
-          className="h-9 w-36 rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-xs transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
-        >
-          <option value="">Tất cả trạng thái</option>
-          <option value="completed">Đã hoàn thành</option>
-          <option value="no_show">Không đến</option>
-        </select>
-      </div>
-
-      {hasFilters && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onReset}
-          className="h-9 text-xs font-medium"
-        >
-          <RotateCcwIcon className="mr-1 size-3.5" aria-hidden="true" />
-          Đặt lại
-        </Button>
-      )}
-    </div>
+          <Select
+            value={filters.status ?? 'all'}
+            onValueChange={(value) =>
+              onChange({
+                ...filters,
+                status: value === 'all' ? undefined : (value as AppointmentStatus),
+              })
+            }
+          >
+            <SelectTrigger aria-label="Lọc theo trạng thái" className="h-9 w-44 text-sm">
+              <SelectValue placeholder="Tất cả trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả trạng thái</SelectItem>
+              <SelectItem value="completed">Đã hoàn thành</SelectItem>
+              <SelectItem value="no_show">Không đến</SelectItem>
+            </SelectContent>
+          </Select>
+        </>
+      }
+      hasFilters={activeFilterCount > 0}
+      activeFilterCount={activeFilterCount}
+      onReset={onReset}
+      onRefresh={onRefresh}
+      isRefreshing={isRefreshing}
+      validationMessage={
+        isDateRangeInvalid && (
+          <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+            <AlertCircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.</span>
+          </p>
+        )
+      }
+    />
   );
 }

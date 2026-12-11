@@ -19,11 +19,16 @@ public sealed class AppointmentCareController : ApiController
 {
     private readonly ISkinProfileService _profiles;
     private readonly IAppointmentCompletionService _completion;
+    private readonly IAppointmentProductService _products;
 
-    public AppointmentCareController(ISkinProfileService profiles, IAppointmentCompletionService completion)
+    public AppointmentCareController(
+        ISkinProfileService profiles,
+        IAppointmentCompletionService completion,
+        IAppointmentProductService products)
     {
         _profiles = profiles;
         _completion = completion;
+        _products = products;
     }
 
     [HttpGet("appointments/{id:guid}/skin-profile")]
@@ -73,4 +78,26 @@ public sealed class AppointmentCareController : ApiController
     public async Task<IActionResult> Complete(
         Guid id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CompleteAppointmentRequest? request, CancellationToken cancellationToken) =>
         HandleResult(await _completion.CompleteAsync(id, request ?? new CompleteAppointmentRequest(null), cancellationToken));
+
+    /// <summary>UC-SPA-36: owner and assigned staff read care products used in this visit (Q-94, internal only).</summary>
+    [HttpGet("appointments/{id:guid}/products")]
+    [Authorize(Roles = $"{SecurityRoles.Owner},{SecurityRoles.Staff}")]
+    [ProducesResponseType<ApiResponse<AppointmentProductsDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProducts(Guid id, CancellationToken cancellationToken) =>
+        HandleResult(await _products.GetAsync(id, cancellationToken));
+
+    /// <summary>UC-SPA-36: assigned staff replaces the care products used in this visit in one transaction (BR-CPR-03..06).</summary>
+    [HttpPut("appointments/{id:guid}/products")]
+    [Authorize(Policy = Permissions.CareWrite)]
+    [ProducesResponseType<ApiResponse<AppointmentProductsDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SaveProducts(Guid id, SaveAppointmentProductsRequest request, CancellationToken cancellationToken) =>
+        HandleResult(await _products.SaveAsync(id, request, cancellationToken));
 }

@@ -198,19 +198,18 @@ export function ServiceCategoriesDialog({
       }}
     >
       <DialogContent ref={scrollContainerRef} className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between gap-4 pr-5">
-            <div>
-              <DialogTitle>Danh mục dịch vụ</DialogTitle>
-            </div>
-            {formMode === 'idle' && !deletingCategory && (
-              <Button size="sm" onClick={startCreate} className="gap-1.5 text-xs">
-                <PlusIcon className="size-3.5" />
-                Thêm danh mục
-              </Button>
-            )}
-          </div>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Danh mục dịch vụ</DialogTitle>
         </DialogHeader>
+
+        {formMode === 'idle' && !deletingCategory && (
+          <div className="flex justify-end">
+            <Button size="sm" onClick={startCreate} className="gap-1.5 text-xs">
+              <PlusIcon className="size-3.5" />
+              Thêm danh mục
+            </Button>
+          </div>
+        )}
 
         {deleteError && (
           <Alert variant="destructive">

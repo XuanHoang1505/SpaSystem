@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { AppointmentListItem } from '@spa/shared-types';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { vietnamNow } from '@/lib/formatting/vietnamTime';
 import type { OwnerAppointmentAction } from '../../appointmentStatus';
 import { errorMessageOf } from '../../errors';
@@ -65,15 +64,7 @@ export function OwnerAppointmentsView() {
     : null;
 
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
-      <OrdersBreadcrumb
-        trail={[
-          { label: 'Trang chủ', to: '/' },
-          { label: 'Tài khoản', to: '/account' },
-          { label: 'Lịch hẹn' },
-        ]}
-      />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <Tabs
         value={filters.view}
         onValueChange={(val) => filters.setView(val as OwnerAppointmentsViewMode)}
@@ -81,8 +72,7 @@ export function OwnerAppointmentsView() {
       >
         <PageHeader
           title="Lịch hẹn"
-          description="Theo dõi, xác nhận và điều chỉnh lịch hẹn của khách."
-          className="border-b pb-4 sm:items-center"
+          className="border-b pb-3"
           actions={
             <TabsList className="grid w-full grid-cols-2 sm:w-auto">
               <TabsTrigger value="list">Danh sách</TabsTrigger>
@@ -91,10 +81,15 @@ export function OwnerAppointmentsView() {
           }
         />
 
-        <OwnerAppointmentFilters filters={filters} />
-
-        <TabsContent value="list" className="space-y-4 pt-1">
+        <TabsContent value="list" className="space-y-4">
           <OwnerAppointmentsTable
+            toolbar={
+              <OwnerAppointmentFilters
+                filters={filters}
+                onRefresh={() => void query.refetch()}
+                isRefreshing={query.isFetching && !query.isLoading}
+              />
+            }
             data={query.data?.items}
             page={
               query.data
@@ -119,7 +114,12 @@ export function OwnerAppointmentsView() {
           />
         </TabsContent>
 
-        <TabsContent value="day" className="space-y-4 pt-1">
+        <TabsContent value="day" className="space-y-4">
+          <OwnerAppointmentFilters
+            filters={filters}
+            onRefresh={() => void query.refetch()}
+            isRefreshing={query.isFetching && !query.isLoading}
+          />
           <DayCalendar
             date={filters.date}
             today={vietnamNow()}

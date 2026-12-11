@@ -1,14 +1,18 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NhuNguyetSpa.Application.Common.Storage;
 using NhuNguyetSpa.Application.Interfaces.Services.AiAssistant;
 using NhuNguyetSpa.Application.Interfaces.Services.Auth;
 using NhuNguyetSpa.Application.Interfaces.Services.Bookings;
 using NhuNguyetSpa.Application.Interfaces.Services.Care;
+using NhuNguyetSpa.Application.Interfaces.Services.CareProducts;
 using NhuNguyetSpa.Application.Interfaces.Services.Catalog;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Interfaces.Services.Orders;
 using NhuNguyetSpa.Application.Interfaces.Services.Payments;
 using NhuNguyetSpa.Application.Interfaces.Services.Purchases;
+using NhuNguyetSpa.Application.Interfaces.Services.Reviews;
 using NhuNguyetSpa.Application.Interfaces.Services.Reports;
 using NhuNguyetSpa.Application.Interfaces.Services.Promotions;
 using NhuNguyetSpa.Application.Interfaces.Services.Staff;
@@ -19,12 +23,15 @@ using NhuNguyetSpa.Application.UseCases.AiAssistant;
 using NhuNguyetSpa.Application.UseCases.Auth;
 using NhuNguyetSpa.Application.UseCases.Bookings;
 using NhuNguyetSpa.Application.UseCases.Care;
+using NhuNguyetSpa.Application.UseCases.CareProducts;
 using NhuNguyetSpa.Application.UseCases.Catalog;
+using NhuNguyetSpa.Application.UseCases.Notifications;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Application.UseCases.Payments;
 using NhuNguyetSpa.Application.UseCases.Promotions;
 using NhuNguyetSpa.Application.UseCases.Purchases;
 using NhuNguyetSpa.Application.UseCases.Reports;
+using NhuNguyetSpa.Application.UseCases.Reviews;
 using NhuNguyetSpa.Application.UseCases.Staff;
 using NhuNguyetSpa.Application.UseCases.Users;
 using NhuNguyetSpa.Application.UseCases.Treatments;
@@ -37,11 +44,21 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddLogging();
-        services.AddAutoMapper(_ => { }, typeof(DependencyInjection).Assembly);
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IGoogleSignInService, GoogleSignInService>();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<IMyNotificationService, MyNotificationService>();
+        services.AddScoped<IAppointmentReminderService, AppointmentReminderService>();
+        services.AddScoped<IInstallmentReminderService, InstallmentReminderService>();
+        // The API swaps in SignalR (BR-NTF-09); other hosts push nothing.
+        services.TryAddSingleton<INotificationRealtime, NullNotificationRealtime>();
         services.AddScoped<CatalogViewer>();
+        services.AddScoped<CatalogRatings>();
+        services.AddScoped<IProductReviewService, ProductReviewService>();
+        services.AddScoped<IMyReviewService, MyReviewService>();
+        services.AddScoped<IReviewManagementService, ReviewManagementService>();
         services.AddScoped<IServiceCategoryService, ServiceCategoryService>();
         services.AddScoped<IServiceCatalogService, ServiceCatalogService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
@@ -61,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<EntitlementIssuer>();
         services.AddScoped<BookingSlotReserver>();
         services.AddScoped<MyAppointmentReader>();
+        services.AddScoped<InstallmentPlanning>();
         services.AddScoped<OrderPlacement>();
         services.AddScoped<OrderCancellation>();
         services.AddScoped<IOrderService, OrderService>();
@@ -73,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<IMyTreatmentService, MyTreatmentService>();
         services.AddScoped<ITreatmentManagementService, TreatmentManagementService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<ICounterPaymentService, CounterPaymentService>();
         services.AddScoped<IOrderExpiryService, OrderExpiryService>();
         services.AddScoped<IAppointmentCompletionService, AppointmentCompletionService>();
         services.AddScoped<ISkinProfileService, SkinProfileService>();
@@ -80,6 +99,11 @@ public static class DependencyInjection
         services.AddScoped<IAssignedAppointmentService, AssignedAppointmentService>();
         services.AddScoped<IMyWorkScheduleService, MyWorkScheduleService>();
         services.AddScoped<ICareHistoryService, CareHistoryService>();
+        services.AddScoped<ICareProductService, CareProductService>();
+        services.AddScoped<ICareProductImageService, CareProductImageService>();
+        services.AddScoped<ICareProductImportService, CareProductImportService>();
+        services.AddScoped<IAppointmentProductService, AppointmentProductService>();
+        services.AddScoped<IStaffCertificationService, StaffCertificationService>();
         services.AddScoped<AiToolExecutor>();
         services.AddScoped<IAiAssistantService, AiAssistantService>();
         return services;

@@ -105,9 +105,9 @@ export function CreateStaffDialog({ open, onOpenChange, onSuccess }: CreateStaff
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Thêm nhân viên mới</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Thêm nhân viên mới</DialogTitle>
+          <DialogDescription className="sr-only">
             Tạo tài khoản nhân viên. Mật khẩu tạm thời sẽ được tạo và gửi tự động qua email.
           </DialogDescription>
         </DialogHeader>
@@ -194,7 +194,7 @@ export function CreateStaffDialog({ open, onOpenChange, onSuccess }: CreateStaff
           {/* Assigned Services */}
           <div className="space-y-2 pt-1">
             <Label>Dịch vụ phụ trách (có thể chọn sau)</Label>
-            <div className="max-h-40 space-y-2 divide-y overflow-y-auto rounded-lg border bg-card/40 p-3">
+            <div className="relative max-h-40 space-y-2 divide-y overflow-y-auto rounded-lg border bg-card/40 p-3">
               {activeServices.length === 0 ? (
                 <p className="text-xs text-muted-foreground italic">
                   Không có dịch vụ nào đang mở bán.
@@ -203,7 +203,7 @@ export function CreateStaffDialog({ open, onOpenChange, onSuccess }: CreateStaff
                 activeServices.map((svc) => (
                   <label
                     key={svc.id}
-                    className="flex cursor-pointer items-center gap-2.5 pt-2 text-sm first:pt-0"
+                    className="relative flex cursor-pointer items-center gap-2.5 pt-2 text-sm first:pt-0"
                   >
                     <Checkbox
                       checked={selectedServices.includes(svc.id)}

@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   ApiClient,
   ApiClientError,
+  AppointmentsApi,
+  OwnerAppointmentsApi,
   SystemApi,
   checkSystemStatus,
   validateApiBaseUrl,
@@ -118,5 +120,46 @@ describe('ApiClient', () => {
     await expect(
       new ApiClient('https://api.example').get('//other.example'),
     ).rejects.toBeInstanceOf(ApiClientError);
+  });
+
+  it('posts empty body to encoded collect-payment URL and preserves BookNow idempotency header', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"success":true,"data":{}}'));
+    const client = new ApiClient('https://api.example', { fetch: fetcher });
+
+    await new OwnerAppointmentsApi(client).collectPayment('visit/123 456');
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      'https://api.example/api/v1/appointments/visit%2F123%20456/collect-payment',
+      expect.objectContaining({
+        method: 'POST',
+        body: undefined,
+      }),
+    );
+
+    await new AppointmentsApi(client).bookNow(
+      {
+        spaServiceId: 'svc-1',
+        date: '2026-12-01',
+        startTime: '09:00',
+        paymentMethod: 'pay_at_spa',
+        expectedTotal: 650000,
+      },
+      'idem-key-1',
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      'https://api.example/api/v1/me/appointments/book-now',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Idempotency-Key': 'idem-key-1' }),
+        body: JSON.stringify({
+          spaServiceId: 'svc-1',
+          date: '2026-12-01',
+          startTime: '09:00',
+          paymentMethod: 'pay_at_spa',
+          expectedTotal: 650000,
+        }),
+      }),
+    );
   });
 });

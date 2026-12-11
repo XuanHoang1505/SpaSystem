@@ -110,9 +110,9 @@ export function UpdateTreatmentDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cập nhật phác đồ điều trị</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Cập nhật phác đồ điều trị</DialogTitle>
+          <DialogDescription className="sr-only">
             {treatment ? `${treatment.packageName} — ${treatment.customer.fullName}` : ''}
           </DialogDescription>
         </DialogHeader>

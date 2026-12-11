@@ -4,7 +4,6 @@ import { ownerUsersQueryKeys } from '@spa/api-client';
 import type { UserDetail, UserFilterParams, UserListItem, UserRole } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { useAuthStore } from '@/stores/authStore';
 import { useFetchOwnerUser, useOwnerUsers } from '../../hooks/useOwnerUsers';
 import { isUserStatus } from '../../userStatus';
@@ -13,12 +12,6 @@ import { EditUserDialog } from './EditUserDialog';
 import { UserDetailSheet } from './UserDetailSheet';
 import { UserFilterToolbar } from './UserFilterToolbar';
 import { UserTable, type UserAction } from './UserTable';
-
-const trail = [
-  { label: 'Trang chủ', to: '/' },
-  { label: 'Quản trị spa', to: '/owner' },
-  { label: 'Tài khoản người dùng' },
-];
 
 const roles: readonly UserRole[] = ['customer', 'staff', 'owner'];
 const toRole = (value: string) => roles.find((role) => role === value);
@@ -71,25 +64,27 @@ export function OwnerUsersView() {
   };
 
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={trail} />
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Tài khoản người dùng"
-        description="Tìm, xem và cập nhật tài khoản khách hàng, nhân viên, chủ spa. Khóa tài khoản sẽ đăng xuất người đó khỏi mọi thiết bị."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
-      <div className="space-y-4">
-        <UserFilterToolbar
-          search={search}
-          onSearchChange={table.setSearch}
-          role={role ?? ''}
-          onRoleChange={(value) => setFilter('role', value || null)}
-          status={status ?? ''}
-          onStatusChange={(value) => setFilter('status', value || null)}
-          hasFilters={table.hasFilters}
-          onReset={table.resetFilters}
-        />
+      <div>
         <UserTable
+          toolbar={
+            <UserFilterToolbar
+              search={search}
+              onSearchChange={table.setSearch}
+              role={role ?? ''}
+              onRoleChange={(value) => setFilter('role', value || null)}
+              status={status ?? ''}
+              onStatusChange={(value) => setFilter('status', value || null)}
+              hasFilters={table.hasFilters}
+              onReset={table.resetFilters}
+              onRefresh={() => void users.refetch()}
+              isRefreshing={users.isFetching && !users.isLoading}
+            />
+          }
           data={data?.items}
           page={
             data

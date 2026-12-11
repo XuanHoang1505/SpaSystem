@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { CareHistoryItem } from '@spa/shared-types';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { careErrorMessage } from '../../errors';
 import { useCareHistory } from '../../hooks/useCareQueries';
 import { CareHistoryFilters } from './CareHistoryFilters';
@@ -16,19 +15,17 @@ export function CareHistoryView() {
   const [visit, setVisit] = useState<CareHistoryItem | null>(null);
 
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
-      <OrdersBreadcrumb
-        trail={[{ label: 'Trang chủ', to: '/' }, { label: 'Lịch sử khách đã chăm sóc' }]}
-      />
-      <PageHeader
-        title="Lịch sử khách đã chăm sóc"
-        description="Các buổi chăm sóc bạn đã hoàn thành. Chọn một buổi để xem hồ sơ da và các lần trước của khách."
-        className="border-b pb-4"
-      />
-
-      <CareHistoryFilters filters={filters} />
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+      <PageHeader title="Lịch sử khách đã chăm sóc" className="border-b pb-3" />
 
       <CareHistoryTable
+        toolbar={
+          <CareHistoryFilters
+            filters={filters}
+            onRefresh={() => void query.refetch()}
+            isRefreshing={query.isFetching && !query.isLoading}
+          />
+        }
         data={filters.params ? query.data : undefined}
         isLoading={filters.params !== null && query.isLoading}
         isFetching={query.isFetching}

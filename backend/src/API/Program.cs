@@ -13,6 +13,11 @@ builder.Services.AddApiFoundation(builder.Configuration);
 builder.Services.AddApiAuthentication();
 
 var app = builder.Build();
+if (args.Contains(SeedCommand.FullArgument))
+{
+    await SeedCommand.RunFullAsync(app);
+    return;
+}
 if (args.Contains(SeedCommand.CatalogArgument))
 {
     await SeedCommand.RunCatalogAsync(app);
@@ -21,6 +26,11 @@ if (args.Contains(SeedCommand.CatalogArgument))
 if (args.Contains(SeedCommand.Argument) || args.Contains(SeedCommand.DemoArgument))
 {
     await SeedCommand.RunAsync(app, withDemo: args.Contains(SeedCommand.DemoArgument));
+    return;
+}
+if (args.Contains(SeedCommand.SeedNotificationsArgument))
+{
+    await SeedCommand.SeedCustomerNotificationsAsync(app, "customer@gmail.com");
     return;
 }
 
@@ -43,6 +53,9 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+// BR-NTF-11: a connection closes when its access token expires; the client reconnects with a fresh one.
+app.MapHub<NhuNguyetSpa.API.Realtime.NotificationHub>(NhuNguyetSpa.API.Realtime.NotificationHub.Path,
+    options => options.CloseOnAuthenticationExpiration = true);
 app.MapApiHealthChecks();
 app.Run();
 

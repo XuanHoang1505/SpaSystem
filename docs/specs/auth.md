@@ -1,9 +1,9 @@
 # Tài khoản & xác thực — đặc tả
 
 - **Nhóm:** `Auth`, `Users` · **Sprint:** 1 · **Nguồn:** DA §2.2.3 (UC Đăng nhập) / ĐX
-- **Entity:** `User` (bảng `users`), `RefreshToken` (bảng `refresh_tokens`), `OwnerProfile` (bảng `owner_profiles`), `Customer` (bảng `customers`), `StaffMember` (bảng `staff_members`, chỉ đọc), `OtpCode` (bảng `otp_codes`) — xem [glossary](../domain/glossary.md), [data-model](../domain/data-model.md)
+- **Entity:** `User` (bảng `users`), `RefreshToken` (bảng `refresh_tokens`), `OwnerProfile` (bảng `owner_profiles`), `Customer` (bảng `customers`), `StaffMember` (bảng `staff_members`, chỉ đọc), `OtpCode` (bảng `otp_codes`), `UserExternalLogin` (bảng `user_external_logins`) — xem [glossary](../domain/glossary.md), [data-model](../domain/data-model.md)
 - **Trạng thái triển khai:** xem [progress.md](../progress.md)
-- **Đã đặc tả:** UC-SPA-02 và seed tài khoản chủ spa (dev) — **đã triển khai backend 25/10/2026** (kế hoạch: `docs/superpowers/plans/2026-10-25-uc-spa-02-login.md`). UC-SPA-01 và UC-SPA-03 — **đã triển khai backend 25/10/2026** (gửi mail thật qua Gmail SMTP; kế hoạch: `docs/superpowers/plans/2026-10-25-uc-spa-01-03-otp.md`). BE-1 (phiên web bằng cookie, `resendAvailableAtUtc`) — **đã triển khai backend 05/11/2026**. UC-SPA-04, 05 — **đã triển khai backend 01/11/2026** (thư mục backend `Users`; kế hoạch: `docs/superpowers/plans/2026-11-01-uc-spa-04-05-accounts.md`).
+- **Đã đặc tả:** UC-SPA-02 và seed tài khoản chủ spa (dev) — **đã triển khai backend 25/10/2026** (kế hoạch: `docs/superpowers/plans/2026-10-25-uc-spa-02-login.md`). UC-SPA-01 và UC-SPA-03 — **đã triển khai backend 25/10/2026** (gửi mail thật qua Gmail SMTP; kế hoạch: `docs/superpowers/plans/2026-10-25-uc-spa-01-03-otp.md`). BE-1 (phiên web bằng cookie, `resendAvailableAtUtc`) — **đã triển khai backend 05/11/2026**. UC-SPA-04, 05 — **đã triển khai backend 01/11/2026** (thư mục backend `Users`; kế hoạch: `docs/superpowers/plans/2026-11-01-uc-spa-04-05-accounts.md`). Đăng nhập bằng Google (chỉ web, Q-84) — **đã triển khai backend và web 19/11/2026**, xem mục "Đăng nhập bằng Google".
 
 ## Use case
 
@@ -719,6 +719,239 @@ Phạm vi: web, chủ spa, `OwnerLayout` (theme sáng và tối). Không có mà
 | AUTH-UI-T44 | Sửa: họ tên trống; SĐT chỉ đọc; lưu thành công                                                         | Lỗi dưới ô, không gọi API; không có ô SĐT sửa được; `PUT` gửi SĐT cũ + 3 trường, toast, Sheet cập nhật                     |
 | AUTH-UI-T45 | Khóa tài khoản `active`; mở khóa `locked`; dòng của chính chủ spa                                      | `PATCH { status: 'locked' }` / `{ status: 'active' }`, toast, danh sách làm mới; dòng chính mình không có "Khóa tài khoản" |
 | AUTH-UI-T46 | Khóa gặp `cannot_lock_self`, `account_inactive`, `user_not_found`                                      | Toast tương ứng; `user_not_found` đóng Sheet và làm mới                                                                    |
+
+## Giao diện (mobile): UC-SPA-01, 02, 03
+
+Phạm vi: Android (Expo Go SDK 57), ba màn SCR-M06, M07, M08 và **nền tảng phiên đăng nhập** mà mọi màn mobile sau này dùng. UC-SPA-04 (hồ sơ) nằm ở mục riêng bên dưới. Không làm trong mục này: màn nghiệp vụ của các khu vực.
+
+Feature: `apps/mobile/src/features/auth/` (`screens/`, `components/`, `hooks/`, `schemas.ts`, `errors.ts`, `index.ts`); route file trong `app/(public)` chỉ render screen. Hợp đồng dùng lại nguyên `AuthApi`, `authErrorCodes`, kiểu trong `@spa/shared-types` (không thêm kiểu mới).
+
+### Phiên đăng nhập trên mobile
+
+- **Chế độ body (không cookie):** mobile **không** gửi header `X-Auth-Transport: cookie`, nên `/auth/login` và `/auth/refresh` trả `refreshToken` trong body (BR-AUTH-21, AUTH-T44). Backend không cần sửa.
+- **Lưu trữ:** refresh token trong `expo-secure-store` (khóa `spa.refresh_token`, thêm bằng `npx expo install expo-secure-store`). Access token, hạn và `user` chỉ trong bộ nhớ: `stores/authStore.ts` (Zustand, không persist) `{ status: 'restoring' | 'authenticated' | 'anonymous', user: AuthUser | null, accessToken, accessTokenExpiresAtUtc }`, thay kiểu `AuthSession { userId, roles[] }` hiện tại. Không dùng AsyncStorage.
+- **Client dùng chung:** `src/lib/api/client.ts` tạo một `ApiClient` gắn `Authorization: Bearer` từ store; gặp `401` ở request có Bearer thì gọi làm mới **một lần** (các request đồng thời dùng chung một lời gọi `/auth/refresh`) rồi gửi lại; làm mới bị từ chối (`401`/`403`/`429`) thì xóa phiên + secure store và về `anonymous`. Mất mạng hoặc 5xx giữ phiên. `src/lib/api/session.ts`: `restoreSession`, `refreshSession`, `signIn(result)`, `signOut()`.
+- **Khởi động app:** `AppProviders` đọc refresh token; có thì gọi `/auth/refresh` với body (`status = restoring` trong lúc chờ, hiện `AppLoader`); thành công lưu token mới (xoay vòng); bị từ chối thì xóa token, `anonymous`. Không có token → `anonymous` ngay.
+- **Đăng xuất:** `POST /auth/logout` với Bearer + `{ refreshToken }`; dù API lỗi vẫn xóa phiên và secure store, `queryClient.clear()`, về màn chính. Nút "Đăng xuất" đặt ở tab "Cá nhân" (khách) và màn "Tổng quan" của nhân viên, chủ spa (các màn này vẫn là placeholder, chỉ thêm nút).
+- **Chặn khu vực:** `_layout.tsx` của `(customer)`, `(staff)`, `(owner)` dùng `RouteGuard` (`src/components/auth/RouteGuard.tsx`): `restoring` → `AppLoader`; `anonymous` → `/(public)/login?redirect=<đường dẫn>`; sai vai trò → màn "Không có quyền truy cập" (`app/forbidden.tsx`, route mới ở gốc, ngoài các nhóm vai trò; quyết định 12/11/2026). Chỉ là trải nghiệm, API vẫn kiểm tra quyền.
+- **Màn "Không có quyền truy cập" (`app/forbidden.tsx`):** `AppScreen` gồm nhãn "403", tiêu đề "Không có quyền truy cập", mô tả "Tài khoản của bạn không dùng được khu vực này.", nút "Về không gian của tôi" (`homePathFor(role)`, chỉ khi đã đăng nhập) và nút phụ "Về trang chủ" (`/`). Dùng `router.replace` để nút quay lại của Android không đưa người dùng về lại khu vực bị chặn.
+- **Sau đăng nhập:** có `redirect` hợp lệ (bắt đầu `/`, thuộc khu vực của vai trò hoặc route công khai) thì `router.replace(redirect)`, không thì về `homePathFor(role)`: khách `/(customer)/home`, nhân viên `/(staff)/dashboard`, chủ spa `/(owner)/dashboard`. `queryClient.clear()` khi phiên đổi.
+- **Màn chính (`HomeScreen`):** chưa đăng nhập → "Đăng nhập", "Đăng ký" thay cho ba nút vào khu vực; đã đăng nhập → "Vào không gian của tôi" (`homePathFor`) và lời chào tên. Hai nút danh mục giữ nguyên.
+
+### SCR-M06 — Đăng nhập (`app/(public)/login.tsx`)
+
+- **Trường:** "Email hoặc số điện thoại" (`autoComplete="username"`, `textContentType="username"`, `autoCapitalize="none"`, `keyboardType="email-address"`), "Mật khẩu" (`secureTextEntry`, nút icon `Eye`/`EyeOff` có `accessibilityLabel` "Hiện mật khẩu"/"Ẩn mật khẩu", vùng chạm 48dp). Kiểm tra như SCR-W07.
+- **Liên kết:** "Quên mật khẩu?" → `/(public)/forgot-password`; "Chưa có tài khoản? Đăng ký" → `/(public)/register`.
+- **Điền sẵn:** tham số route `login` do màn đăng ký/đặt lại mật khẩu truyền sang (`router.replace({ pathname, params: { login } })`).
+- **Mã lỗi:** như bảng SCR-W07. `Alert` của web dùng component mới toast (`src/components/common/AppNotice.tsx`, `tone: 'error' | 'info' | 'success'`, `accessibilityRole="alert"`); toast thay bằng toast trên màn hoặc `Alert.alert` của React Native khi điều hướng đi.
+
+### SCR-M07 — Đăng ký + OTP (`app/(public)/register.tsx`)
+
+- Hai bước trong một màn, cùng trường, kiểm tra, đếm ngược `expiresAtUtc`/`resendAvailableAtUtc` và mã lỗi như SCR-W08 (bước 1: họ tên, email, SĐT `keyboardType="phone-pad"`, mật khẩu, xác nhận; bước 2: ô "Mã OTP" `keyboardType="number-pad"`, `textContentType="oneTimeCode"`, chỉ nhận 6 chữ số).
+- Thành công `201`: `Alert.alert('Đăng ký thành công', 'Vui lòng đăng nhập.')` rồi `router.replace` sang đăng nhập với `login = email`.
+- Đổi bước: cuộn lên đầu và đặt focus đọc màn hình vào tiêu đề bước (`accessibilityRole="header"`).
+
+### SCR-M08 — Quên mật khẩu (`app/(public)/forgot-password.tsx`, route mới)
+
+- Ba bước như SCR-W09 ("Bước x/3" + thanh tiến độ ba đoạn dùng token `colors.primary`/`colors.border`): email → OTP (câu trung lập, đếm ngược, gửi lại) → mật khẩu mới ("Hoàn tất trước HH:mm").
+- Thành công `204`: nếu đang có phiên thì `signOut()` cục bộ (backend đã thu hồi mọi refresh token), `Alert.alert` "Đặt lại mật khẩu thành công…", về đăng nhập với `login = email`.
+- Thêm `Stack.Screen name="forgot-password"` "Quên mật khẩu" vào `(public)/_layout.tsx`.
+
+### Thư viện icon (quyết định 12/11/2026)
+
+- **Chọn `lucide-react-native` + `react-native-svg`.** Cùng bộ icon Lucide với web (`lucide-react`), nên hai nền tảng dùng chung tên và hình icon (`Eye`, `EyeOff`, `LogOut`, `ShieldAlert`…). `react-native-svg` có sẵn trong Expo Go SDK 57 (bản `15.15.4` theo `bundledNativeModules.json`), cài bằng `npx expo install react-native-svg`; `lucide-react-native` chỉ là mã JS, cài bằng `npm install --workspace @spa/mobile`, nhập từng icon (không nhập cả gói).
+- **Phương án đã cân nhắc:** `@expo/vector-icons` (có sẵn trong Expo Go, bộ `Feather` gần giống Lucide) không cần thêm native nhưng tên/hình lệch với web và nạp cả font icon; `expo-symbols` chỉ có SF Symbols trên iOS, không dùng được cho Android.
+- Màu icon lấy từ token `colors` (`colors.muted`, `colors.primary`), không viết mã màu. Jest: thêm `lucide-react-native` và `react-native-svg` vào `transformIgnorePatterns`.
+
+### Trạng thái, cấu hình, a11y (cả ba màn)
+
+- Bốn trạng thái của form: sẵn sàng / đang gửi (`AppButton loading`, ô `editable={false}`) / lỗi (dưới ô hoặc toast) / thành công (sang bước hoặc điều hướng).
+- Thiếu hoặc sai `EXPO_PUBLIC_API_BASE_URL` → toast "Configuration Error", nút gửi tắt, không gọi mạng.
+- `AppScreen` lo bàn phím; nút chính rộng toàn màn; mọi vùng chạm ≥ 48dp; nút icon hiện/ẩn mật khẩu có `accessibilityLabel`; lỗi dùng `accessibilityRole="alert"`; dòng đếm ngược chỉ thông báo khi đổi trạng thái (không đọc mỗi giây).
+
+### Thiếu từ backend
+
+Không. `/auth/*` đã hỗ trợ chế độ body cho mobile.
+
+### Kiểm thử giao diện (mobile)
+
+Jest + Testing Library Native, `fetch` giả, `expo-secure-store` và `expo-router` mock.
+
+| Mã          | Tình huống                                                                                                           | Kết quả mong đợi                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| AUTH-UI-T60 | Đăng nhập thành công (khách / nhân viên / chủ spa); có `redirect` hợp lệ / không hợp lệ                              | Lưu refresh token vào secure store, store `authenticated`; `router.replace` đúng trang chủ vai trò / `redirect`            |
+| AUTH-UI-T61 | Đăng nhập: thiếu trường; `invalid_credentials`; `account_locked`; `rate_limited`; mất mạng                           | Lỗi dưới ô, không gọi API; toast message server + xóa mật khẩu; giữ dữ liệu; thông báo mạng                                |
+| AUTH-UI-T62 | Không gửi header `X-Auth-Transport`; body login không có cookie                                                      | Đúng chế độ body                                                                                                           |
+| AUTH-UI-T63 | Khởi động có refresh token hợp lệ / bị từ chối 401 / mất mạng; không có token                                        | `authenticated` + lưu token mới / xóa token, `anonymous` / giữ token, `anonymous` tạm / `anonymous` không gọi mạng         |
+| AUTH-UI-T64 | Request có Bearer gặp 401 → làm mới thành công → gửi lại; hai request 401 đồng thời                                  | Một `/auth/refresh`, cả hai gửi lại thành công                                                                             |
+| AUTH-UI-T65 | `RouteGuard`: `restoring` / `anonymous` / sai vai trò / đúng vai trò                                                 | Loader / về đăng nhập kèm `redirect` / màn "Không có quyền truy cập" (nút "Về không gian của tôi" đúng vai trò) / hiện màn |
+| AUTH-UI-T66 | Đăng xuất: API 204 / API lỗi                                                                                         | Cả hai: xóa secure store, `anonymous`, `queryClient` rỗng                                                                  |
+| AUTH-UI-T67 | Đăng ký: validate bước 1; gửi mã → bước 2 có đếm ngược; `email_exists` ở bước 2 về bước 1; `otp_invalid`; thành công | Đúng hành vi như SCR-W08; thành công `Alert.alert` + về đăng nhập với email điền sẵn                                       |
+| AUTH-UI-T68 | Quên mật khẩu: bước 1 → 2 (câu trung lập) → 3; `invalid_reset_token` về bước 1; thành công                           | Đúng hành vi như SCR-W09; thành công về đăng nhập với email điền sẵn                                                       |
+| AUTH-UI-T69 | Thiếu `EXPO_PUBLIC_API_BASE_URL`                                                                                     | toast "Configuration Error", nút gửi tắt, không gọi `fetch`                                                                |
+
+## Giao diện (mobile): UC-SPA-04
+
+Phạm vi: Android (Expo Go SDK 57). Ba vai trò đã đăng nhập (`account.self`: khách, nhân viên, chủ spa) xem và sửa hồ sơ của chính mình, đổi mật khẩu, đổi ảnh đại diện. Không làm UC-SPA-05 (không có màn Android). Không thêm mục "Thông báo" hay màn đơn hàng/lịch sử mới: tab Cá nhân giữ các lối tắt đã có.
+
+Feature: `apps/mobile/src/features/users/` (`screens/`, `components/AccountPanel.tsx`, `hooks/`, `schemas.ts`, `index.ts`). Ba file `app/(customer|staff|owner)/profile.tsx` chỉ render screen. Hợp đồng dùng `UsersApi`, `usersQueryKeys.me()`, `MeDto` có sẵn. Không thêm kiểu mới trong `shared-types`.
+
+**Đã chốt 13/11/2026, sửa cùng ngày:** tab hồ sơ chỉ hiện cụm thông tin và menu lối tắt. Bấm cụm thông tin mở `app/account.tsx` trên stack gốc (cùng lớp với giỏ hàng và thanh toán). Đổi mật khẩu ở `app/password.tsx`. Không có Stitch.
+
+### SCR-M15 — Tab hồ sơ (khách, nhân viên, chủ spa)
+
+`data_screens.py` gán SCR-M15 cho khách (`app/(customer)/profile.tsx`, "Menu + form"). Nhân viên và chủ spa đã có tab cùng vai trò (`profile.tsx`, nhãn "Cá nhân"). Form nằm ở `app/account.tsx` trên stack gốc, mở khi bấm cụm thông tin đầu tab.
+
+|         |                                                                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mã      | SCR-M15 cho khách. Tab nhân viên và chủ spa dùng cùng khối form, cùng hợp đồng với SCR-W22                                                                          |
+| Route   | Tab: `app/(customer)/profile.tsx` ("Tài khoản"), `app/(staff)/profile.tsx`, `app/(owner)/profile.tsx`. Form: `app/account.tsx` và `app/password.tsx` trên stack gốc |
+| Vai trò | Khách, nhân viên, chủ spa đã đăng nhập. Khách chưa đăng nhập giữ màn chào                                                                                           |
+| Layout  | Tab một cột. Cụm thông tin mở trang cập nhật. Menu lối tắt là danh sách full width                                                                                  |
+
+**Khách chưa đăng nhập:** giữ màn chào, Đăng nhập, Đăng ký và các lối tắt khám phá. Không gọi `GET /me`, không hiện form.
+
+**Đã đăng nhập (cả ba tab, `SignedInProfile`):** thẻ nền trắng (`colors.card`, bo `radius.card`, viền và bóng nhẹ) có nhãn "Cập nhật tài khoản": ảnh tròn 64dp (ảnh từ `GET /me`, không có thì hai chữ cái đầu), tên, nhãn vai trò dạng viên thuốc nền `colors.primarySoft` kèm biểu tượng (khách `UserStar`, nhân viên `BadgeCheck`, chủ spa `Crown`), dòng "Thành viên từ MM/YYYY" (từ `createdAtUtc`, giờ VN), nút ✎. Không hiện email. Bấm thẻ mở trang cập nhật. Dưới thẻ là các nhóm menu có tiêu đề (`ProfileMenu` với `sections`): khách "Dịch vụ của tôi" (lịch hẹn, liệu trình, gói đã mua) và "Hỗ trợ" (trợ lý AI, đánh giá dịch vụ ghi "Sắp có" vì UC-SPA-30 chưa làm); nhân viên "Công việc"; chủ spa "Quản lý spa". Nhóm cuối chung cho cả ba là "Tài khoản": "Thông tin cá nhân" (`/account`), "Đổi mật khẩu" (`/password`), "Đăng xuất" chữ đỏ, hỏi `Alert` "Đăng xuất?" trước khi thoát. Cuối trang: "Như Nguyệt Spa · Phiên bản x.y.z" từ `expo-constants`. Không thêm hàng "Thông báo", không thêm mục đơn hàng khi mobile chưa có màn đó. Tab không hiện form.
+
+**Trang thông tin cá nhân** (`app/account.tsx`, header riêng như giỏ hàng): ảnh giữa màn với nút máy ảnh, họ tên, rồi các ô `AppInput` (họ tên, số điện thoại chỉ đọc, ngày sinh, email chỉ đọc) và hàng radio giới tính. Nút "Cập nhật" ở cuối. "Chỉnh sửa lại mật khẩu" mở `app/password.tsx`.
+
+**Khối 1 — Thông tin cá nhân**
+
+- Ảnh 80dp, bo tròn. Có `avatarUrl` thì hiện ảnh, không thì chữ cái đầu của `fullName`.
+- Nút máy ảnh: chưa có ảnh thì mở thư viện ngay; đã có ảnh thì `Alert` "Ảnh đại diện" với "Chọn ảnh từ thư viện", "Xóa ảnh", "Hủy".
+- "Chọn ảnh từ thư viện": `expo-image-picker` chỉ mở thư viện (không camera), cắt vuông (`allowsEditing`, `aspect` 1:1), iOS lấy bản tương thích (HEIC → JPEG). Xin quyền; từ chối → toast "Ứng dụng cần quyền thư viện ảnh để đổi ảnh đại diện.". Ảnh chọn được luôn qua `expo-image-manipulator` (`avatarImage.prepareAvatar`): thu về tối đa 512 px cạnh dài, lưu JPEG chất lượng 0,8, rồi gửi tệp đó dưới dạng `File` của `expo-file-system` (`useUploadAvatar`). Không gửi phần `{ uri, name, type }` của React Native: Expo SDK 57 thay `fetch` toàn cục bằng `expo/fetch`, bản này không mã hóa được phần đó và lỗi ngay trên máy (app thấy như "Không kết nối được máy chủ"). Nhờ đó mọi ảnh máy đọc được (HEIC, PNG, WebP, JPEG lớn) đều qua kiểm tra JPEG/PNG/WebP ≤ 5 MB của server, client không chặn theo loại hay dung lượng. Máy không đọc được ảnh → toast "Không đọc được ảnh này. Vui lòng chọn ảnh khác.", không gọi API. Đọc được → hiện ngay ảnh vừa chọn kèm lớp mờ và vòng xoay, `POST /me/avatar` → ghi `avatarUrl` vào cache `usersQueryKeys.me()`, toast "Đã cập nhật ảnh đại diện.". Lỗi thì quay về ảnh cũ.
+- "Xóa ảnh": `DELETE /me/avatar` (Q-56) → `avatarUrl` = `null` trong cache, ảnh về chữ cái đầu, toast "Đã xóa ảnh đại diện.".
+- `avatarUrl` của Cloudinary có số phiên bản (`/v…/`), mỗi lần tải là một URL mới, nên `Image` không giữ ảnh cũ trong cache.
+- "Họ và tên": sửa được, bắt buộc, 1–100 ký tự sau khi bỏ khoảng trắng hai đầu.
+- "Email": chỉ đọc, kèm nhãn vai trò "Khách hàng" / "Nhân viên" / "Chủ spa".
+- "Số điện thoại": chỉ đọc, dòng phụ "Số điện thoại dùng để đăng nhập, không đổi ở đây." (cùng quyết định với SCR-W22, 10/11/2026). `PUT /me` vẫn phải gửi đủ 4 trường, nên form gửi lại `phoneNumber` đang có.
+- "Ngày sinh": tùy chọn. Nút hiện `formatLocalDate` hoặc "Chưa cập nhật", mở `@react-native-community/datetimepicker` (chế độ ngày, tối đa hôm nay theo giờ Việt Nam, tối thiểu 01/01/1900). Chỉ nhận ngày khi `event.type === 'set'`: trên Android nút Hủy vẫn gọi `onChange` với ngày khởi đầu của lịch (hôm nay khi còn trống), nên bỏ qua để giữ giá trị cũ. Đã có ngày thì biểu tượng lịch ở cuối ô đổi thành nút ✕ (vùng chạm 48dp, `accessibilityLabel` "Xóa ngày sinh"), bấm thì gửi `null`; chưa có ngày thì hiện biểu tượng lịch.
+- "Giới tính": tùy chọn, một hàng ba nút "Nam" (`male`), "Nữ" (`female`), "Khác" (`other`). Bấm lại lựa chọn đang chọn thì bỏ, gửi `null`.
+- "Ngày tham gia": chỉ đọc, phần ngày của `formatDateTimeUtc(createdAtUtc)` (giờ Việt Nam, không hiện giờ).
+- "Lưu thông tin" → `PUT /me` với `{ fullName, phoneNumber, dateOfBirth, gender }`. Thành công: toast "Đã lưu thông tin.", `setQueryData(usersQueryKeys.me(), me)`, và `authStore.user.fullName` = tên mới để đầu tab đổi ngay. Ảnh đầu tab lấy từ cùng cache `me`.
+
+**Khối 2 — Đổi mật khẩu**
+
+- Dòng nhắc: "Đổi mật khẩu sẽ đăng xuất các phiên khác. Phiên này vẫn dùng được tới khi hết hạn đăng nhập."
+- "Mật khẩu hiện tại", "Mật khẩu mới", "Xác nhận mật khẩu mới". Mỗi ô có nút Eye/EyeOff, `accessibilityLabel` "Hiện mật khẩu" / "Ẩn mật khẩu", vùng chạm ≥ 48dp. Mật khẩu mới: 8–128 ký tự, có ít nhất một chữ và một số, khác mật khẩu hiện tại, khớp ô xác nhận (cùng BR-AUTH-10, BR-AUTH-16).
+- "Đổi mật khẩu" → `PUT /me/password`. `204`: xóa trắng ba ô, toast "Đổi mật khẩu thành công. Các phiên khác đã được thu hồi." Không gọi `signOut` ngay (access token còn hạn, giống web). Refresh token trong secure store đã bị server thu hồi, nên lần mở app sau hoặc lần làm mới phiên sẽ về màn đăng nhập.
+
+**Dữ liệu**
+
+| Việc                | Endpoint            | Query key                                           |
+| ------------------- | ------------------- | --------------------------------------------------- |
+| Mở tab đã đăng nhập | `GET /me`           | `usersQueryKeys.me()`                               |
+| Lưu hồ sơ           | `PUT /me`           | ghi đè `me`, đồng thời `invalidateQueries` cùng key |
+| Đổi mật khẩu        | `PUT /me/password`  | không đổi cache hồ sơ                               |
+| Đổi ảnh             | `POST /me/avatar`   | ghi `avatarUrl` vào cache `me`                      |
+| Xóa ảnh             | `DELETE /me/avatar` | `avatarUrl` = `null` trong cache `me`               |
+
+Không có bộ lọc, sắp xếp hay phân trang. Không đưa trạng thái form lên URL.
+
+**Mã lỗi → xử lý.** So khớp `errors[].code` với mã backend thật (`UserErrors`, `ImageUploadReader`), không dùng mã cũ trong bảng SCR-W22 (`password_mismatch`, `invalid_file_type`). `usersErrorCodes` thêm `currentPasswordIncorrect`, `passwordUnchanged`, `imageRequired`, `imageTooLarge`, `imageTypeNotSupported`, `imageStorageUnavailable`. Giữ các khóa cũ để web không vỡ. `validation_error` gắn theo `field` (PascalCase → chữ thường ký tự đầu), giống `ChangePasswordCard`.
+
+| Mã                                                              | Thao tác                | Hành vi                                                                                                                                                           |
+| --------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validation_error`                                              | Lưu hồ sơ, đổi mật khẩu | Lỗi dưới ô theo `field` (`FullName`, `DateOfBirth`, `Gender`, `CurrentPassword`, `NewPassword`, `ConfirmPassword`). Ô không khớp → toast với `message` của server |
+| `phone_exists`                                                  | Lưu hồ sơ               | Không xảy ra khi gửi lại đúng SĐT cũ. Nếu có → toast "Số điện thoại đã được dùng cho tài khoản khác."                                                             |
+| `current_password_incorrect`                                    | Đổi mật khẩu            | Lỗi dưới "Mật khẩu hiện tại": "Mật khẩu hiện tại không đúng."                                                                                                     |
+| `password_unchanged`                                            | Đổi mật khẩu            | Lỗi dưới "Mật khẩu mới": "Mật khẩu mới phải khác mật khẩu hiện tại."                                                                                              |
+| `rate_limited`                                                  | Đổi mật khẩu            | toast "Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút."                                                                                              |
+| `image_required`, `image_too_large`, `image_type_not_supported` | Đổi ảnh                 | toast dùng `message` của server. Ảnh cũ giữ nguyên                                                                                                                |
+| `image_storage_unavailable`                                     | Đổi ảnh                 | toast "Kho ảnh tạm không dùng được. Vui lòng thử lại sau." Ảnh cũ giữ nguyên                                                                                      |
+| `user_not_found`                                                | Mở tab hoặc lưu         | toast "Không tìm thấy tài khoản." và nút "Đăng xuất"                                                                                                              |
+| Mất mạng, 500                                                   | Mọi thao tác            | toast lỗi mạng theo quy ước màn auth. Nút lưu không kẹt ở trạng thái loading                                                                                      |
+
+`401` để lớp phiên hiện tại làm mới token. Ba vai trò đều có `account.self`, nên `403` không phải luồng của màn này.
+
+**Trạng thái**
+
+- Đang tải `GET /me` trên trang cập nhật: `AppLoader` ở chỗ form. Đầu tab vẫn hiện tên từ `authStore` nếu đã có.
+- Lỗi tải trên trang cập nhật: `AppNotice` và nút "Thử lại" (gọi lại query).
+- Có dữ liệu: form điền sẵn. `dateOfBirth` và `gender` null hiện "Chưa cập nhật" / không nút nào được chọn.
+- Phản hồi sau thao tác (lưu, đổi mật khẩu, đổi/xóa ảnh, lỗi server không gắn được vào ô): toast (`toast.success/error` từ `stores/toastStore`, hiện bằng `AppToastHost` trong `AppProviders`), trượt xuống dưới thanh trạng thái, chạm để đóng, thành công tự ẩn sau 3 giây, lỗi sau 5 giây. Lỗi theo ô vẫn hiện dưới ô.
+- Đang lưu, đang đổi mật khẩu: nút tương ứng `loading`, các ô của khối đó không sửa được. Đang tải hoặc xóa ảnh: lớp mờ và vòng xoay trên ảnh (`accessibilityLabel` "Đang cập nhật ảnh đại diện"), nút máy ảnh mờ và `busy`.
+
+**Responsive và a11y.** Một cột từ 320dp, nút chính rộng hết hàng, không cuộn ngang. `AppScreen` xử lý bàn phím. Ảnh là minh họa (`accessible={false}`) vì tên đã có chữ. Lỗi có `accessibilityRole="alert"`. Sau lỗi server, focus vào ô lỗi đầu tiên.
+
+**Thiếu từ backend:** không chặn. `PUT /me` vẫn cho đổi SĐT; form không gửi SĐT mới. Muốn khóa ở server thì sửa `UpdateProfileRequest` trong một task backend riêng. `UsersApi.uploadAvatar` hiện chỉ nhận `File | Blob`. React Native cần `{ uri, name, type }` gắn vào `FormData` trường `file`. Mở rộng chữ ký trong `packages/api-client` (web vẫn truyền `File`), kèm test cả hai dạng. Không đổi API.
+
+**Thư viện.** Cài bằng `npx expo install`: `expo-image-picker`, `expo-image-manipulator` (chuẩn hóa ảnh đại diện), `expo-file-system` (`File` để gửi ảnh qua `expo/fetch`), `@react-native-community/datetimepicker`. Không thêm thư viện khác. Jest mock cả bốn.
+
+### Kiểm thử giao diện (mobile, UC-SPA-04)
+
+Jest + Testing Library Native, `fetch` giả. `AUTH-UI-T60`…`T69` giữ cho đăng nhập.
+
+| Mã          | Tình huống                                                                                   | Kết quả mong đợi                                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUTH-UI-T70 | `UsersApi.uploadAvatar` với `File` và với `{ uri, name, type }`                              | Cả hai gửi `POST /me/avatar`, multipart trường `file`                                                                                                                            |
+| AUTH-UI-T71 | Tab đã đăng nhập: tải được / lỗi + Thử lại / ngày sinh và giới tính null / đủ dữ liệu và ảnh | Đủ 4 trạng thái. Email, SĐT, vai trò, ngày tham gia chỉ đọc                                                                                                                      |
+| AUTH-UI-T72 | Họ tên trống hoặc quá 100 ký tự                                                              | Lỗi dưới ô, không gọi `PUT /me`                                                                                                                                                  |
+| AUTH-UI-T73 | Lưu thành công                                                                               | `PUT` gửi SĐT cũ kèm họ tên, ngày sinh, giới tính. Cache `me` và `authStore.user.fullName` đổi. toast đã lưu                                                                     |
+| AUTH-UI-T74 | `validation_error` field `DateOfBirth`; `phone_exists`                                       | Lỗi dưới ngày sinh / toast SĐT đã dùng                                                                                                                                           |
+| AUTH-UI-T75 | Đổi mật khẩu: quá ngắn, không có số, xác nhận lệch; rồi `204`                                | Chặn trước khi gọi API. Thành công thì xóa ba ô, không `signOut`                                                                                                                 |
+| AUTH-UI-T76 | `current_password_incorrect`, `password_unchanged`, `rate_limited`                           | Đúng ô hoặc toast tần suất                                                                                                                                                       |
+| AUTH-UI-T77 | Ảnh HEIC 4032 px; ảnh máy không đọc được; upload `200`; `image_storage_unavailable`          | Thu về 512 px JPEG, gửi `avatar.jpg` / `image/jpeg`, đang tải có vòng xoay và ảnh xem trước, xong có thông báo. Ảnh không đọc được thì báo, không gọi API. Lỗi kho giữ ảnh cũ    |
+| AUTH-UI-T79 | Đã có ảnh, bấm máy ảnh rồi "Xóa ảnh"                                                         | `Alert` có ba lựa chọn; `DELETE /me/avatar`, thông báo đã xóa                                                                                                                    |
+| AUTH-UI-T80 | Mở lịch ngày sinh rồi bấm Hủy                                                                | Ngày sinh giữ nguyên (không thành hôm nay)                                                                                                                                       |
+| AUTH-UI-T78 | Tab khách đã đăng nhập, tab nhân viên, tab chủ spa                                           | Cả ba không hiện form trên tab. Bấm cụm thông tin mở `/account` trên stack gốc. Tab vẫn còn lối tắt cũ cùng Đăng xuất. Khách chưa đăng nhập không có form và không gọi `GET /me` |
+
+## Đăng nhập bằng Google (web, Q-84)
+
+Mở rộng UC-SPA-01/02, **chỉ web**. Mobile không có nút Google; endpoint nhận ID token nên mobile dùng lại được sau này.
+
+**Luồng**
+
+1. Trang `/login` (SCR-W07) và bước 1 của `/register` (SCR-W08) hiện nút "Đăng nhập với Google" của Google Identity Services (popup), dưới form. Không có `VITE_GOOGLE_CLIENT_ID` thì không hiện nút.
+2. Google trả `credential` (ID token). Web gọi `POST /api/v1/auth/google { idToken }` ở chế độ cookie (`X-Auth-Transport: cookie`), giống `/auth/login`.
+3. API kiểm ID token theo khóa công khai của Google (tải từ OpenID discovery, có cache): chữ ký RS256, issuer `accounts.google.com`, audience = `GoogleSignIn:ClientId`, còn hạn. Sai → `401 google_token_invalid`. `email_verified` không đúng → `400 google_email_unverified`.
+4. Tìm tài khoản: theo `(provider = google, provider_key = sub)` trong `user_external_logins`, không có thì theo email (không phân biệt hoa thường).
+   - Có tài khoản: kiểm như đăng nhập mật khẩu (`account_locked`, `account_inactive`, nhân viên đã nghỉ việc BR-STF-05). Nhân viên/chủ spa chỉ được khi `GoogleSignIn:AllowStaffAndOwner` = `true`, nếu không `403 google_sign_in_not_allowed`. Tìm theo email thì liên kết luôn (thêm dòng `user_external_logins`), sau khi đã qua mọi kiểm tra. Email đó đã liên kết với Google khác → `409 google_account_conflict`. Trả `{ profileRequired: false, session }`, `session` như `/auth/login`.
+   - Không có: trả `{ profileRequired: true, signup: { signupToken, expiresAtUtc, email, fullName } }`. Chưa tạo gì trong CSDL. `signupToken` là JWT ký bằng khóa của API, audience `NhuNguyetSpa.GoogleSignup`, sống `GoogleSignIn:SignupTokenExpirationMinutes` (10) phút.
+5. Web mở hộp thoại "Hoàn tất đăng ký": email chỉ đọc, họ tên điền sẵn từ Google, nhập số điện thoại. Gửi `POST /api/v1/auth/google/complete { signupToken, fullName, phoneNumber }`.
+6. API kiểm token (`400 google_signup_token_invalid` nếu sai/hết hạn), kiểm họ tên và SĐT như đăng ký (`409 phone_exists`). Nếu lúc này đã có tài khoản của Google/email đó (gửi hai lần, hoặc vừa đăng ký) thì đăng nhập tài khoản đó. Nếu chưa: trong một transaction tạo `users` (vai trò `customer`, `active`, `password_hash` rỗng), `customers`, `user_external_logins` và refresh token. Trả phiên như `/auth/login`.
+
+**Quy tắc**
+
+- Chỉ tạo **khách hàng**. Nhân viên, chủ spa không bao giờ được tạo qua Google.
+- Mỗi người dùng tối đa một tài khoản Google (`ux_user_external_logins_user_id_provider`); một tài khoản Google chỉ thuộc một người dùng (`ux_user_external_logins_provider_provider_key`).
+- Tìm theo `sub`, không theo email: đổi email Google vẫn vào đúng tài khoản. `user_external_logins.email` chỉ để tham khảo.
+- Ảnh đại diện: khi **tạo tài khoản** hoặc **lần đầu liên kết** Google mà tài khoản chưa có ảnh, API nhờ Cloudinary tự tải ảnh Google (claim `picture`, chỉ host `*.googleusercontent.com`, cỡ 512 px) về `avatars/{userId}`, nên đổi/xóa ảnh như UC-SPA-04. Làm sau khi phiên đã lưu, lỗi chỉ ghi log, không chặn đăng nhập. Các lần đăng nhập Google sau không chép lại, nên ảnh đã xóa không bị gắn lại.
+- Tài khoản tạo bằng Google không có mật khẩu: `POST /auth/login` trả `401 invalid_credentials` (vẫn băm giả để thời gian trả lời như nhau), `PUT /me/password` trả `400 password_not_set`, `GET /me` có `hasPassword: false`. Muốn có mật khẩu thì đăng xuất và dùng Quên mật khẩu (UC-SPA-03), sau đó cả hai cách đều đăng nhập được.
+- Thiếu `GOOGLE_CLIENT_ID` thì API vẫn chạy, hai endpoint trả `503 google_sign_in_unavailable`. Không tải được khóa của Google cũng trả 503.
+- Hai endpoint dùng chung giới hạn `auth`.
+
+**Cấu hình**
+
+| Khóa                                         | Mặc định | Ghi chú                                                     |
+| -------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `GoogleSignIn:ClientId` (`GOOGLE_CLIENT_ID`) | rỗng     | OAuth client loại Web application; không cần client secret  |
+| `GoogleSignIn:SignupTokenExpirationMinutes`  | 10       | 1–60                                                        |
+| `GoogleSignIn:AllowStaffAndOwner`            | `true`   | `false`: chỉ khách hàng đăng nhập bằng Google               |
+| `VITE_GOOGLE_CLIENT_ID` (web)                | rỗng     | Cùng giá trị `GOOGLE_CLIENT_ID`, công khai; rỗng thì ẩn nút |
+
+Google Cloud Console: tạo OAuth client ID loại **Web application**, thêm Authorized JavaScript origins `http://localhost:5173`, `http://localhost:8080` và domain thật. Google không nhận origin là IP LAN, nên mở web bằng `localhost` khi thử nút Google.
+
+**Kiểm thử** (`GoogleSignInEndpointsTests`, Google thay bằng `FakeGoogleTokenValidator`; web `GoogleSignInSection.test.tsx`)
+
+| Mã       | Tình huống                                                                   | Kết quả mong đợi                                                       |
+| -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| AUTH-T60 | Google mới                                                                   | `profileRequired`, chưa có user; hoàn tất → khách hàng, không mật khẩu |
+| AUTH-T61 | Đăng nhập Google lần sau                                                     | Vào thẳng, cùng user                                                   |
+| AUTH-T62 | Email trùng tài khoản có sẵn                                                 | Liên kết và đăng nhập; đổi email Google vẫn vào đúng tài khoản         |
+| AUTH-T63 | Chủ spa dùng Google của email mình                                           | Đăng nhập được                                                         |
+| AUTH-T64 | `AllowStaffAndOwner` = `false`, nhân viên                                    | `403 google_sign_in_not_allowed`, không liên kết                       |
+| AUTH-T65 | Tài khoản bị khóa                                                            | `403 account_locked`, không liên kết                                   |
+| AUTH-T66 | Token sai, email chưa xác minh, token rỗng                                   | 401 `google_token_invalid`, 400 `google_email_unverified`, 400         |
+| AUTH-T67 | Email đã liên kết Google khác                                                | `409 google_account_conflict`                                          |
+| AUTH-T68 | Hoàn tất với SĐT đã dùng, token giả, SĐT sai, token hết hạn                  | 409 `phone_exists`, 400 `google_signup_token_invalid`, 400, 400        |
+| AUTH-T69 | Hoàn tất hai lần                                                             | Lần hai đăng nhập cùng tài khoản                                       |
+| AUTH-T70 | Tài khoản Google đăng nhập bằng mật khẩu, đổi mật khẩu                       | 401 `invalid_credentials`; `hasPassword` false; 400 `password_not_set` |
+| AUTH-T71 | Chế độ cookie                                                                | Refresh token chỉ ở cookie HttpOnly                                    |
+| AUTH-T72 | Không có client ID                                                           | `503 google_sign_in_unavailable`                                       |
+| AUTH-T73 | Tài khoản mới có ảnh Google                                                  | Ảnh 512 px chép về `avatars/{userId}`                                  |
+| AUTH-T74 | Liên kết tài khoản đã có ảnh / chưa có ảnh; xóa ảnh rồi đăng nhập Google lại | Giữ ảnh cũ / lấy ảnh Google; không gắn lại                             |
+| AUTH-T75 | Ảnh không phải của Google, Cloudinary lỗi                                    | Không lấy ảnh, vẫn đăng nhập được                                      |
 
 ## Câu hỏi còn mở
 

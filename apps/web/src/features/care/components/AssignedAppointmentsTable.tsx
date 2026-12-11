@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { AssignedAppointment } from '@spa/shared-types';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
@@ -8,6 +8,7 @@ import { formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
 import { weekdayName } from '@/lib/formatting/vietnamTime';
 
 export function AssignedAppointmentsTable({
+  toolbar,
   data,
   isLoading,
   isFetching,
@@ -16,6 +17,7 @@ export function AssignedAppointmentsTable({
   emptyDescription,
   onOpen,
 }: {
+  toolbar?: ReactNode;
   data: readonly AssignedAppointment[] | undefined;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -29,6 +31,7 @@ export function AssignedAppointmentsTable({
       {
         id: 'date',
         header: 'Ngày',
+        hideable: false,
         className: 'whitespace-nowrap',
         cell: (row) => (
           <div className="flex flex-col">
@@ -46,6 +49,7 @@ export function AssignedAppointmentsTable({
       {
         id: 'customer',
         header: 'Khách',
+        hideable: false,
         cell: (row) => (
           <div className="flex flex-col">
             <span className="font-medium text-foreground">{row.customer.fullName}</span>
@@ -97,6 +101,9 @@ export function AssignedAppointmentsTable({
       data={data}
       getRowId={(row) => row.id}
       caption="Lịch hẹn được phân công"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'staff-assigned-appointments' }}
+      stickyHeader
       isLoading={isLoading}
       isFetching={isFetching}
       error={error}

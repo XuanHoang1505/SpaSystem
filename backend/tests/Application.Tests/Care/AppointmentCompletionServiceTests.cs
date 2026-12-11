@@ -7,6 +7,7 @@ using NhuNguyetSpa.Application.DTOs.Bookings;
 using NhuNguyetSpa.Application.DTOs.Care;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.UseCases.Care;
 using NhuNguyetSpa.Application.Validators.Care;
 using NhuNguyetSpa.Domain.Entities;
@@ -28,9 +29,13 @@ public sealed class AppointmentCompletionServiceTests
     private readonly IAppointmentRepository _appointments = Substitute.For<IAppointmentRepository>();
     private readonly IPurchaseRepository _purchases = Substitute.For<IPurchaseRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly INotificationPublisher _notifications = Substitute.For<INotificationPublisher>();
+    private readonly IOrderRepository _orders = Substitute.For<IOrderRepository>();
+    private readonly IAppointmentProductRepository _appointmentProducts = Substitute.For<IAppointmentProductRepository>();
     private readonly Guid _staffId = Guid.NewGuid();
     private readonly Appointment _appointment;
     private readonly CareOptions _options = new();
+    private readonly CareProductsOptions _careProductsOptions = new();
 
     public AppointmentCompletionServiceTests()
     {
@@ -67,7 +72,7 @@ public sealed class AppointmentCompletionServiceTests
         clock.UtcNow.Returns(now ?? Now);
         return new AppointmentCompletionService(
             _appointments, _purchases, _unitOfWork, Staff(userId ?? _staffId), clock, Options.Create(_options),
-            new CompleteAppointmentRequestValidator());
+            new CompleteAppointmentRequestValidator(), _notifications, _orders, _appointmentProducts, Options.Create(_careProductsOptions));
     }
 
     private Task<NhuNguyetSpa.Application.Common.Models.OperationResult<CompleteAppointmentResult>> Complete(
@@ -254,5 +259,19 @@ public sealed class AppointmentCompletionServiceTests
         WithEntitlement();
         await FluentActions.Invoking(() => Complete(new string('a', 2001))).Should().ThrowAsync<FluentValidation.ValidationException>();
         _appointment.Status.Should().Be(AppointmentStatus.Confirmed);
+    }
+
+    [Fact]
+    public async Task CprT16_RequireCareProductsToComplete_BlocksWhenNoneRecorded()
+    {
+        WithEntitlement();
+        _careProductsOptions.RequireToComplete = true;
+        _appointmentProducts.HasAnyForAppointmentAsync(_appointment.Id, Arg.Any<CancellationToken>()).Returns(false);
+
+        (await CompleteFails()).Should().Be(CareErrors.CareProductsRequiredCode);
+
+        _appointmentProducts.HasAnyForAppointmentAsync(_appointment.Id, Arg.Any<CancellationToken>()).Returns(true);
+        await Complete();
+        _appointment.Status.Should().Be(AppointmentStatus.Completed);
     }
 }

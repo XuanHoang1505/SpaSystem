@@ -1,3 +1,4 @@
+import { CounterPaymentNote } from '@/features/orders/components/CounterPaymentNote';
 import type { ReactNode } from 'react';
 import {
   CalendarClockIcon,
@@ -40,6 +41,7 @@ import { useManagedOrder } from '../../hooks/useManagedOrder';
 import { cn } from '@/lib/utils';
 import { orderItemTypeBadge, orderStatusBadge } from '../../orderStatus';
 import { OrdersErrorState } from '../OrdersErrorState';
+import { InstallmentSchedule } from '../InstallmentSchedule';
 import { OwnerPaymentList } from './OwnerPaymentList';
 
 interface OwnerOrderDetailSheetProps {
@@ -254,10 +256,17 @@ function OrderTab({ detail }: { detail: OwnerOrderDetail }) {
         </div>
       </Section>
 
+      <CounterPaymentNote order={detail} />
+      <InstallmentSchedule
+        installments={detail.installments}
+        paidAmount={detail.paidAmount}
+        remainingAmount={detail.remainingAmount}
+      />
+
       {(detail.status === 'pending_payment' || detail.promotion) && (
         <Section title="Thanh toán" icon={ClockIcon}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            {detail.status === 'pending_payment' && (
+            {detail.status === 'pending_payment' && detail.paymentDueAtUtc && (
               <>
                 <dt className="text-muted-foreground">Hạn thanh toán</dt>
                 <dd>{formatDateTimeUtc(detail.paymentDueAtUtc)}</dd>

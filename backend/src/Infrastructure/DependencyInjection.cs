@@ -15,6 +15,7 @@ using NhuNguyetSpa.Infrastructure.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Reports;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.CareProducts;
 using NhuNguyetSpa.Application.Interfaces.Storage;
 using NhuNguyetSpa.Application.UseCases.Staff;
 using NhuNguyetSpa.Infrastructure.Common;
@@ -24,6 +25,7 @@ using NhuNguyetSpa.Infrastructure.Persistence.Interceptors;
 using NhuNguyetSpa.Infrastructure.Persistence.Seeds;
 using NhuNguyetSpa.Infrastructure.Reports;
 using NhuNguyetSpa.Infrastructure.Repositories;
+using NhuNguyetSpa.Infrastructure.Services.CareProducts;
 using NhuNguyetSpa.Infrastructure.Storage;
 
 namespace NhuNguyetSpa.Infrastructure;
@@ -39,6 +41,11 @@ public static class DependencyInjection
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         services.AddScoped<AuditableEntityInterceptor>();
+        // BR-NTF-10: notifications are pushed in realtime only after their data is committed.
+        services.AddScoped<NotificationPushCollector>();
+        services.AddScoped<NotificationPushDispatcher>();
+        services.AddScoped<NotificationSaveInterceptor>();
+        services.AddScoped<NotificationTransactionInterceptor>();
         // The connection string is read when a DbContext is first needed, so hosts without a database
         // (for example tests that never touch persistence) still start.
         services.AddDbContext<AppDbContext>((provider, options) =>
@@ -47,7 +54,9 @@ public static class DependencyInjection
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new InvalidOperationException($"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured.");
             ConfigureDbContext(options, connectionString);
-            options.AddInterceptors(provider.GetRequiredService<AuditableEntityInterceptor>());
+            options.AddInterceptors(provider.GetRequiredService<AuditableEntityInterceptor>(),
+                provider.GetRequiredService<NotificationSaveInterceptor>(),
+                provider.GetRequiredService<NotificationTransactionInterceptor>());
         });
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -64,12 +73,18 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseRepository, PurchaseRepository>();
         services.AddScoped<ITreatmentRepository, TreatmentRepository>();
         services.AddScoped<ISkinProfileRepository, SkinProfileRepository>();
+        services.AddScoped<ICareProductRepository, CareProductRepository>();
+        services.AddScoped<IAppointmentProductRepository, AppointmentProductRepository>();
+        services.AddSingleton<ICareProductExcelCodec, ClosedXmlCareProductExcelCodec>();
+        services.AddScoped<IStaffCertificationRepository, StaffCertificationRepository>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<ICustomerAllergyRepository, CustomerAllergyRepository>();
         services.AddScoped<IPromotionRepository, PromotionRepository>();
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IRevenueReportRepository, RevenueReportRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddSingleton<IRevenueReportExporter, ClosedXmlRevenueReportExporter>();
 
         // Validated when first resolved (no ValidateOnStart): a missing JWT_KEY must not stop health checks or Swagger.
@@ -92,6 +107,10 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(StaffOptions.SectionName))
             .Validate(options => options.TemporaryPasswordLength is >= TemporaryPasswordGenerator.MinLength and <= TemporaryPasswordGenerator.MaxLength,
                 $"Staff:TemporaryPasswordLength must be between {TemporaryPasswordGenerator.MinLength} and {TemporaryPasswordGenerator.MaxLength}.");
+        services.AddOptions<StaffCertificationOptions>()
+            .Bind(configuration.GetSection(StaffCertificationOptions.SectionName))
+            .Validate(options => options.MaxPerStaff is >= 1 and <= 200 && options.ExpiringSoonDays is >= 0 and <= 365,
+                "StaffCertification:MaxPerStaff must be 1-200 and ExpiringSoonDays 0-365.");
         services.AddOptions<WorkScheduleOptions>()
             .Bind(configuration.GetSection(WorkScheduleOptions.SectionName))
             .Validate(options => options.MaxDaysAhead is >= 1 and <= 366 && options.MaxQueryRangeDays is >= 1 and <= 366 &&
@@ -117,10 +136,20 @@ public static class DependencyInjection
                                  options.CancelBlockMinutesAfterPaymentStart <= options.PaymentTimeoutMinutes,
                 "Order:CancelBlockMinutesAfterPaymentStart must be 0–Order:PaymentTimeoutMinutes.")
             .ValidateOnStart();
+        services.AddOptions<InstallmentOptions>()
+            .Bind(configuration.GetSection(InstallmentOptions.SectionName))
+            .Validate(InstallmentOptions.IsValid,
+                "Installment: MinOrderTotal >= 0, MaxInstallments 2–6, RoundingUnit 1–100000, ExpiryReminderDays 0–60.")
+            .ValidateOnStart();
         services.AddOptions<ReportsOptions>()
             .Bind(configuration.GetSection(ReportsOptions.SectionName))
             .Validate(options => options.MaxRangeYears is >= 1 and <= 20 && options.MaxTopProducts is >= 1 and <= 500,
                 "Reports:MaxRangeYears must be 1–20, MaxTopProducts 1–500.")
+            .ValidateOnStart();
+        services.AddOptions<CareProductsOptions>()
+            .Bind(configuration.GetSection(CareProductsOptions.SectionName))
+            .Validate(CareProductsOptions.IsValid,
+                "CareProducts: MaxPerAppointment 1–100, MaxImportRows 1–5000, MaxImportFileSizeMb 1–20.")
             .ValidateOnStart();
         services.AddOptions<AiOptions>()
             .Bind(configuration.GetSection(AiOptions.SectionName))
@@ -159,6 +188,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(PurchasesOptions.SectionName))
             .Validate(options => options.MaxListItems is >= 1 and <= 1000, "Purchases:MaxListItems must be 1–1000.")
             .ValidateOnStart();
+        services.AddOptions<ReviewsOptions>()
+            .Bind(configuration.GetSection(ReviewsOptions.SectionName))
+            .Validate(ReviewsOptions.IsValid,
+                "Reviews:MinCompletedPackageSessions must be 1–100, CustomerEditWindowDays 0–365 and MaxReviewableItems 1–1000.")
+            .ValidateOnStart();
         services.AddOptions<CareOptions>()
             .Bind(configuration.GetSection(CareOptions.SectionName))
             .Validate(CareOptions.IsValid, "Care:SkinProfileEditWindowDays must be 0–365.")
@@ -173,12 +207,40 @@ public static class DependencyInjection
                 "OrderExpiry:IntervalSeconds must be 5–3600, GraceMinutes 0–120, BatchSize 1–1000.")
             .ValidateOnStart();
         services.AddHostedService<OrderExpiryJob>();
+        services.AddOptions<NotificationOptions>()
+            .Bind(configuration.GetSection(NotificationOptions.SectionName))
+            .Validate(NotificationOptions.IsValid,
+                "Notifications:AppointmentReminderHoursBefore must be 0–72, ReminderJob:IntervalSeconds 30–3600, ReminderJob:BatchSize 1–1000.")
+            .ValidateOnStart();
+        // SMS provider credentials are checked per send so the API still starts without SMS_* keys.
+        services.AddOptions<SmsOptions>()
+            .Bind(configuration.GetSection(SmsOptions.SectionName))
+            .Validate(SmsOptions.IsValid,
+                "Sms:Provider must be 'log' or 'infinireach', TimeoutSeconds 3–60 and Sms:InfiniReach:BaseUrl must be an absolute URL.")
+            .ValidateOnStart();
+        services.AddSingleton<LoggingSmsSender>();
+        services.AddHttpClient<InfiniReachSmsSender>((provider, client) =>
+        {
+            var sms = provider.GetRequiredService<IOptions<SmsOptions>>().Value;
+            client.BaseAddress = new Uri(sms.InfiniReach.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(sms.TimeoutSeconds);
+        });
+        services.AddTransient<ISmsSender, RoutingSmsSender>();
+        services.AddHostedService<AppointmentReminderJob>();
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DevelopmentSeeder>();
         services.AddScoped<DemoDataSeeder>();
         services.AddScoped<CatalogDataSeeder>();
+        services.AddScoped<FullDataSeeder>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+        // GOOGLE_CLIENT_ID is checked on each sign-in, so the API starts without it (like Cloudinary and VNPay).
+        services.AddOptions<GoogleSignInOptions>()
+            .Bind(configuration.GetSection(GoogleSignInOptions.SectionName))
+            .Validate(options => options.SignupTokenExpirationMinutes is >= 1 and <= 60, "GoogleSignIn:SignupTokenExpirationMinutes must be 1–60.")
+            .ValidateOnStart();
+        // Singleton: it caches Google's signing keys.
+        services.AddSingleton<IGoogleTokenValidator, GoogleIdTokenValidator>();
 
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database", tags: [ReadinessTag]);
         return services;

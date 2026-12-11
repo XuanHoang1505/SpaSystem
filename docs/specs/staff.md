@@ -170,7 +170,7 @@ Tiền tố `/api/v1`, envelope `{ success, message, data, errors, traceId }`. N
 
 | Method | Đường dẫn                     | Vai trò   | Request                                                                                              | Response                                                                                                                                                                                                                                                  | Lỗi                                                                                                                                                 |
 | ------ | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/staff`                      | Mọi người | `?search&status=working\|resigned&spaServiceId&pageNumber&pageSize` (`status` chỉ chủ spa)           | 200 `PagedResult`. Chủ spa: `{ id, fullName, email, phoneNumber, avatarUrl, specialty, hireDate, resignationDate, accountStatus, services: [{ id, name, status }] }`; người khác: `{ id, fullName, specialty, avatarUrl }`. Sắp theo `fullName`, rồi `id` | 400 `validation_error`                                                                                                                              |
+| GET    | `/staff`                      | Mọi người | `?search&status=working\|resigned&spaServiceId&view=public&pageNumber&pageSize` (`status` chỉ chủ spa; `view=public` buộc trả bản công khai kể cả khi chủ spa gọi, dùng cho trang chủ và trang dịch vụ)           | 200 `PagedResult`. Chủ spa: `{ id, fullName, email, phoneNumber, avatarUrl, specialty, hireDate, resignationDate, accountStatus, services: [{ id, name, status }] }`; người khác (hoặc `view=public`): `{ id, fullName, specialty, avatarUrl, certifications }`. Sắp theo `fullName`, rồi `id` | 400 `validation_error`                                                                                                                              |
 | GET    | `/staff/{id}`                 | Chủ spa   | —                                                                                                    | 200 `{ id, fullName, email, phoneNumber, avatarUrl, specialty, hireDate, resignationDate, accountStatus, services: [{ id, name, status }], createdAtUtc, updatedAtUtc }`                                                                                  | 401, 403, 404 `staff_not_found`                                                                                                                     |
 | POST   | `/staff`                      | Chủ spa   | `{ fullName, email, phoneNumber, hireDate, specialty?, spaServiceIds: [] }`                          | 201 + `Location`, chi tiết nhân viên                                                                                                                                                                                                                      | 400 `validation_error`/`staff_service_not_found`/`staff_service_discontinued`, 401, 403, 409 `email_exists`/`phone_exists`, 503 `email_send_failed` |
 | PUT    | `/staff/{id}`                 | Chủ spa   | `{ fullName, phoneNumber, hireDate, specialty? }`                                                    | 200 chi tiết                                                                                                                                                                                                                                              | 400 `validation_error`/`resignation_before_hire_date`/`hire_date_after_shift`, 401, 403, 404, 409 `phone_exists`                                    |
@@ -264,7 +264,7 @@ Unit test (Application) dùng NSubstitute và đồng hồ giả; integration te
 | Mã           | Việc                                                                                                         | Ghi chú                                                                                                                        | Làm cùng            |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | STF-LATER-01 | Sao chép lịch tuần: `POST /work-schedules/copy-week` `{ staffMemberIds?, sourceWeekStart, targetWeekStart }` | Bỏ qua ca chồng ca có sẵn hoặc vi phạm BR-STF-06, trả danh sách ca bị bỏ qua; một giao dịch (Q-18)                             | UC-SPA-23 (bổ sung) |
-| STF-LATER-02 | Thông báo cho nhân viên khi được phân ca, sửa hoặc hủy ca (BR-NTF-01)                                        | Ghi `notifications` loại `system`                                                                                              | UC-SPA-34           |
+| STF-LATER-02 | ~~Thông báo cho nhân viên khi được phân ca, sửa hoặc hủy ca (BR-NTF-01)~~ Đã làm ở UC-SPA-34 (16/11/2026) | Ghi `notifications` loại `system`                                                                                              | UC-SPA-34           |
 | STF-LATER-03 | Bỏ dịch vụ khỏi nhân viên khi còn lịch hẹn chiếm chỗ trong tương lai của dịch vụ đó                          | Chặn `409` hoặc trả danh sách cần phân công lại, giống nghỉ việc                                                               | UC-SPA-15, 17       |
 | STF-LATER-04 | Khóa dòng ca (`SELECT … FOR UPDATE`) khi sửa/hủy ca và khi đặt lịch vào ca                                   | Hiện kiểm tra lịch hẹn rồi mới lưu ca, không khóa; khi có API đặt lịch, một lịch hẹn ghi vào giữa hai bước có thể nằm ngoài ca | UC-SPA-15, 17       |
 
@@ -565,3 +565,204 @@ Feature: `apps/web/src/features/staff/` (đã có `ServiceStaffList`, `useServic
 | STF-UI-T32 | "Tuần sau"; chuyển "Tháng"                                                                                 | `2026-11-16 → 2026-11-22`; tháng 11/2026: `2026-10-26 → 2026-12-06`; URL cập nhật |
 | STF-UI-T33 | Tải / lỗi + Thử lại / rỗng / có dữ liệu (ca `cancelled` có "Đã hủy", "2 lịch hẹn")                         | Đúng 4 trạng thái                                                                 |
 | STF-UI-T34 | Bấm thẻ ca → Sheet có lịch hẹn và link `/staff/bookings/{id}`; ca không có lịch; `work_schedule_not_found` | Đúng nội dung; "Chưa có lịch hẹn trong ca này."; "Không tìm thấy ca làm"          |
+
+### Giao diện (mobile): SCR-M24 — Lịch làm việc cá nhân & SCR-M23 — Tổng quan nhân viên
+
+Phạm vi:
+- `SCR-M24`: `app/(staff)/schedule.tsx` (Lịch làm việc của tôi theo tuần/ngày, chi tiết ca).
+- `SCR-M23`: `app/(staff)/dashboard.tsx` (Tổng quan nhân viên: ca làm việc hôm nay, lịch hẹn hôm nay, lối tắt).
+
+#### 1. `SCR-M24` — Lịch làm việc cá nhân (`app/(staff)/schedule.tsx`)
+- **Vai trò:** Nhân viên (`role = staff`), `StaffLayout` (tab "Lịch làm việc"), theme botanical green.
+- **Mẫu bố cục: Chế độ kép (Dual View Switcher)** với công tắc chuyển đổi:
+  - **Chế độ 1: Lưới ma trận tuần (`WeeklyShiftMatrix`)**:
+    - Hiển thị 7 cột đại diện Thứ 2 → Chủ Nhật trên một màn hình cuộn ngang nhẹ hoặc vừa vặn màn hình.
+    - Mỗi ngày hiển thị các khối ca làm việc (Capsule block): Giờ ca (`08:00 – 12:00`), số lượng lịch hẹn, badge nổi bật `Đang trong ca` nếu đang trong giờ làm việc hôm nay.
+    - Ngày không có ca: Hiển thị khối nghỉ `Day Off` màu xám nhẹ thư giãn.
+    - Ca đã hủy: Hiển thị mờ, gạch ngang giờ và badge `Đã hủy`.
+    - Chạm vào một ca làm: Trượt mở chi tiết ca và danh sách các lịch hẹn bên dưới (`ShiftAppointmentsPanel`).
+  - **Chế độ 2: Dòng thời gian trong ngày (`DayTimelineView`)**:
+    - Dải chọn ngày 7 ngày ở trên (`WeekStripPicker`) để chọn ngày cần xem timeline chi tiết.
+    - Trục thời gian trực quan từ `07:00` đến `21:00`.
+    - Khối ca làm việc bao trùm toàn bộ dải giờ làm (VD: dải màu pastel từ 08:00 đến 12:00).
+    - Các cuộc hẹn của khách được định vị chính xác theo tọa độ thời gian thực tế bên trong ca (VD: 08:30 - 09:30 có hẹn chị Trâm, khoảng trống 30 phút nghỉ ngơi, 10:00 - 11:00 có hẹn chị Lan).
+    - Giúp kỹ thuật viên thấy rõ thời gian trống giữa các ca khách để chuẩn bị dụng cụ.
+    - Chạm vào một cuộc hẹn trên timeline: Mở trực tiếp màn chi tiết buổi chăm sóc `/(staff)/bookings/{appointmentId}`.
+- **Dữ liệu & Hooks:**
+  - `GET /api/v1/me/work-schedules?fromDate={monday}&toDate={sunday}`: `useMyWorkSchedules({ fromDate, toDate, status })`.
+  - `GET /api/v1/me/work-schedules/{id}`: `useMyWorkScheduleDetail(id)` khi xem chi tiết ca.
+  - Query keys: `myWorkSchedulesQueryKeys.list(params)`, `myWorkSchedulesQueryKeys.detail(id)`.
+  - Map status:
+    - `active`: Badge thành công/xanh botanical `Đang xếp ca` (`colors.primarySoft` / `colors.primary`).
+    - `cancelled`: Badge trung tính/hủy `Đã hủy` (`colors.errorSoft` / `colors.error`), gạch ngang khung giờ.
+- **Thanh điều hướng thời gian (Tuần):**
+  - Cụm điều hướng tuần: Nút "Tuần trước", "Tuần này", "Tuần sau" + Nhãn dải tuần hiển thị (VD: "09/11 - 15/11/2026").
+  - Nút chuyển chế độ xem: Icon Lưới (`LayoutGrid`) ⟷ Icon Dòng thời gian (`Clock` / `CalendarRange`).
+- **Trạng thái:**
+  - Đang tải: Skeleton dải tuần và ma trận ca.
+  - Lỗi: `ErrorState` kèm nút "Thử lại".
+  - Rỗng: `EmptyState` với icon `CalendarOff`: "Bạn không có ca làm việc nào trong tuần này."
+  - Có dữ liệu: Ma trận lưới tuần hoặc Dòng thời gian chi tiết.
+- **Responsive & a11y:**
+  - Vùng chạm tối thiểu 48dp cho tất cả nút bấm và thẻ ngày.
+  - Hỗ trợ cuộn mượt mà với `AppScreen scroll={false}` và `FlatList flex: 1`.
+
+#### 2. `SCR-M23` — Nâng cấp Tổng quan nhân viên (`app/(staff)/dashboard.tsx`)
+- **Vai trò:** Nhân viên (`role = staff`), `StaffLayout` (tab "Tổng quan").
+- **Mẫu bố cục:** Dashboard tóm tắt công việc ngày hôm nay.
+- **Nội dung hiển thị:**
+  - **Lời chào & Ngày hiện tại:** "Xin chào, {họ tên}" + Ngày hôm nay theo giờ Việt Nam.
+  - **Khối Ca làm việc hôm nay:**
+    - Nếu có ca: Giờ ca, trạng thái, số lịch hẹn trong ca, nút mở chi tiết ca hoặc chuyển tab `Lịch làm việc`.
+    - Nếu không có ca: Thông báo "Hôm nay bạn không có ca làm việc" nhẹ nhàng.
+  - **Khối Lịch hẹn hôm nay:**
+    - Tóm tắt số lịch hẹn được giao hôm nay (lấy từ `useAssignedAppointments({ preset: 'today' })`).
+    - Danh sách rút gọn 2-3 lịch hẹn sắp diễn ra gần nhất hôm nay kèm nút "Xem tất cả" chuyển sang tab `Lịch hẹn`.
+  - **Lối tắt nhanh:**
+    - Lịch làm việc (`/(staff)/schedule`).
+    - Lịch hẹn được phân công (`/(staff)/bookings`).
+    - Lịch sử chăm sóc khách (`/(staff)/care-history`).
+
+| Mã          | Tình huống                                                                                     | Kết quả mong đợi                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| STF-M-UI-T01 | Mở tab Lịch làm việc: Tự động tính thứ Hai đầu tuần và Chủ Nhật cuối tuần                       | Gọi `GET /me/work-schedules` đúng dải ngày 7 ngày của tuần hiện tại                   |
+| STF-M-UI-T02 | Điều hướng tuần trước / tuần sau                                                               | Dải ngày cập nhật ±7 ngày, tự động làm mới danh sách ca tương ứng                     |
+| STF-M-UI-T03 | Lọc theo ngày cụ thể trên dải ngày                                                             | Chỉ hiển thị các ca diễn ra trong ngày được chọn; bấm lại hiển thị lại toàn bộ tuần   |
+| STF-M-UI-T04 | Chạm thẻ ca mở `ShiftDetailModal`                                                              | Modal hiển thị đúng giờ ca, trạng thái và danh sách lịch hẹn bên trong                |
+| STF-M-UI-T05 | Chạm lịch hẹn trong modal chi tiết ca                                                          | Đóng modal và chuyển hướng sang màn chi tiết buổi chăm sóc `/(staff)/bookings/[id]`   |
+| STF-M-UI-T06 | Đủ 4 trạng thái trên màn hình lịch làm việc (loading, error, empty, data)                      | Skeleton khi tải, ErrorState khi lỗi mạng, EmptyState khi tuần không có ca            |
+| STF-M-UI-T07 | Dashboard nhân viên hiển thị đúng ca làm hôm nay và liên kết chuyển nhanh đến các chức năng     | Ca hôm nay hiển thị đúng giờ; các nút chuyển hướng hoạt động chính xác                |
+
+## UC-SPA-22 bổ sung — Bằng cấp, chứng chỉ của nhân viên (backend + web)
+
+Đề xuất mở rộng (ĐX) cho UC-SPA-22, đặc tả ngày 12/11/2026. DA không có thông tin này; hiện chỉ có `staff_members.specialty` (chữ tự do). Ảnh chụp bằng bổ sung 13/11/2026 (BR-STF-15), tạm lưu công khai trên Cloudinary (Q-74). Không làm lần này: link ảnh riêng tư có chữ ký, nhắc hạn tự động (thông báo, UC-SPA-34), mobile.
+
+| Mục            | Nội dung                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Actor          | Nhân viên (tự khai báo bằng của mình); chủ spa (quản lý, duyệt); khách vãng lai, khách hàng (xem tên bằng đã duyệt) |
+| Mô tả          | Chủ spa ghi nhận các bằng cấp, chứng chỉ của từng nhân viên kèm nơi cấp và thời hạn, biết bằng nào sắp hết hạn      |
+| Tiền điều kiện | Chủ spa: `staff.manage` (có sẵn). Nhân viên: quyền mới `certification.self` → `staff`                               |
+| Input          | `name`, `issuer?`, `credentialNumber?`, `issuedOn?`, `expiresOn?`, `isPublic`, `note?`                              |
+| Output         | Danh sách bằng của nhân viên với trạng thái hiệu lực tính khi đọc                                                   |
+
+**Luồng chính**
+
+1. Chủ spa mở tab bằng cấp trong chi tiết nhân viên (`GET /staff/{id}/certifications`; `GET /staff/{id}` giữ nguyên), danh sách sắp theo trạng thái (sắp hết hạn → còn hiệu lực → hết hạn), rồi theo `name`.
+2. Thêm bằng: `POST /staff/{id}/certifications` → `201` + `StaffCertificationDto`.
+3. Sửa: `PUT /staff/{id}/certifications/{certificationId}` (thay toàn bộ trường) → `200`. Xóa bằng ghi nhầm: `DELETE …/{certificationId}` → `204` (xóa cứng).
+4. Khách xem danh sách kỹ thuật viên (`GET /staff`, công khai) thấy thêm `certifications: string[]` = tên các bằng `isPublic = true` và **chưa hết hạn** (BR-STF-13).
+
+**Luồng rẽ nhánh**
+
+- A1. Nhân viên đã nghỉ việc vẫn xem/sửa được bằng ở phía chủ spa (hồ sơ lưu trữ). A2. Gia hạn: thêm bằng mới hoặc sửa `expiresOn` của bằng cũ.
+- A3. **Nhân viên tự khai báo** (quyết định 12/11/2026): `GET`/`POST /me/certifications`, `PUT`/`DELETE /me/certifications/{id}`. Bằng do nhân viên thêm hoặc sửa luôn về `pending` (xóa thông tin duyệt cũ). Nhân viên chỉ xóa bằng `pending`/`rejected`; bằng `verified` thì nhờ chủ spa xóa (`409 staff_certification_verified`).
+- A4. **Chủ spa duyệt:** `POST /staff/{id}/certifications/{certificationId}/verify` (từ `pending`/`rejected`) → `verified`; `POST …/reject` `{ reason }` (1–500, từ `pending`/`verified`) → `rejected`. Bằng chủ spa tự thêm hoặc sửa là `verified` luôn. Chuyển sang đúng trạng thái đang có → `409 staff_certification_status_invalid`.
+
+**Ngoại lệ**
+
+- E1. Thiếu `name`, quá độ dài, `issuedOn` ở tương lai, `expiresOn < issuedOn` → `400 validation_error`.
+- E2. Nhân viên không tồn tại → `404 staff_not_found`; bằng không tồn tại hoặc thuộc nhân viên khác → `404 staff_certification_not_found`.
+- E3. Đã có `StaffCertification:MaxPerStaff` (20) bằng → `409 staff_certification_limit`.
+- E4. Chưa đăng nhập → `401`; vai trò khác `owner` gọi các API `/staff/{id}/certifications` → `403`.
+- E5. Nhân viên sửa/xóa bằng không phải của mình qua `/me/certifications/{id}` → `404 staff_certification_not_found` (không lộ bằng người khác).
+- E6. Ảnh bằng: không phải JPEG/PNG/WebP → `400 image_type_not_supported`; thiếu file → `400 image_required`; quá 5 MB → `400 image_too_large` / `413`; Cloudinary lỗi hoặc thiếu cấu hình → `503 image_storage_unavailable`.
+
+**Business rules**
+
+| Mã        | Quy tắc                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Enforce ở đâu                   | Nguồn     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | --------- |
+| BR-STF-12 | `name` 1–200 ký tự (trim), `issuer` ≤ 200, `credentialNumber` ≤ 100, `note` ≤ 500 (rỗng → null). `issuedOn` ≤ hôm nay (giờ VN). `expiresOn ≥ issuedOn` khi có cả hai (`CHECK`). Tối đa `StaffCertification:MaxPerStaff` (20) bằng/nhân viên. Cho phép trùng tên (gia hạn, nhiều cấp độ)                                                                                                                                                                     | Validator + Application + CHECK | ĐX (Q-74) |
+| BR-STF-13 | Trạng thái tính khi đọc theo ngày VN: không có `expiresOn`, hoặc `expiresOn` > hôm nay + `StaffCertification:ExpiringSoonDays` (30) → `valid`; hôm nay ≤ `expiresOn` ≤ hôm nay + 30 → `expiring_soon`; `expiresOn` < hôm nay → `expired`. API công khai chỉ trả **tên** bằng `verified`, `isPublic` và không `expired`; không bao giờ trả `credentialNumber`, `note` ra ngoài                                                                               | Application + Query             | ĐX (Q-74) |
+| BR-STF-14 | Duyệt: `verification_status` ∈ `pending`, `verified`, `rejected` (mặc định `pending`). `rejected` bắt buộc có `rejection_reason` (`CHECK`), trạng thái khác thì `rejection_reason` null. `reviewed_at_utc`, `reviewed_by_user_id` ghi khi chủ spa duyệt/từ chối hoặc tự thêm/sửa; nhân viên sửa thì xóa cả hai và về `pending`. Danh sách nhân viên của chủ spa trả `pendingCertificationCount`                                                             | Domain + Application + CHECK    | ĐX (Q-74) |
+| BR-STF-15 | Ảnh chụp bằng (ĐX 13/11/2026): mỗi bằng tối đa một ảnh JPEG/PNG/WebP ≤ 5 MB, lưu Cloudinary `staff-certifications/{certificationId}` (ghi đè khi đổi), cột `image_url`. **Tạm thời URL công khai** như ảnh dịch vụ (Q-74); khách không nhận URL này (danh sách công khai chỉ có tên bằng). Nhân viên đổi/xóa ảnh → bằng về `pending`; chủ spa đổi/xóa ảnh không đổi trạng thái duyệt. Xóa bằng thì xóa ảnh trước (Cloudinary lỗi → `503`, bằng còn nguyên). |
+
+**Dữ liệu:** bảng mới `staff_certifications`, migration `AddStaffCertifications`; cột `image_url` thêm sau ở migration `AddStaffCertificationImage`. Sửa `docs/spec-source/data_db.py` rồi sinh lại `data-model.md`.
+
+| Cột                   | Kiểu         | Null | Ràng buộc                       | Ý nghĩa                                                   |
+| --------------------- | ------------ | ---- | ------------------------------- | --------------------------------------------------------- |
+| `id`                  | uuid         | N    | PK                              | Mã bằng                                                   |
+| `staff_member_id`     | uuid         | N    | FK → staff_members.id, index    | Nhân viên                                                 |
+| `name`                | varchar(200) | N    |                                 | Tên bằng/chứng chỉ                                        |
+| `issuer`              | varchar(200) | Y    |                                 | Nơi cấp                                                   |
+| `credential_number`   | varchar(100) | Y    |                                 | Số hiệu                                                   |
+| `issued_on`           | date         | Y    |                                 | Ngày cấp                                                  |
+| `expires_on`          | date         | Y    | CHECK `expires_on >= issued_on` | Ngày hết hạn (null = vô thời hạn)                         |
+| `is_public`           | boolean      | N    | mặc định true                   | Hiển thị cho khách                                        |
+| `note`                | varchar(500) | Y    |                                 | Ghi chú nội bộ                                            |
+| `image_url`           | varchar(500) | Y    |                                 | Ảnh chụp bằng (Cloudinary, tạm thời công khai, BR-STF-15) |
+| `verification_status` | varchar(20)  | N    | mặc định `pending`              | Trạng thái duyệt (enum `CertificationVerificationStatus`) |
+| `rejection_reason`    | varchar(500) | Y    | CHECK chỉ có khi `rejected`     | Lý do từ chối                                             |
+| `reviewed_at_utc`     | timestamptz  | Y    |                                 | Lúc chủ spa duyệt/từ chối                                 |
+| `reviewed_by_user_id` | uuid         | Y    | FK → users.id                   | Người duyệt                                               |
+| audit                 |              |      | như các bảng khác               |                                                           |
+
+Glossary: BangCapNhanVien → `StaffCertification` (`staff_certifications`, thư mục backend `Staff`). Trạng thái `StaffCertificationStatus` (`valid`, `expiring_soon`, `expired`) chỉ có trong DTO, không lưu CSDL.
+
+**API** (`StaffCertificationsController`, policy `staff.manage`; `/me/certifications` ở `MyCertificationsController`, policy `certification.self`)
+
+| Method | Đường dẫn                                                               | Request                                                                        | Response                                                                                                                                                                                          | Lỗi                                                                |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| GET    | `/staff/{id}/certifications`                                            | —                                                                              | 200 `[StaffCertificationDto { id, name, issuer, credentialNumber, issuedOn, expiresOn, isPublic, note, status, verificationStatus, rejectionReason, reviewedAtUtc, createdAtUtc, updatedAtUtc }]` | 401, 403, 404 `staff_not_found`                                    |
+| POST   | `/staff/{id}/certifications`                                            | `{ name, issuer?, credentialNumber?, issuedOn?, expiresOn?, isPublic, note? }` | 201 `StaffCertificationDto`                                                                                                                                                                       | 400, 401, 403, 404, 409 `staff_certification_limit`                |
+| PUT    | `/staff/{id}/certifications/{certificationId}`                          | như POST                                                                       | 200 `StaffCertificationDto`                                                                                                                                                                       | 400, 401, 403, 404 `staff_certification_not_found`                 |
+| DELETE | `/staff/{id}/certifications/{certificationId}`                          | —                                                                              | 204                                                                                                                                                                                               | 401, 403, 404                                                      |
+| POST   | `/staff/{id}/certifications/{certificationId}/verify`                   | —                                                                              | 200 `StaffCertificationDto`                                                                                                                                                                       | 401, 403, 404, 409 `staff_certification_status_invalid`            |
+| POST   | `/staff/{id}/certifications/{certificationId}/reject`                   | `{ reason }` (1–500)                                                           | 200 `StaffCertificationDto`                                                                                                                                                                       | 400, 401, 403, 404, 409                                            |
+| GET    | `/me/certifications` (`certification.self`)                             | —                                                                              | 200 `[StaffCertificationDto]` của chính nhân viên                                                                                                                                                 | 401, 403                                                           |
+| POST   | `/me/certifications`                                                    | như POST của chủ spa                                                           | 201, `verificationStatus = pending`                                                                                                                                                               | 400, 401, 403, 409 `staff_certification_limit`                     |
+| PUT    | `/me/certifications/{certificationId}`                                  | như POST                                                                       | 200, về `pending`                                                                                                                                                                                 | 400, 401, 403, 404                                                 |
+| DELETE | `/me/certifications/{certificationId}`                                  | —                                                                              | 204                                                                                                                                                                                               | 401, 403, 404, 409 `staff_certification_verified`                  |
+| POST   | `/staff/{id}/certifications/{certificationId}/image` (multipart `file`) | —                                                                              | 200 `StaffCertificationDto` (có `imageUrl`), trạng thái duyệt giữ nguyên                                                                                                                          | 400 `image_*`, 401, 403, 404, 413, 503 `image_storage_unavailable` |
+| DELETE | `/staff/{id}/certifications/{certificationId}/image`                    | —                                                                              | 200 `StaffCertificationDto` (`imageUrl = null`)                                                                                                                                                   | 401, 403, 404, 503                                                 |
+| POST   | `/me/certifications/{certificationId}/image` (multipart `file`)         | —                                                                              | 200, bằng về `pending`                                                                                                                                                                            | 400 `image_*`, 401, 403, 404, 413, 503                             |
+| DELETE | `/me/certifications/{certificationId}/image`                            | —                                                                              | 200, bằng về `pending`                                                                                                                                                                            | 401, 403, 404, 503                                                 |
+| GET    | `/staff` của chủ spa (có sẵn)                                           | —                                                                              | `StaffListItemDto` thêm `pendingCertificationCount`                                                                                                                                               | —                                                                  |
+| GET    | `/staff` công khai (có sẵn)                                             | —                                                                              | `PublicStaffListItemDto` thêm `certifications: string[]` (BR-STF-13)                                                                                                                              | —                                                                  |
+
+Mười dòng API mới thêm vào **cuối** `data_api.py` (thêm 4 dòng ảnh ngày 13/11/2026); quyền mới `certification.self` → `staff` vào `Permissions.cs` và RBAC (`data_rules.py`). Cấu hình mới trong `appsettings.json`, mục `StaffCertification`: `MaxPerStaff` (20), `ExpiringSoonDays` (30). Không có biến `.env` mới.
+
+**Kiểm thử bắt buộc**
+
+| Mã      | Tình huống                                                                                                        | Kết quả mong đợi                                                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STF-T50 | Thêm bằng hợp lệ; thêm bằng không có ngày                                                                         | 201, đủ trường; `status = valid`                                                                                                                                  |
+| STF-T51 | Thiếu `name`; `name` 201 ký tự; `issuedOn` ngày mai; `expiresOn < issuedOn`                                       | `400 validation_error` ×4                                                                                                                                         |
+| STF-T52 | `expiresOn` = hôm nay + 10 / hôm nay + 40 / hôm qua                                                               | `expiring_soon` / `valid` / `expired`; thứ tự: sắp hết hạn → còn hiệu lực → hết hạn                                                                               |
+| STF-T53 | Sửa `expiresOn`; xóa                                                                                              | 200 trường mới; 204, không còn trong danh sách                                                                                                                    |
+| STF-T54 | Sửa/xóa bằng của nhân viên khác qua id nhân viên này; nhân viên không tồn tại                                     | `404 staff_certification_not_found`; `404 staff_not_found`                                                                                                        |
+| STF-T55 | Thêm bằng thứ 21                                                                                                  | `409 staff_certification_limit`                                                                                                                                   |
+| STF-T56 | `GET /staff` công khai: bằng `isPublic` còn hạn / `isPublic = false` / đã hết hạn                                 | Chỉ có tên bằng đầu tiên; không có `credentialNumber`, `note`                                                                                                     |
+| STF-T57 | Nhân viên, khách hàng gọi `/staff/{id}/certifications`; không Bearer                                              | `403` ×2; `401`                                                                                                                                                   |
+| STF-T59 | Nhân viên thêm bằng; sửa bằng đã duyệt; xóa bằng `pending` / `verified`; sửa bằng của người khác                  | 201 `pending`; về `pending`, xóa thông tin duyệt; 204 / `409 staff_certification_verified`; `404`                                                                 |
+| STF-T60 | Chủ spa duyệt `pending`; từ chối không lý do / có lý do; duyệt lại bằng đã `verified`                             | 200 `verified` + `reviewedAtUtc`; `400`; 200 `rejected` + lý do; `409 staff_certification_status_invalid`                                                         |
+| STF-T61 | `GET /staff` công khai không hiện bằng `pending`/`rejected`; danh sách của chủ spa có `pendingCertificationCount` | Đúng                                                                                                                                                              |
+| STF-T62 | Chủ spa, khách hàng gọi `/me/certifications`; không Bearer                                                        | `403` ×2; `401`                                                                                                                                                   |
+| STF-T63 | Chủ spa tải ảnh cho bằng chờ duyệt, xóa ảnh; ảnh sai định dạng; bằng không tồn tại                                | `200` có `imageUrl` chứa `staff-certifications/{id}`, vẫn `pending`; xóa → `imageUrl = null`; `400 image_type_not_supported`; `404 staff_certification_not_found` |
+| STF-T64 | Nhân viên tải/xóa ảnh bằng đã duyệt; xóa bằng có ảnh; Cloudinary lỗi; bằng của người khác                         | Về `pending` cả hai lần; xóa bằng xóa luôn ảnh; `503`; `404`                                                                                                      |
+| STF-T58 | Hồi quy; `PersistenceModelTests`                                                                                  | Toàn bộ test cũ pass; mô hình khớp `data-model.md`                                                                                                                |
+
+### Giao diện (web)
+
+- **`/owner/staff` → `StaffDetailSheet` (quyết định 12/11/2026):** nới rộng lên `sm:max-w-2xl` và chia hai `Tabs`: "Thông tin" (nội dung cũ) và "Bằng cấp & chứng chỉ" (kèm số bằng chờ duyệt). Tab là state cục bộ (`Tabs defaultValue="info"`, `key` theo nhân viên nên đổi nhân viên thì về tab "Thông tin"), không lên URL. Không mở route mới.
+- **Bảng nhân viên (`StaffTable`):** nhãn "{n} chờ duyệt" (`warning`) cạnh tên khi `pendingCertificationCount > 0`.
+- **Tab "Bằng cấp & chứng chỉ" của chủ spa:**
+  - Mỗi bằng một thẻ: tên; nơi cấp · số hiệu; "Cấp ngày …" và "Hết hạn …" hoặc "Không thời hạn"; `StatusBadge` hiệu lực "Còn hiệu lực" (`success`), "Sắp hết hạn" (`warning`), "Hết hạn" (`danger`); `StatusBadge` duyệt "Chờ duyệt" (`info`), "Đã duyệt" (`success`), "Bị từ chối" (`danger`, kèm lý do); nhãn "Ẩn với khách" khi `isPublic = false`.
+  - Bằng `pending`: nút "Duyệt" và "Từ chối" (Dialog nhập lý do). Bằng `verified`: "Từ chối". Bằng `rejected`: "Duyệt".
+  - Nút "Thêm bằng" mở `StaffCertificationDialog`: Tên bằng/chứng chỉ (bắt buộc), Nơi cấp, Số hiệu, Ngày cấp, Ngày hết hạn, Hiển thị cho khách (Checkbox, mặc định bật), Ghi chú nội bộ. Nút icon Sửa / Xóa; xóa qua `AlertDialog` "Xóa bằng {tên}? Chỉ xóa khi ghi nhầm."
+  - Rỗng: "Chưa ghi nhận bằng cấp nào." Lỗi `staff_certification_limit` → toast; `staff_certification_not_found` → toast + làm mới chi tiết.
+- **`/staff/certifications` "Bằng cấp của tôi" (route mới, sidebar nhân viên, icon `AwardIcon`):** `PageHeader` + danh sách thẻ như trên (không có nút duyệt), nút "Thêm bằng", Sửa, Xóa (ẩn với bằng `verified`, kèm dòng "Đã duyệt, liên hệ chủ spa nếu cần xóa"). Câu nhắc: "Bằng bạn thêm hoặc sửa sẽ chờ chủ spa duyệt trước khi hiển thị cho khách."
+- **Trang chi tiết dịch vụ (công khai):** `ServiceStaffList` thêm một dòng chữ nhỏ liệt kê tên bằng dưới tên kỹ thuật viên.
+- Gói chung: `shared-types/staff.ts` thêm `StaffCertification`, `SaveStaffCertificationRequest`, `StaffCertificationStatus`; `StaffApi` thêm `listCertifications`, `createCertification`, `updateCertification`, `deleteCertification`; ghi xong làm mới `staffQueryKeys.detail(id)` và danh sách công khai.
+
+| Mã         | Tình huống                                                                                                                                                                                       | Kết quả mong đợi                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| STF-UI-T40 | `StaffApi` đúng URL/method/body cho 4 thao tác                                                                                                                                                   | Đúng                                                              |
+| STF-UI-T41 | Sheet có bằng ở 3 trạng thái; không có bằng                                                                                                                                                      | Đúng nhãn và màu; "Chưa ghi nhận bằng cấp nào."                   |
+| STF-UI-T42 | Thêm: thiếu tên; ngày hết hạn trước ngày cấp; thành công                                                                                                                                         | Lỗi dưới ô, không gọi API; POST đúng body, danh sách cập nhật     |
+| STF-UI-T43 | Sửa; xóa qua AlertDialog; `staff_certification_limit`                                                                                                                                            | PUT/DELETE đúng; toast                                            |
+| STF-UI-T44 | Trang chi tiết dịch vụ hiển thị tên bằng công khai                                                                                                                                               | Đúng                                                              |
+| STF-UI-T45 | Sheet chi tiết: hai tab "Thông tin" và "Bằng cấp & chứng chỉ"; bảng nhân viên có nhãn "1 chờ duyệt"                                                                                              | Đúng                                                              |
+| STF-UI-T46 | Chủ spa duyệt; từ chối thiếu lý do / có lý do                                                                                                                                                    | POST verify; lỗi dưới ô; POST reject đúng body, nhãn "Bị từ chối" |
+| STF-UI-T47 | `/staff/certifications`: tải / lỗi / rỗng / có dữ liệu; thêm → "Chờ duyệt"; bằng đã duyệt không có nút Xóa                                                                                       | Đúng                                                              |
+| STF-UI-T48 | Ảnh bằng trên thẻ: "Chưa có ảnh bằng"; chọn file sai loại báo lỗi, không gửi; tải lên hiện ảnh thu nhỏ mở tab mới; xóa ảnh có xác nhận (nhân viên thấy "chờ duyệt lại"); `503` báo kho ảnh lỗi   | Đúng                                                              |
+| STF-UI-T49 | Hộp thoại thêm/sửa có ô "Ảnh chụp bằng" (xem trước, kiểm loại/dung lượng trước khi gửi); Lưu → tạo/sửa bằng rồi tải ảnh; ảnh lỗi thì bằng vẫn được lưu, báo "chưa tải được ảnh" để thử lại ở thẻ | Đúng                                                              |

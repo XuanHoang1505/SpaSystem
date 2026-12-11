@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { AlertCircleIcon, SearchIcon, XIcon } from 'lucide-react';
+import { useMemo } from 'react';
+import { AlertCircleIcon } from 'lucide-react';
 import type { OrderStatus } from '@spa/shared-types';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import {
+  DataTableDateRangeFilter,
+  DataTableToolbar,
+  type DataTableDateRangePreset,
+} from '@/components/shared/DataTable';
 import {
   Select,
   SelectContent,
@@ -11,11 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { addDays, vietnamNow } from '@/lib/formatting/vietnamTime';
 import { orderStatusBadge } from '../../orderStatus';
 import { ORDER_STATUSES } from './ownerOrderParams';
 
-const SEARCH_MAX = 100;
-const SEARCH_DELAY_MS = 300;
 const ALL = 'all';
 
 export interface OrderFilterToolbarProps {
@@ -27,9 +28,12 @@ export interface OrderFilterToolbarProps {
   onFromDateChange: (date: string) => void;
   toDate: string;
   onToDateChange: (date: string) => void;
+  onDateRangeChange?: (fromDate: string, toDate: string) => void;
   dateRangeInvalid: boolean;
   hasFilters: boolean;
   onReset: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 /** Search (debounced), status and creation-date range of the owner's order list. */
@@ -42,108 +46,96 @@ export function OrderFilterToolbar({
   onFromDateChange,
   toDate,
   onToDateChange,
+  onDateRangeChange,
   dateRangeInvalid,
   hasFilters,
   onReset,
+  onRefresh,
+  isRefreshing = false,
 }: OrderFilterToolbarProps) {
-  const [draft, setDraft] = useState(search);
+  const presets = useMemo<readonly DataTableDateRangePreset[]>(() => {
+    const today = vietnamNow().date;
+    const monthStart = `${today.slice(0, 8)}01`;
+    return [
+      { id: 'today', label: 'Hôm nay', fromDate: today, toDate: today },
+      { id: 'last7', label: '7 ngày qua', fromDate: addDays(today, -6), toDate: today },
+      { id: 'last30', label: '30 ngày qua', fromDate: addDays(today, -29), toDate: today },
+      { id: 'thisMonth', label: 'Tháng này', fromDate: monthStart, toDate: today },
+    ];
+  }, []);
 
-  // Copy the URL value in only when it changed from outside; a trailing space being typed stays.
-  useEffect(
-    () => setDraft((previous) => (previous.trim() === search ? previous : search)),
-    [search],
-  );
+  const activeFilterCount = [
+    Boolean(search),
+    Boolean(status),
+    Boolean(fromDate || toDate),
+  ].filter(Boolean).length;
 
-  useEffect(() => {
-    if (draft.trim() === search) return;
-    const timer = setTimeout(() => onSearchChange(draft), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [draft, search, onSearchChange]);
+  const handleDateChange = (next: { fromDate: string; toDate: string }) => {
+    if (onDateRangeChange) {
+      onDateRangeChange(next.fromDate, next.toDate);
+      return;
+    }
+    if (next.fromDate !== fromDate) onFromDateChange(next.fromDate);
+    if (next.toDate !== toDate) onToDateChange(next.toDate);
+  };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-2.5">
-        <div className="relative w-full sm:w-72">
-          <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Tìm đơn hàng"
-            placeholder="Tìm mã đơn, tên, SĐT hoặc email khách…"
-            maxLength={SEARCH_MAX}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            className="h-9 pl-9 text-sm"
-          />
-        </div>
-
-        <Select
-          value={status || ALL}
-          onValueChange={(value) => onStatusChange(value === ALL ? '' : (value as OrderStatus))}
-        >
-          <SelectTrigger className="h-9 w-44 text-sm" aria-label="Lọc theo trạng thái">
-            <SelectValue placeholder="Tất cả trạng thái" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Tất cả trạng thái</SelectItem>
-            {ORDER_STATUSES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {orderStatusBadge(value).label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor="orders-from-date" className="shrink-0 text-xs text-muted-foreground">
-            Từ ngày
-          </Label>
-          <Input
-            id="orders-from-date"
-            type="date"
-            value={fromDate}
-            onChange={(event) => onFromDateChange(event.target.value)}
-            aria-invalid={dateRangeInvalid || undefined}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor="orders-to-date" className="shrink-0 text-xs text-muted-foreground">
-            Đến ngày
-          </Label>
-          <Input
-            id="orders-to-date"
-            type="date"
-            value={toDate}
-            onChange={(event) => onToDateChange(event.target.value)}
-            aria-invalid={dateRangeInvalid || undefined}
-            aria-describedby={dateRangeInvalid ? 'orders-date-error' : undefined}
-            className="h-9 w-36 text-xs"
-          />
-        </div>
-
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+    <DataTableToolbar
+      search={{
+        value: search,
+        onChange: onSearchChange,
+        ariaLabel: 'Tìm đơn hàng',
+        placeholder: 'Tìm mã đơn, tên, SĐT hoặc email…',
+        className: 'w-full sm:w-72 sm:flex-initial',
+      }}
+      filters={
+        <>
+          <Select
+            value={status || ALL}
+            onValueChange={(value) => onStatusChange(value === ALL ? '' : (value as OrderStatus))}
           >
-            <XIcon className="size-3.5" aria-hidden="true" />
-            Đặt lại bộ lọc
-          </Button>
-        )}
-      </div>
+            <SelectTrigger className="h-9 w-44 text-sm" aria-label="Lọc theo trạng thái">
+              <SelectValue placeholder="Tất cả trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Tất cả trạng thái</SelectItem>
+              {ORDER_STATUSES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {orderStatusBadge(value).label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-      {dateRangeInvalid && (
-        <p id="orders-date-error" className="flex items-center gap-1.5 text-xs text-destructive">
-          <AlertCircleIcon className="size-3.5" aria-hidden="true" />
-          Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.
-        </p>
-      )}
-    </div>
+          <DataTableDateRangeFilter
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={handleDateChange}
+            presets={presets}
+            placeholder="Ngày tạo"
+            invalid={dateRangeInvalid}
+            errorMessage={
+              dateRangeInvalid ? 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.' : null
+            }
+            fromInputId="orders-from-date"
+            toInputId="orders-to-date"
+            ariaLabel="Chọn khoảng ngày tạo đơn hàng"
+          />
+        </>
+      }
+      hasFilters={hasFilters}
+      activeFilterCount={activeFilterCount}
+      onReset={onReset}
+      onRefresh={onRefresh}
+      isRefreshing={isRefreshing}
+      validationMessage={
+        dateRangeInvalid && (
+          <p id="orders-date-error" className="flex items-center gap-1.5 text-xs text-destructive">
+            <AlertCircleIcon className="size-3.5" aria-hidden="true" />
+            Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.
+          </p>
+        )
+      }
+    />
   );
 }

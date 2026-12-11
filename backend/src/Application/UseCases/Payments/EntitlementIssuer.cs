@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
+using NhuNguyetSpa.Application.UseCases.Notifications;
+using NhuNguyetSpa.Domain.Common;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
 
@@ -20,6 +23,7 @@ public sealed class EntitlementIssuer
     private readonly ICartRepository _carts;
     private readonly IAppointmentRepository _appointments;
     private readonly ILogger<EntitlementIssuer> _logger;
+    private readonly INotificationPublisher _notifications;
 
     public EntitlementIssuer(
         IRepository<ServiceEntitlement> entitlements,
@@ -28,8 +32,10 @@ public sealed class EntitlementIssuer
         IServicePackageRepository packages,
         ICartRepository carts,
         IAppointmentRepository appointments,
-        ILogger<EntitlementIssuer> logger)
+        ILogger<EntitlementIssuer> logger,
+        INotificationPublisher notifications)
     {
+        _notifications = notifications;
         _entitlements = entitlements;
         _customerPackages = customerPackages;
         _plans = plans;
@@ -39,14 +45,17 @@ public sealed class EntitlementIssuer
         _logger = logger;
     }
 
-    public async Task IssueAsync(Order order, DateTime paidAtUtc, CancellationToken cancellationToken)
+    public async Task IssueAsync(Order order, DateTime paidAtUtc, CancellationToken cancellationToken,
+        Appointment? counterAppointment = null)
     {
         ArgumentNullException.ThrowIfNull(order);
         var serviceLines = order.Items.Where(item => item.SpaServiceId != null).ToList();
         var packageLines = order.Items.Where(item => item.ServicePackageId != null).ToList();
 
-        // Book now (UC-SPA-15): a service line may carry a held appointment.
+        // Book now (UC-SPA-15): a service line may carry a held appointment, or a confirmed pay-at-spa appointment.
         var holds = serviceLines.Count > 0 ? await _appointments.GetHoldsForOrdersAsync([order.Id], cancellationToken) : [];
+        AppointmentNotice? holdNotice = null;
+        var holdExpired = false;
         foreach (var line in serviceLines)
         {
             // Q-06: single services have no expiry for now.
@@ -56,17 +65,30 @@ public sealed class EntitlementIssuer
                 OrderItemId = line.Id,
                 Status = EntitlementStatus.Available,
             };
-            var hold = holds.FirstOrDefault(appointment => appointment.OrderItemId == line.Id);
-            if (hold?.Status == AppointmentStatus.Held)
+            if (counterAppointment is not null && counterAppointment.OrderItemId == line.Id &&
+                counterAppointment.Status == AppointmentStatus.Confirmed && counterAppointment.ServiceEntitlementId is null)
             {
-                // BR-BKG-06: still held (the EXCLUDE constraint kept the slot even past its hold time), so the visit is confirmed.
+                // BR-BKC-03: already confirmed at booking; bind the booked entitlement and send payment-received notice only.
                 entitlement.Status = EntitlementStatus.Booked;
-                hold.ConfirmPaidHold(entitlement.Id);
+                counterAppointment.AttachCollectedEntitlement(entitlement.Id);
             }
-            else if (hold?.Status == AppointmentStatus.HoldExpired)
+            else
             {
-                // Q-27: the slot may be someone else's now; the customer keeps the bought service and books again.
-                _logger.LogWarning("Order {OrderCode} paid after hold {AppointmentId} expired; entitlement left available.", order.Code, hold.Id);
+                var hold = holds.FirstOrDefault(appointment => appointment.OrderItemId == line.Id);
+                if (hold?.Status == AppointmentStatus.Held)
+                {
+                    // BR-BKG-06: still held (the EXCLUDE constraint kept the slot even past its hold time), so the visit is confirmed.
+                    entitlement.Status = EntitlementStatus.Booked;
+                    hold.ConfirmPaidHold(entitlement.Id);
+                    holdNotice ??= AppointmentNotice.Of(hold, line.SpaServiceId!.Value);
+                }
+                else if (hold?.Status == AppointmentStatus.HoldExpired)
+                {
+                    if (holdNotice is null)
+                        (holdNotice, holdExpired) = (AppointmentNotice.Of(hold, line.SpaServiceId!.Value), true);
+                    // Q-27: the slot may be someone else's now; the customer keeps the bought service and books again.
+                    _logger.LogWarning("Order {OrderCode} paid after hold {AppointmentId} expired; entitlement left available.", order.Code, hold.Id);
+                }
             }
             await _entitlements.AddAsync(entitlement, cancellationToken);
         }
@@ -88,6 +110,8 @@ public sealed class EntitlementIssuer
             serviceLines.Select(line => line.SpaServiceId!.Value).Distinct().ToList(),
             packageLines.Select(line => line.ServicePackageId!.Value).Distinct().ToList(),
             cancellationToken);
+        // NTF-E01 (+ E09 for a confirmed hold); issuing runs once per order, so a repeated gateway result adds nothing.
+        await _notifications.OrderPaidAsync(order, holdNotice, holdExpired, cancellationToken);
     }
 
     private async Task IssuePackageAsync(Order order, OrderItem line, ServicePackage package, DateTime paidAtUtc, CancellationToken cancellationToken)
@@ -106,6 +130,8 @@ public sealed class EntitlementIssuer
             UsedSessions = 0,
             Status = CustomerPackageStatus.Active,
         };
+        if (order.IsInstallmentPlan)
+            ResplitInstallments(order, bought.TotalSessions);
         var plan = new TreatmentPlan { CustomerPackageId = bought.Id, Status = TreatmentPlanStatus.NotStarted };
         var sequence = 0;
         foreach (var item in items)
@@ -126,5 +152,26 @@ public sealed class EntitlementIssuer
 
         await _customerPackages.AddAsync(bought, cancellationToken);
         await _plans.AddAsync(plan, cancellationToken);
+    }
+
+    /// <summary>
+    /// BR-INS-04, Q-90: the package changed between creating the order and paying its first installment (at most 15 + 5 minutes).
+    /// Amounts stay as agreed; only the session ranges are split again over the sessions actually issued.
+    /// </summary>
+    private void ResplitInstallments(Order order, int totalSessions)
+    {
+        var installments = order.Installments.OrderBy(item => item.SequenceNumber).ToList();
+        if (installments.Count == 0 || installments[^1].LastSessionNumber == totalSessions)
+            return;
+        var count = Math.Min(installments.Count, totalSessions);
+        var ranges = InstallmentPlanner.SplitSessions(totalSessions, count);
+        for (var i = 0; i < installments.Count; i++)
+        {
+            // Fewer sessions than installments: the extra installments unlock the last session again.
+            var (first, last) = i < ranges.Count ? ranges[i] : ranges[^1];
+            installments[i].MoveSessions(first, last);
+        }
+        _logger.LogWarning("Package of installment order {OrderCode} changed before the first payment; sessions re-split over {Total}.",
+            order.Code, totalSessions);
     }
 }

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PromotionDto, PromotionSearchParams, PromotionStatus } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { usePromotionSearch } from '../../hooks/usePromotions';
 import { PromotionDetailSheet } from './PromotionDetailSheet';
 import { PromotionFilterToolbar } from './PromotionFilterToolbar';
@@ -20,6 +19,7 @@ export function OwnerPromotionsView() {
     setPageSize,
     getFilter,
     setFilter,
+    setFilters,
     resetFilters,
     hasFilters,
   } = useTableSearchParams({ defaultPageSize: 10 });
@@ -62,41 +62,38 @@ export function OwnerPromotionsView() {
   const [editingPromotionId, setEditingPromotionId] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<PromotionDto | null>(null);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Khuyến mãi' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý khuyến mãi"
-        description="Tạo mã giảm giá, thiết lập điều kiện áp dụng, giới hạn lượt dùng và theo dõi hiệu quả khuyến mãi."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="space-y-4 pt-1">
-        <PromotionFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          fromDate={fromDate}
-          onFromDateChange={(date) => setFilter('fromDate', date || null)}
-          toDate={toDate}
-          onToDateChange={(date) => setFilter('toDate', date || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-          onOpenCreate={() => {
-            setEditingPromotionId(null);
-            setFormOpen(true);
-          }}
-        />
-
+      <div>
         <PromotionTable
+          toolbar={
+            <PromotionFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              fromDate={fromDate}
+              onFromDateChange={(date) => setFilter('fromDate', date || null)}
+              toDate={toDate}
+              onToDateChange={(date) => setFilter('toDate', date || null)}
+              onDateRangeChange={(from, to) =>
+                setFilters({ fromDate: from || null, toDate: to || null })
+              }
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void promotionsQuery.refetch()}
+              isRefreshing={promotionsQuery.isFetching && !promotionsQuery.isLoading}
+              onOpenCreate={() => {
+                setEditingPromotionId(null);
+                setFormOpen(true);
+              }}
+            />
+          }
           data={promotionsQuery.data?.items}
           page={
             promotionsQuery.data

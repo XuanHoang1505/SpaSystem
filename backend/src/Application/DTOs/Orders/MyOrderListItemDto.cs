@@ -8,9 +8,14 @@ public sealed record MyOrderListItemDto(
     string Code,
     OrderStatus Status,
     DateTime CreatedAtUtc,
-    DateTime PaymentDueAtUtc,
+    DateTime? PaymentDueAtUtc,
     decimal GrandTotal,
     int ItemCount,
     IReadOnlyList<string> ProductNames,
     bool IsPayable,
-    bool CanCancel);
+    bool CanCancel,
+    PaymentPlan PaymentPlan = PaymentPlan.Full,
+    decimal PaidAmount = 0,
+    decimal? NextInstallmentAmount = null,
+    OrderPaymentMethod PaymentMethod = OrderPaymentMethod.Vnpay,
+    decimal RemainingAmount = 0);

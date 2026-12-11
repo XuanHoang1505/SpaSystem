@@ -1,10 +1,10 @@
-import { CalendarClockIcon, SearchIcon, SparklesIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { CalendarClockIcon, RefreshCwIcon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { TreatmentPlanStatus } from '@spa/shared-types';
+import { AccountPage } from '@/components/layout/AccountLayout/AccountPage';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState/ErrorState';
-import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +25,8 @@ const filterOptions: readonly { value: StatusFilter; label: string }[] = [
   { value: 'cancelled', label: 'Đã hủy' },
 ];
 
+const SEARCH_DELAY_MS = 250;
+
 export function MyTreatmentPlansView() {
   useDocumentTitle('Liệu trình của tôi');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -37,16 +39,46 @@ export function MyTreatmentPlansView() {
       : 'all';
 
   const searchQuery = searchParams.get('q') ?? '';
+  const [draftSearch, setDraftSearch] = useState(searchQuery);
+  const [syncedSearch, setSyncedSearch] = useState(searchQuery);
+
+  if (searchQuery !== syncedSearch) {
+    setSyncedSearch(searchQuery);
+    if (draftSearch.trim() !== searchQuery.trim()) {
+      setDraftSearch(searchQuery);
+    }
+  }
+
+  useEffect(() => {
+    const trimmed = draftSearch.trim();
+    if (trimmed === searchQuery.trim()) return;
+    const timer = setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (trimmed) next.set('q', trimmed);
+          else next.delete('q');
+          return next;
+        },
+        { replace: true },
+      );
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draftSearch, searchQuery, setSearchParams]);
 
   const apiStatus = currentStatus === 'all' ? undefined : currentStatus;
-  const { data: plans, isLoading, isError, refetch } = useMyTreatments(apiStatus);
+  const { data: plans, isLoading, isFetching, isError, refetch } = useMyTreatments(apiStatus);
 
   const filteredPlans = useMemo(() => {
     if (!plans) return [];
-    if (!searchQuery.trim()) return plans;
-    const query = foldText(searchQuery.trim());
+    if (!draftSearch.trim()) return plans;
+    const query = foldText(draftSearch.trim());
     return plans.filter((plan) => foldText(plan.packageName).includes(query));
-  }, [plans, searchQuery]);
+  }, [plans, draftSearch]);
+
+  const activeFilterCount = [currentStatus !== 'all', Boolean(draftSearch.trim())].filter(
+    Boolean,
+  ).length;
 
   const handleStatusChange = (status: StatusFilter) => {
     setSearchParams((prev) => {
@@ -60,32 +92,20 @@ export function MyTreatmentPlansView() {
     });
   };
 
-  const handleSearchChange = (q: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (q.trim()) {
-        next.set('q', q);
-      } else {
-        next.delete('q');
-      }
-      return next;
-    });
-  };
-
   const handleClearFilters = () => {
+    setDraftSearch('');
     setSearchParams(new URLSearchParams());
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Tài khoản khách hàng"
-        title="Liệu trình của tôi"
-        description="Theo dõi tiến độ phác đồ chăm sóc da và đặt lịch cho các buổi tiếp theo."
-      />
-
-      {/* Filter toolbar */}
-      <div className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+    <AccountPage
+      breadcrumbs={[
+        { label: 'Trang chủ', to: '/' },
+        { label: 'Tài khoản', to: '/account' },
+        { label: 'Liệu trình của tôi' },
+      ]}
+      title="Liệu trình của tôi"
+      toolbar={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {filterOptions.map((opt) => {
@@ -94,9 +114,10 @@ export function MyTreatmentPlansView() {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleStatusChange(opt.value)}
                   className={cn(
-                    'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+                    'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
                     active
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground',
@@ -108,23 +129,57 @@ export function MyTreatmentPlansView() {
             })}
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <SearchIcon
-              className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              placeholder="Tìm theo tên gói..."
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="pl-9 text-xs sm:text-sm"
-            />
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative min-w-[200px] flex-1 sm:w-60 sm:flex-initial">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Tìm theo tên gói liệu trình"
+                placeholder="Tìm theo tên gói..."
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+                className="h-9 bg-card pl-9 text-sm"
+              />
+            </div>
+
+            {activeFilterCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearFilters}
+                className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <XIcon className="size-3.5" aria-hidden="true" />
+                <span>Đặt lại</span>
+                <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground">
+                  {activeFilterCount}
+                </span>
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching && !isLoading}
+              aria-label="Làm mới danh sách liệu trình"
+              className="h-9 gap-1.5 text-xs"
+            >
+              <RefreshCwIcon
+                className={cn('size-3.5', isFetching && !isLoading && 'animate-spin')}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">Làm mới</span>
+            </Button>
           </div>
         </div>
-      </div>
-
-      {/* State rendering */}
+      }
+    >
       {isLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-44 w-full rounded-2xl" />
@@ -138,7 +193,7 @@ export function MyTreatmentPlansView() {
           onRetry={() => refetch()}
         />
       ) : !plans || plans.length === 0 ? (
-        currentStatus !== 'all' || searchQuery.trim() ? (
+        currentStatus !== 'all' || draftSearch.trim() ? (
           <EmptyState
             icon={CalendarClockIcon}
             title="Không tìm thấy liệu trình phù hợp"
@@ -165,7 +220,7 @@ export function MyTreatmentPlansView() {
         <EmptyState
           icon={CalendarClockIcon}
           title="Không tìm thấy liệu trình phù hợp"
-          description={`Không tìm thấy kết quả nào cho "${searchQuery}".`}
+          description={`Không tìm thấy kết quả nào cho "${draftSearch.trim()}".`}
           action={
             <Button variant="outline" onClick={handleClearFilters}>
               Đặt lại tìm kiếm
@@ -179,6 +234,6 @@ export function MyTreatmentPlansView() {
           ))}
         </div>
       )}
-    </div>
+    </AccountPage>
   );
 }

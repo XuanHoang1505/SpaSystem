@@ -83,9 +83,9 @@ export function UpdateStaffServicesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] max-w-md flex-col">
-        <DialogHeader>
-          <DialogTitle>Gán dịch vụ phụ trách</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-xl font-semibold">Gán dịch vụ phụ trách</DialogTitle>
+          <DialogDescription className="sr-only">
             Chọn các dịch vụ mà nhân viên{' '}
             <span className="font-semibold text-foreground">{staff?.fullName}</span> có chuyên môn
             thực hiện.
@@ -126,7 +126,7 @@ export function UpdateStaffServicesDialog({
           </div>
         </div>
 
-        <div className="flex-1 space-y-2 divide-y overflow-y-auto rounded-xl border bg-card/40 p-3">
+        <div className="relative flex-1 space-y-2 divide-y overflow-y-auto rounded-xl border bg-card/40 p-3">
           {servicesQuery.isLoading && (
             <p className="py-4 text-center text-xs text-muted-foreground italic">
               Đang tải danh sách dịch vụ...
@@ -142,7 +142,7 @@ export function UpdateStaffServicesDialog({
           {services.map((svc) => (
             <label
               key={svc.id}
-              className="flex cursor-pointer items-center gap-3 pt-2.5 text-sm first:pt-0"
+              className="relative flex cursor-pointer items-center gap-3 pt-2.5 text-sm first:pt-0"
             >
               <Checkbox
                 checked={selectedIds.includes(svc.id)}

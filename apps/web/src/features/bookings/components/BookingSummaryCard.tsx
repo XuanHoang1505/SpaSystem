@@ -13,8 +13,7 @@ import type { OrderPreview } from '@spa/shared-types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { HoldNotice, OrderTotals } from '@/features/orders';
-import { catalogPolicies } from '@/features/services/catalogPolicies';
+import { OrderTotals } from '@/features/orders';
 import { formatCurrency, formatDuration } from '@/lib/formatting/formatters';
 import { addMinutes, formatLongDate } from '@/lib/formatting/vietnamTime';
 import type { ResolvedSource } from '../hooks/useBookingSource';
@@ -68,17 +67,12 @@ export function BookingSummaryCard({
   const entitlement = flow === 'entitlement';
   const ready = slot !== null && date !== null;
   const endTime = slot ? addMinutes(slot.startTime, source.durationMinutes) : null;
-  const confirmLabel = entitlement ? 'Xác nhận đặt lịch' : 'Xác nhận và thanh toán';
+  const confirmLabel = entitlement || preview?.grandTotal === 0 ? 'Xác nhận đặt lịch' : 'Tiếp tục';
   const total = preview?.grandTotal ?? source.price;
 
   return (
     <Card className="rounded-2xl shadow-xs lg:sticky lg:top-24">
       <CardContent className="space-y-4 p-5 sm:p-6">
-        {!entitlement && (
-          <HoldNotice>
-            Chỗ được giữ {catalogPolicies.paymentTimeoutMinutes} phút để bạn thanh toán.
-          </HoldNotice>
-        )}
         <h2 className="font-heading text-xl font-semibold text-foreground">
           {entitlement ? 'Chi tiết quyền sử dụng' : 'Thông tin lịch hẹn'}
         </h2>

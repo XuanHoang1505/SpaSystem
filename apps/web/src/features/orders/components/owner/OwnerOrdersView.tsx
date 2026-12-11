@@ -6,7 +6,6 @@ import { orderErrorCode } from '../../errors';
 import { useCancelManagedOrder } from '../../hooks/useCancelManagedOrder';
 import { useManagedOrders } from '../../hooks/useManagedOrders';
 import { CancelOrderDialog } from '../CancelOrderDialog';
-import { OrdersBreadcrumb } from '../OrdersBreadcrumb';
 import { OwnerOrderDetailSheet } from './OwnerOrderDetailSheet';
 import { OrderFilterToolbar } from './OrderFilterToolbar';
 import { OrderTable } from './OrderTable';
@@ -14,16 +13,10 @@ import { buildOrderSearchParams, toOrderStatus } from './ownerOrderParams';
 
 const DEFAULT_SORT: DataTableSort = { sortBy: 'createdAtUtc', sortDirection: 'desc' };
 
-const trail = [
-  { label: 'Trang chủ', to: '/' },
-  { label: 'Quản trị spa', to: '/owner' },
-  { label: 'Đơn hàng' },
-];
-
 /** SCR-W37: the owner searches, filters and sorts orders on the server (UC-SPA-13). */
 export function OwnerOrdersView() {
   const table = useTableSearchParams({ defaultPageSize: 10, defaultSort: DEFAULT_SORT });
-  const { pageNumber, pageSize, search, sort, getFilter, setFilter, setPage } = table;
+  const { pageNumber, pageSize, search, sort, getFilter, setFilter, setFilters, setPage } = table;
   const status = toOrderStatus(getFilter('status')) ?? '';
   const fromDate = getFilter('fromDate');
   const toDate = getFilter('toDate');
@@ -56,28 +49,33 @@ export function OwnerOrdersView() {
     : null;
 
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={trail} />
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý đơn hàng"
-        description="Tìm đơn theo mã hoặc khách hàng, xem các lần thanh toán và hủy đơn chưa thanh toán."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
-      <div className="space-y-4">
-        <OrderFilterToolbar
-          search={search}
-          onSearchChange={table.setSearch}
-          status={status}
-          onStatusChange={(value) => setFilter('status', value || null)}
-          fromDate={fromDate}
-          onFromDateChange={(value) => setFilter('fromDate', value || null)}
-          toDate={toDate}
-          onToDateChange={(value) => setFilter('toDate', value || null)}
-          dateRangeInvalid={dateRangeInvalid}
-          hasFilters={table.hasFilters}
-          onReset={table.resetFilters}
-        />
+      <div>
         <OrderTable
+          toolbar={
+            <OrderFilterToolbar
+              search={search}
+              onSearchChange={table.setSearch}
+              status={status}
+              onStatusChange={(value) => setFilter('status', value || null)}
+              fromDate={fromDate}
+              onFromDateChange={(value) => setFilter('fromDate', value || null)}
+              toDate={toDate}
+              onToDateChange={(value) => setFilter('toDate', value || null)}
+              onDateRangeChange={(from, to) =>
+                setFilters({ fromDate: from || null, toDate: to || null })
+              }
+              dateRangeInvalid={dateRangeInvalid}
+              hasFilters={table.hasFilters}
+              onReset={table.resetFilters}
+              onRefresh={() => void orders.refetch()}
+              isRefreshing={orders.isFetching && !orders.isLoading}
+            />
+          }
           data={data?.items}
           page={
             data

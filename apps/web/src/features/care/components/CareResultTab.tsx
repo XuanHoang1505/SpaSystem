@@ -43,7 +43,7 @@ export function CareResultTab({
           title="Buổi chưa hoàn thành"
           description="Khi chăm sóc xong, xác nhận để tính buổi này là đã sử dụng."
           action={
-            <Button type="button" onClick={onComplete}>
+            <Button type="button" disabled={appointment.paymentRequired} onClick={onComplete}>
               <CheckCircle2Icon aria-hidden="true" />
               Xác nhận hoàn thành
             </Button>

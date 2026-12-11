@@ -1,6 +1,7 @@
 import type {
   ApiResponse,
   AppointmentDetail,
+  AppointmentProductsDto,
   AssignedAppointment,
   AssignedAppointmentListParams,
   CareHistoryItem,
@@ -9,6 +10,7 @@ import type {
   CustomerAllergy,
   PagedResponse,
   SaveAllergyRequest,
+  SaveAppointmentProductsRequest,
   SaveSkinProfileRequest,
   SkinProfile,
 } from '@spa/shared-types';
@@ -33,10 +35,16 @@ export const careErrorCodes = {
   skinProfileRequired: 'skin_profile_required',
   completeTooEarly: 'complete_too_early',
   entitlementStateInvalid: 'entitlement_state_invalid',
+  appointmentPaymentRequired: 'appointment_payment_required',
   allergyExists: 'allergy_exists',
   allergyNotFound: 'allergy_not_found',
   customerNotInCare: 'customer_not_in_care',
   customerNotFound: 'customer_not_found',
+  careProductsTooEarly: 'care_products_too_early',
+  careProductsLocked: 'care_products_locked',
+  careProductsRequired: 'care_products_required',
+  careProductInactive: 'care_product_inactive',
+  careProductNotFound: 'care_product_not_found',
   validationError: 'validation_error',
 } as const;
 
@@ -115,6 +123,22 @@ export class CareApi {
       { result },
     );
   }
+
+  /** UC-SPA-36: owner and assigned staff read products recorded for this appointment. */
+  getAppointmentProducts(appointmentId: string, signal?: AbortSignal) {
+    return this.client.get<ApiResponse<AppointmentProductsDto>>(
+      appointmentPath(appointmentId, 'products'),
+      { signal },
+    );
+  }
+
+  /** UC-SPA-36: assigned staff replaces the care products used in this appointment. */
+  saveAppointmentProducts(appointmentId: string, body: SaveAppointmentProductsRequest) {
+    return this.client.put<SaveAppointmentProductsRequest, ApiResponse<AppointmentProductsDto>>(
+      appointmentPath(appointmentId, 'products'),
+      body,
+    );
+  }
 }
 
 export const careQueryKeys = {
@@ -124,6 +148,7 @@ export const careQueryKeys = {
   historyAll: ['care', 'history'] as const,
   history: (params: CareHistoryParams) => ['care', 'history', params] as const,
   appointment: (id: string) => ['care', 'appointment', id] as const,
+  appointmentProducts: (appointmentId: string) => ['care', 'products', appointmentId] as const,
   skinProfile: (appointmentId: string) => ['care', 'skin-profile', appointmentId] as const,
   allergies: (customerId: string) => ['care', 'allergies', customerId] as const,
 };

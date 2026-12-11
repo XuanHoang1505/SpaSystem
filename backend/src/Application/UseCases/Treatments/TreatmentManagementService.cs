@@ -9,6 +9,7 @@ using NhuNguyetSpa.Application.Common.Security;
 using NhuNguyetSpa.Application.DTOs.Treatments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Interfaces.Services.Treatments;
 using NhuNguyetSpa.Application.UseCases.Bookings;
 using NhuNguyetSpa.Application.UseCases.Purchases;
@@ -37,13 +38,20 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
     private readonly IValidator<UpdateTreatmentPlanRequest> _updateValidator;
     private readonly IValidator<UpdateTreatmentSessionRequest> _sessionValidator;
     private readonly IValidator<TreatmentReasonRequest> _reasonValidator;
+    private readonly INotificationPublisher _notifications;
+    private readonly IOrderRepository _orders;
+    private readonly IAppointmentProductRepository _appointmentProducts;
 
     public TreatmentManagementService(ITreatmentRepository treatments, IPurchaseRepository purchases, IAppointmentRepository appointments,
         IStaffMemberRepository staffMembers, IUnitOfWork unitOfWork, ICurrentUserService currentUser, IDateTimeProvider clock,
         IOptions<TreatmentsOptions> options, IValidator<PagedQuery> pagingValidator, IValidator<TreatmentListQuery> listValidator,
         IValidator<UpdateTreatmentPlanRequest> updateValidator, IValidator<UpdateTreatmentSessionRequest> sessionValidator,
-        IValidator<TreatmentReasonRequest> reasonValidator)
+        IValidator<TreatmentReasonRequest> reasonValidator, INotificationPublisher notifications, IOrderRepository orders,
+        IAppointmentProductRepository appointmentProducts)
     {
+        _notifications = notifications;
+        _orders = orders;
+        _appointmentProducts = appointmentProducts;
         _treatments = treatments;
         _purchases = purchases;
         _appointments = appointments;
@@ -153,7 +161,7 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
         {
             plan.Pause(request.Reason!.Trim());
             return Task.CompletedTask;
-        }, cancellationToken);
+        }, cancellationToken, notifyStatus: true);
     }
 
     public Task<OperationResult<TreatmentPlanDto>> ResumeAsync(Guid id, CancellationToken cancellationToken) =>
@@ -161,7 +169,7 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
         {
             plan.Resume(package.UsedSessions);
             return Task.CompletedTask;
-        }, cancellationToken);
+        }, cancellationToken, notifyStatus: true);
 
     public async Task<OperationResult<TreatmentPlanDto>> CancelAsync(Guid id, TreatmentReasonRequest request, CancellationToken cancellationToken)
     {
@@ -176,7 +184,10 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
                 throw TreatmentErrors.HasBookedSessions();
             plan.Cancel(request.Reason!.Trim());
             package.Cancel();
-        }, cancellationToken);
+            // BR-INS-11: what is not paid yet can no longer be paid (order row locked after the package, as no payment locks a package).
+            var order = await _orders.GetInstallmentOrderForPackageAsync(package.Id, lockRow: true, token);
+            order?.CancelPendingInstallments();
+        }, cancellationToken, notifyStatus: true);
     }
 
     public Task<OperationResult<TreatmentPlanDto>> CompleteAsync(Guid id, CancellationToken cancellationToken) =>
@@ -189,7 +200,7 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
             var endDate = await _treatments.LatestCompletedVisitDateAsync(id, token) ?? SpaTime.Today(_clock.UtcNow);
             plan.Close(endDate);
             package.Close();
-        }, cancellationToken);
+        }, cancellationToken, notifyStatus: true);
 
     /// <summary>
     /// Scope check, then one transaction: customer row lock (status commands, so a concurrent booking of a session either commits first or
@@ -197,7 +208,7 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
     /// <c>treatment_status_invalid</c>.
     /// </summary>
     private async Task<OperationResult<TreatmentPlanDto>> ChangeAsync(Guid id, bool ownerOnly, bool lockCustomer,
-        Func<CustomerPackage, TreatmentPlan, CancellationToken, Task> change, CancellationToken cancellationToken)
+        Func<CustomerPackage, TreatmentPlan, CancellationToken, Task> change, CancellationToken cancellationToken, bool notifyStatus = false)
     {
         if (ownerOnly)
             EnsureOwner();
@@ -215,6 +226,10 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
             {
                 throw TreatmentErrors.StatusInvalid(plan.Status);
             }
+            // NTF-E12 (TRT-LATER-05): the owner's status commands tell the customer.
+            if (notifyStatus)
+                await _notifications.TreatmentPlanStatusChangedAsync(plan.Id, package.CustomerId, package.PackageName, plan.Status,
+                    plan.StatusReason, _currentUser.UserId, token);
             await _unitOfWork.SaveChangesAsync(token);
         }, cancellationToken);
         var updated = await _treatments.GetPlanAsync(id, cancellationToken) ?? throw TreatmentErrors.TreatmentPlanNotFound();
@@ -259,9 +274,24 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
         var hasAllergies = await _treatments.HasAllergiesAsync(plan.Customer.Id, cancellationToken);
         var bySession = sessions.ToDictionary(session => session.Id);
 
-        var sessionDtos = sessions.Select(session => new TreatmentSessionDto(
-            session.Id, session.SequenceNumber, session.SpaServiceId, session.ServiceName, session.DurationMinutes, session.Status, session.Note,
-            session.CompletedAtUtc, ToAppointment(CurrentVisit(visits, session.Id)))).ToList();
+        var visitAppointmentIds = visits.Select(visit => visit.AppointmentId).Distinct().ToList();
+        var productsByAppointment = visitAppointmentIds.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<DTOs.Care.AppointmentProductSummaryDto>>()
+            : await _appointmentProducts.GetSummariesByAppointmentIdsAsync(visitAppointmentIds, cancellationToken);
+
+        var sessionDtos = sessions.Select(session =>
+        {
+            var currentVisit = CurrentVisit(visits, session.Id);
+            var productsUsed = currentVisit is not null && productsByAppointment.TryGetValue(currentVisit.AppointmentId, out var list)
+                ? list
+                : [];
+            return new TreatmentSessionDto(
+                session.Id, session.SequenceNumber, session.SpaServiceId, session.ServiceName, session.DurationMinutes, session.Status, session.Note,
+                session.CompletedAtUtc, ToAppointment(currentVisit))
+            {
+                ProductsUsed = productsUsed,
+            };
+        }).ToList();
         var careHistory = visits
             .Where(visit => visit.Status is AppointmentStatus.Completed or AppointmentStatus.NoShow && bySession.ContainsKey(visit.TreatmentSessionId))
             .Select(visit =>
@@ -273,11 +303,12 @@ public sealed class TreatmentManagementService : ITreatmentManagementService
             .ToList();
 
         var canEdit = TreatmentScope.CanEdit(IsOwner, _currentUser.UserId, plan.PrimaryStaff?.Id, plan.Status);
+        var payment = (await _orders.GetPackagePaymentsAsync([plan.CustomerPackageId], cancellationToken)).GetValueOrDefault(plan.CustomerPackageId);
         return new TreatmentPlanDto(
             plan.Id, plan.Customer, plan.PackageName, plan.Status, PurchaseStatus.Effective(plan.PackageStatus, plan.ExpiresAtUtc, _clock.UtcNow),
             plan.ExpiresAtUtc, plan.TotalSessions, plan.UsedSessions, plan.BookedSessions, plan.PrimaryStaff, NextSession(sessions, visits),
             plan.PurchasedAtUtc, plan.CustomerPackageId, plan.Goal, plan.Note, plan.StatusReason, plan.StartDate, plan.ExpectedEndDate,
-            plan.ActualEndDate, canEdit, IsOwner, hasAllergies, sessionDtos, skinProfiles, careHistory);
+            plan.ActualEndDate, canEdit, IsOwner, hasAllergies, sessionDtos, skinProfiles, careHistory, payment);
     }
 
     private static TreatmentNextSessionDto? NextSession(IEnumerable<TreatmentSessionRow> sessions, IReadOnlyList<SessionVisitRow> visits)

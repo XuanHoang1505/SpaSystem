@@ -18,17 +18,17 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between',
+        'flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1">
         {eyebrow && (
           <p className="text-xs font-semibold tracking-[0.15em] text-primary uppercase">
             {eyebrow}
           </p>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[1.75rem]">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {title}
         </h1>
         {description && (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EyeIcon, PencilIcon, SparklesIcon, UserMinusIcon } from 'lucide-react';
 import type { StaffListItem } from '@spa/shared-types';
 import {
@@ -16,6 +16,7 @@ import { staffAccountBadge, staffWorkingBadge } from '../staffStatus';
 
 export interface StaffTableProps {
   data: readonly StaffListItem[] | undefined;
+  toolbar?: ReactNode;
   page?: DataTablePage;
   isLoading?: boolean;
   isFetching?: boolean;
@@ -34,6 +35,7 @@ export interface StaffTableProps {
 
 export function StaffTable({
   data,
+  toolbar,
   page,
   isLoading,
   isFetching,
@@ -54,6 +56,7 @@ export function StaffTable({
       {
         id: 'name',
         header: 'Nhân viên',
+        hideable: false,
         cell: (row) => {
           const initials = row.fullName
             .split(' ')
@@ -70,7 +73,15 @@ export function StaffTable({
                 <AvatarFallback className="text-xs font-medium">{initials || 'NV'}</AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col">
-                <span className="truncate font-medium text-foreground">{row.fullName}</span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate font-medium text-foreground">{row.fullName}</span>
+                  {row.pendingCertificationCount > 0 && (
+                    <StatusBadge
+                      label={`${row.pendingCertificationCount} chờ duyệt`}
+                      tone="warning"
+                    />
+                  )}
+                </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {row.specialty || 'Chuyên viên trị liệu'}
                 </span>
@@ -190,6 +201,9 @@ export function StaffTable({
       columns={columns}
       getRowId={(row) => row.id}
       caption="Danh sách nhân viên"
+      toolbar={toolbar}
+      columnSettings={{ storageKey: 'owner-staff' }}
+      stickyHeader
       page={page}
       isLoading={isLoading}
       isFetching={isFetching}

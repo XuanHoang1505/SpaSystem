@@ -22,8 +22,13 @@ public sealed class RevenueReportRepository : IRevenueReportRepository
             {
                 Day = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(row.PaidAtUtc, SpaTime.TimeZoneId).Date,
                 row.Amount,
-                ServiceRevenue = row.Order.Items.Where(item => item.SpaServiceId != null).Sum(item => item.LineTotal),
-                PackageRevenue = row.Order.Items.Where(item => item.ServicePackageId != null).Sum(item => item.LineTotal),
+                // An installment order is one package, and each installment brings its own amount (BR-INS-10).
+                ServiceRevenue = row.Order.PaymentPlan == PaymentPlan.Installment
+                    ? 0
+                    : row.Order.Items.Where(item => item.SpaServiceId != null).Sum(item => item.LineTotal),
+                PackageRevenue = row.Order.PaymentPlan == PaymentPlan.Installment
+                    ? row.Amount
+                    : row.Order.Items.Where(item => item.ServicePackageId != null).Sum(item => item.LineTotal),
                 HasService = row.Order.Items.Any(item => item.SpaServiceId != null),
                 HasPackage = row.Order.Items.Any(item => item.ServicePackageId != null),
             })
@@ -59,54 +64,136 @@ public sealed class RevenueReportRepository : IRevenueReportRepository
     public async Task<IReadOnlyList<ProductRevenueRow>> GetProductRevenueAsync(
         DateTime fromUtc, DateTime toUtcExclusive, ReportProductType productType, int? top, CancellationToken cancellationToken)
     {
-        var orderIds = Recognized(fromUtc, toUtcExclusive).Select(row => row.Order.Id);
-        var items = _context.Set<OrderItem>().Where(item => orderIds.Contains(item.OrderId));
+        // Orders paid in full: their lines. Installment orders: each recognized installment goes to the order's package, and the
+        // package counts once, with its first installment (BR-INS-10).
+        var recognized = Recognized(fromUtc, toUtcExclusive);
+        var fullOrderIds = recognized.Where(row => row.Order.PaymentPlan == PaymentPlan.Full).Select(row => row.Order.Id);
+        var items = _context.Set<OrderItem>().Where(item => fullOrderIds.Contains(item.OrderId));
         items = productType switch
         {
             ReportProductType.Service => items.Where(item => item.SpaServiceId != null),
             ReportProductType.Package => items.Where(item => item.ServicePackageId != null),
             _ => items,
         };
-        var query = items
+        var lines = await items
             .GroupBy(item => new { item.SpaServiceId, item.ServicePackageId })
-            .Select(group => new
-            {
-                group.Key.SpaServiceId,
-                group.Key.ServicePackageId,
-                Name = group.Key.SpaServiceId != null
-                    ? _context.SpaServices.Where(service => service.Id == group.Key.SpaServiceId).Select(service => service.Name).First()
-                    : _context.ServicePackages.Where(package => package.Id == group.Key.ServicePackageId).Select(package => package.Name).First(),
-                Quantity = group.Count(),
-                Revenue = group.Sum(item => item.LineTotal),
-            })
+            .Select(group => new ProductTotal(group.Key.SpaServiceId, group.Key.ServicePackageId, group.Count(), group.Sum(item => item.LineTotal)))
+            .ToListAsync(cancellationToken);
+        var installments = productType == ReportProductType.Service
+            ? []
+            : await recognized.Where(row => row.Order.PaymentPlan == PaymentPlan.Installment)
+                .Select(row => new
+                {
+                    PackageId = row.Order.Items.Select(item => item.ServicePackageId).FirstOrDefault(),
+                    row.Amount,
+                    First = row.InstallmentSequenceNumber == 1,
+                })
+                .Where(row => row.PackageId != null)
+                .GroupBy(row => row.PackageId)
+                .Select(group => new ProductTotal(null, group.Key, group.Count(row => row.First), group.Sum(row => row.Amount)))
+                .ToListAsync(cancellationToken);
+
+        var totals = lines.Concat(installments)
+            .GroupBy(row => (row.SpaServiceId, row.ServicePackageId))
+            .Select(group => new ProductTotal(group.Key.SpaServiceId, group.Key.ServicePackageId, group.Sum(row => row.Quantity),
+                group.Sum(row => row.Revenue)))
+            .ToList();
+        var serviceIds = totals.Select(row => row.SpaServiceId).OfType<Guid>().ToList();
+        var packageIds = totals.Select(row => row.ServicePackageId).OfType<Guid>().ToList();
+        var names = (await _context.SpaServices.AsNoTracking().Where(service => serviceIds.Contains(service.Id))
+                .Select(service => new { service.Id, service.Name }).ToListAsync(cancellationToken))
+            .Concat(await _context.ServicePackages.AsNoTracking().Where(package => packageIds.Contains(package.Id))
+                .Select(package => new { package.Id, package.Name }).ToListAsync(cancellationToken))
+            .ToDictionary(row => row.Id, row => row.Name);
+
+        var ordered = totals
+            .Select(row => row.SpaServiceId is { } serviceId
+                ? new ProductRevenueRow(RevenueProductKind.Service, serviceId, names.GetValueOrDefault(serviceId, string.Empty), row.Quantity, row.Revenue)
+                : new ProductRevenueRow(RevenueProductKind.Package, row.ServicePackageId!.Value,
+                    names.GetValueOrDefault(row.ServicePackageId!.Value, string.Empty), row.Quantity, row.Revenue))
             .OrderByDescending(row => row.Revenue)
-            .ThenBy(row => row.Name);
-        var rows = await (top is null ? query : query.Take(top.Value)).ToListAsync(cancellationToken);
-        return rows.Select(row => row.SpaServiceId is { } serviceId
-            ? new ProductRevenueRow(RevenueProductKind.Service, serviceId, row.Name, row.Quantity, row.Revenue)
-            : new ProductRevenueRow(RevenueProductKind.Package, row.ServicePackageId!.Value, row.Name, row.Quantity, row.Revenue)).ToList();
+            .ThenBy(row => row.ProductName, StringComparer.Ordinal);
+        return (top is null ? ordered : ordered.Take(top.Value)).ToList();
     }
 
-    /// <summary>Paid orders with their first successful payment (by time, then id) inside the range.</summary>
-    private IQueryable<RecognizedPayment> Recognized(DateTime fromUtc, DateTime toUtcExclusive) =>
-        _context.Orders.AsNoTracking()
-            .Where(order => order.Status == OrderStatus.Paid)
-            .Select(order => new
+    public async Task<IReadOnlyList<TopCustomerDto>> GetTopCustomersAsync(DateTime fromUtc, DateTime toUtcExclusive, int top,
+        CancellationToken cancellationToken)
+    {
+        // Totals per customer in SQL over every recognized payment (not a page of orders), then names for the top rows only.
+        var totals = await Recognized(fromUtc, toUtcExclusive)
+            .GroupBy(row => row.Order.CustomerId)
+            .Select(group => new
             {
-                Order = order,
-                Payment = order.Payments
-                    .Where(payment => payment.Status == PaymentStatus.Succeeded && payment.PaidAtUtc != null)
-                    .OrderBy(payment => payment.PaidAtUtc)
-                    .ThenBy(payment => payment.Id)
-                    .FirstOrDefault(),
+                CustomerId = group.Key,
+                Revenue = group.Sum(row => row.Amount),
+                OrderCount = group.Select(row => row.Order.Id).Distinct().Count(),
             })
-            .Where(row => row.Payment != null && row.Payment.PaidAtUtc >= fromUtc && row.Payment.PaidAtUtc < toUtcExclusive)
-            .Select(row => new RecognizedPayment
+            .OrderByDescending(row => row.Revenue).ThenBy(row => row.CustomerId)
+            .Take(top)
+            .ToListAsync(cancellationToken);
+        var ids = totals.Select(row => row.CustomerId).ToList();
+        var people = await _context.Set<Customer>().AsNoTracking().Where(customer => ids.Contains(customer.Id))
+            .Select(customer => new { customer.Id, customer.User.FullName, customer.User.PhoneNumber })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        return totals
+            .Select(row => people.TryGetValue(row.CustomerId, out var person)
+                ? new TopCustomerDto(row.CustomerId, person.FullName, person.PhoneNumber, row.OrderCount, row.Revenue)
+                : new TopCustomerDto(row.CustomerId, string.Empty, string.Empty, row.OrderCount, row.Revenue))
+            .OrderByDescending(row => row.Revenue).ThenBy(row => row.FullName, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<TopStaffDto>> GetTopStaffAsync(DateOnly from, DateOnly to, int top, CancellationToken cancellationToken)
+    {
+        // Held and cancelled appointments never reached the staff member's timetable, so they do not count.
+        var kept = new[] { AppointmentStatus.PendingConfirmation, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.NoShow };
+        var rows = await _context.Appointments.AsNoTracking()
+            .Where(appointment => appointment.Date >= from && appointment.Date <= to && kept.Contains(appointment.Status))
+            .GroupBy(appointment => new { appointment.StaffMemberId, appointment.StaffMember.User.FullName })
+            .Select(group => new
             {
-                Order = row.Order,
-                PaymentId = row.Payment!.Id,
-                PaidAtUtc = row.Payment.PaidAtUtc!.Value,
-                Amount = row.Payment.Amount,
+                group.Key.StaffMemberId,
+                group.Key.FullName,
+                CompletedCount = group.Count(appointment => appointment.Status == AppointmentStatus.Completed),
+                AppointmentCount = group.Count(),
+            })
+            .OrderByDescending(row => row.CompletedCount).ThenByDescending(row => row.AppointmentCount).ThenBy(row => row.FullName)
+            .Take(top)
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new TopStaffDto(row.StaffMemberId, row.FullName, row.CompletedCount, row.AppointmentCount)).ToList();
+    }
+
+    private sealed record ProductTotal(Guid? SpaServiceId, Guid? ServicePackageId, int Quantity, decimal Revenue);
+
+    /// <summary>
+    /// Recognized payments inside the range (Q-46, BR-INS-10): for a paid order paid in full, its first successful payment (by time,
+    /// then id); for an installment order, the first successful payment of each paid installment. Anything else is unrecognized.
+    /// </summary>
+    private IQueryable<RecognizedPayment> Recognized(DateTime fromUtc, DateTime toUtcExclusive) =>
+        _context.Payments.AsNoTracking()
+            .Where(payment => payment.Status == PaymentStatus.Succeeded && payment.PaidAtUtc != null &&
+                              payment.PaidAtUtc >= fromUtc && payment.PaidAtUtc < toUtcExclusive)
+            .Where(payment =>
+                (payment.Order.PaymentPlan == PaymentPlan.Full && payment.Order.Status == OrderStatus.Paid &&
+                 payment.Id == payment.Order.Payments
+                     .Where(first => first.Status == PaymentStatus.Succeeded && first.PaidAtUtc != null)
+                     .OrderBy(first => first.PaidAtUtc).ThenBy(first => first.Id)
+                     .Select(first => first.Id)
+                     .FirstOrDefault()) ||
+                (payment.Order.PaymentPlan == PaymentPlan.Installment && payment.Installment != null &&
+                 payment.Installment.Status == InstallmentStatus.Paid &&
+                 payment.Id == payment.Order.Payments
+                     .Where(first => first.InstallmentId == payment.InstallmentId && first.Status == PaymentStatus.Succeeded && first.PaidAtUtc != null)
+                     .OrderBy(first => first.PaidAtUtc).ThenBy(first => first.Id)
+                     .Select(first => first.Id)
+                     .FirstOrDefault()))
+            .Select(payment => new RecognizedPayment
+            {
+                Order = payment.Order,
+                PaymentId = payment.Id,
+                PaidAtUtc = payment.PaidAtUtc!.Value,
+                Amount = payment.Amount,
+                InstallmentSequenceNumber = payment.Installment != null ? payment.Installment.SequenceNumber : null,
             });
 
     // Member-init (not a constructor) so later operators can still be translated to SQL.
@@ -116,5 +203,6 @@ public sealed class RevenueReportRepository : IRevenueReportRepository
         public Guid PaymentId { get; init; }
         public DateTime PaidAtUtc { get; init; }
         public decimal Amount { get; init; }
+        public int? InstallmentSequenceNumber { get; init; }
     }
 }

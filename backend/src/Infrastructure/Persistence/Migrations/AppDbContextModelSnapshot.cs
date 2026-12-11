@@ -152,6 +152,136 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.AppointmentProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("brand");
+
+                    b.Property<Guid>("CareProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("care_product_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointment_products");
+
+                    b.HasIndex("CareProductId")
+                        .HasDatabaseName("ix_appointment_products_care_product_id");
+
+                    b.HasIndex("AppointmentId", "CareProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_appointment_products_appointment_product");
+
+                    b.ToTable("appointment_products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_appointment_products_sort_order", "sort_order >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.CareProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("brand");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_care_products");
+
+                    b.ToTable("care_products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_care_products_category", "category IN ('cleanser', 'toner', 'exfoliant', 'serum', 'mask', 'moisturizer', 'sunscreen', 'massage_oil', 'hair_care', 'body_care', 'other')");
+                        });
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Cart", b =>
                 {
                     b.Property<Guid>("Id")
@@ -384,9 +514,23 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("DedupKey")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("dedup_key");
+
                     b.Property<DateTime?>("ReadAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at_utc");
+
+                    b.Property<Guid?>("ReferenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference_id");
+
+                    b.Property<string>("ReferenceType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reference_type");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -408,10 +552,24 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasName("pk_notifications");
 
                     b.HasIndex("UserId")
-                        .HasDatabaseName("ix_notifications_user_id");
+                        .HasDatabaseName("ix_notifications_user_id_unread")
+                        .HasFilter("read_at_utc IS NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_notifications_user_id_created_at_utc");
+
+                    b.HasIndex("UserId", "DedupKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notifications_user_id_dedup_key")
+                        .HasFilter("dedup_key IS NOT NULL");
 
                     b.ToTable("notifications", null, t =>
                         {
+                            t.HasCheckConstraint("ck_notifications_reference", "num_nonnulls(reference_type, reference_id) <> 1");
+
+                            t.HasCheckConstraint("ck_notifications_reference_type", "reference_type IN ('appointment', 'order', 'treatment_plan', 'review', 'work_schedule')");
+
                             t.HasCheckConstraint("ck_notifications_type", "type IN ('appointment', 'payment', 'treatment', 'promotion', 'system')");
                         });
                 });
@@ -466,9 +624,21 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("note");
 
-                    b.Property<DateTime>("PaymentDueAtUtc")
+                    b.Property<DateTime?>("PaymentDueAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("payment_due_at_utc");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<string>("PaymentPlan")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("payment_plan");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -504,7 +674,7 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PaymentDueAtUtc")
                         .HasDatabaseName("ix_orders_pending_payment_due")
-                        .HasFilter("status = 'pending_payment'");
+                        .HasFilter("status = 'pending_payment' AND payment_due_at_utc IS NOT NULL");
 
                     b.HasIndex("CustomerId", "IdempotencyKey")
                         .IsUnique()
@@ -519,11 +689,73 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_orders_grand_total", "grand_total = subtotal - discount_total");
 
-                            t.HasCheckConstraint("ck_orders_payment_due_after_created", "payment_due_at_utc > created_at_utc");
+                            t.HasCheckConstraint("ck_orders_payment_due_after_created", "(payment_method = 'vnpay' AND payment_due_at_utc IS NOT NULL AND payment_due_at_utc > created_at_utc) OR (payment_method = 'pay_at_spa' AND payment_due_at_utc IS NULL)");
 
-                            t.HasCheckConstraint("ck_orders_status", "status IN ('pending_payment', 'paid', 'cancelled', 'expired')");
+                            t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('vnpay', 'pay_at_spa')");
+
+                            t.HasCheckConstraint("ck_orders_payment_plan", "payment_plan IN ('full', 'installment')");
+
+                            t.HasCheckConstraint("ck_orders_status", "status IN ('pending_payment', 'partially_paid', 'paid', 'cancelled', 'expired')");
 
                             t.HasCheckConstraint("ck_orders_subtotal_non_negative", "subtotal >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.OrderInstallment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12)
+                        .HasColumnType("numeric(12,0)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("FirstSessionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("first_session_number");
+
+                    b.Property<int>("LastSessionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_session_number");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTime?>("PaidAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at_utc");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_installments");
+
+                    b.HasIndex("OrderId", "SequenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_order_installments_order_id_sequence_number");
+
+                    b.ToTable("order_installments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_order_installments_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_order_installments_paid", "(status = 'paid') = (paid_at_utc IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_order_installments_sequence_number", "sequence_number >= 1");
+
+                            t.HasCheckConstraint("ck_order_installments_sessions", "first_session_number >= 1 AND first_session_number <= last_session_number");
+
+                            t.HasCheckConstraint("ck_order_installments_status", "status IN ('pending', 'paid', 'cancelled')");
                         });
                 });
 
@@ -678,6 +910,10 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,0)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CollectedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collected_by_user_id");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -686,9 +922,13 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<DateTime>("ExpiresAtUtc")
+                    b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid?>("InstallmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installment_id");
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
@@ -737,8 +977,16 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_payments");
 
+                    b.HasIndex("CollectedByUserId")
+                        .HasDatabaseName("ix_payments_collected_by_user_id");
+
+                    b.HasIndex("InstallmentId")
+                        .HasDatabaseName("ix_payments_installment_id");
+
                     b.HasIndex("OrderId")
-                        .HasDatabaseName("ix_payments_order_id");
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_order_id_cash_succeeded")
+                        .HasFilter("provider = 'cash' AND status = 'succeeded'");
 
                     b.HasIndex("PaidAtUtc")
                         .HasDatabaseName("ix_payments_paid_at_utc");
@@ -750,6 +998,8 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_non_negative", "amount >= 0");
+
+                            t.HasCheckConstraint("ck_payments_cash_collection", "(provider <> 'cash' AND expires_at_utc IS NOT NULL AND collected_by_user_id IS NULL) OR (provider = 'cash' AND status = 'succeeded' AND collected_by_user_id IS NOT NULL AND paid_at_utc IS NOT NULL AND amount > 0 AND expires_at_utc IS NULL)");
 
                             t.HasCheckConstraint("ck_payments_status", "status IN ('pending', 'succeeded', 'failed', 'expired')");
                         });
@@ -993,14 +1243,21 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_reviews");
 
-                    b.HasIndex("CustomerId")
-                        .HasDatabaseName("ix_reviews_customer_id");
-
                     b.HasIndex("ServicePackageId")
                         .HasDatabaseName("ix_reviews_service_package_id");
 
                     b.HasIndex("SpaServiceId")
                         .HasDatabaseName("ix_reviews_spa_service_id");
+
+                    b.HasIndex("CustomerId", "ServicePackageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reviews_customer_package")
+                        .HasFilter("service_package_id IS NOT NULL");
+
+                    b.HasIndex("CustomerId", "SpaServiceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reviews_customer_service")
+                        .HasFilter("spa_service_id IS NOT NULL");
 
                     b.ToTable("reviews", null, t =>
                         {
@@ -1484,6 +1741,112 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.StaffCertification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CredentialNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("credential_number");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
+                    b.Property<bool>("IsPublic")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_public");
+
+                    b.Property<DateOnly?>("IssuedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("issued_on");
+
+                    b.Property<string>("Issuer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("issuer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_member_id");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("VerificationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("verification_status")
+                        .HasDefaultValueSql("'pending'");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_certifications");
+
+                    b.HasIndex("ReviewedByUserId")
+                        .HasDatabaseName("ix_staff_certifications_reviewed_by_user_id");
+
+                    b.HasIndex("StaffMemberId")
+                        .HasDatabaseName("ix_staff_certifications_staff_member_id");
+
+                    b.ToTable("staff_certifications", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_staff_certifications_dates", "expires_on IS NULL OR issued_on IS NULL OR expires_on >= issued_on");
+
+                            t.HasCheckConstraint("ck_staff_certifications_rejection", "(verification_status = 'rejected') = (rejection_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_staff_certifications_verification_status", "verification_status IN ('pending', 'verified', 'rejected')");
+                        });
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.StaffMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1745,6 +2108,54 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.UserExternalLogin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderKey")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("provider_key");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_external_logins");
+
+                    b.HasIndex("Provider", "ProviderKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_external_logins_provider_provider_key");
+
+                    b.HasIndex("UserId", "Provider")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_external_logins_user_id_provider");
+
+                    b.ToTable("user_external_logins", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_external_logins_provider", "provider IN ('google')");
+                        });
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.WorkSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1842,6 +2253,27 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.Navigation("StaffMember");
 
                     b.Navigation("TreatmentSession");
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.AppointmentProduct", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.Appointment", "Appointment")
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_products_appointments_appointment_id");
+
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.CareProduct", "CareProduct")
+                        .WithMany()
+                        .HasForeignKey("CareProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_products_care_products_care_product_id");
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("CareProduct");
                 });
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Cart", b =>
@@ -1953,6 +2385,18 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.OrderInstallment", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.Order", "Order")
+                        .WithMany("Installments")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_installments_orders_order_id");
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.OrderItem", b =>
                 {
                     b.HasOne("NhuNguyetSpa.Domain.Entities.Order", "Order")
@@ -1995,12 +2439,28 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Payment", b =>
                 {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.User", "CollectedByUser")
+                        .WithMany()
+                        .HasForeignKey("CollectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_users_collected_by_user_id");
+
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.OrderInstallment", "Installment")
+                        .WithMany()
+                        .HasForeignKey("InstallmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_order_installments_installment_id");
+
                     b.HasOne("NhuNguyetSpa.Domain.Entities.Order", "Order")
                         .WithMany("Payments")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payments_orders_order_id");
+
+                    b.Navigation("CollectedByUser");
+
+                    b.Navigation("Installment");
 
                     b.Navigation("Order");
                 });
@@ -2160,6 +2620,26 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.StaffCertification", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_staff_certifications_users_reviewed_by_user_id");
+
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_certifications_staff_members_staff_member_id");
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("StaffMember");
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.StaffMember", b =>
                 {
                     b.HasOne("NhuNguyetSpa.Domain.Entities.User", "User")
@@ -2234,6 +2714,18 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.Navigation("TreatmentPlan");
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.UserExternalLogin", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_external_logins_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.WorkSchedule", b =>
                 {
                     b.HasOne("NhuNguyetSpa.Domain.Entities.StaffMember", "StaffMember")
@@ -2253,6 +2745,8 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.Order", b =>
                 {
+                    b.Navigation("Installments");
+
                     b.Navigation("Items");
 
                     b.Navigation("Payments");

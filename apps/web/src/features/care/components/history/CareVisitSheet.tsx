@@ -21,6 +21,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProductsUsedList } from '@/features/care-products';
 import { formatLocalDate, formatLocalTime } from '@/lib/formatting/formatters';
 import { formatLongDate } from '@/lib/formatting/vietnamTime';
 import { careErrorKind, careErrorMessage } from '../../errors';
@@ -99,7 +100,12 @@ function VisitBody({
           className="py-6"
         />
       ) : (
-        appointment.data && <AllergyHighlight allergies={appointment.data.allergies} />
+        appointment.data && (
+          <>
+            <AllergyHighlight allergies={appointment.data.allergies} />
+            <ProductsUsedList products={appointment.data.productsUsed} />
+          </>
+        )
       )}
 
       <section aria-labelledby="visit-skin-profile" className="space-y-3">

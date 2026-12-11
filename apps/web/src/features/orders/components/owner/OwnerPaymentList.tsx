@@ -14,15 +14,17 @@ export function OwnerPaymentList({ payments }: { payments: readonly OwnerOrderPa
         <li key={payment.id} className="space-y-2 rounded-xl border p-3 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-foreground">
-              {payment.provider.toUpperCase()} · {formatCurrency(payment.amount)}
+              {payment.provider === 'cash' ? 'Tiền mặt' : payment.provider.toUpperCase()} · {formatCurrency(payment.amount)}
+              {payment.installmentSequenceNumber !== null &&
+                ` · Đợt ${payment.installmentSequenceNumber}`}
             </span>
             <StatusBadge {...paymentStatusBadge(payment.status)} status={payment.status} />
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
             <dt className="text-muted-foreground">Tạo lúc</dt>
             <dd>{formatDateTimeUtc(payment.createdAtUtc)}</dd>
-            <dt className="text-muted-foreground">Hết hạn lúc</dt>
-            <dd>{formatDateTimeUtc(payment.expiresAtUtc)}</dd>
+            {payment.expiresAtUtc && <><dt className="text-muted-foreground">Hết hạn lúc</dt><dd>{formatDateTimeUtc(payment.expiresAtUtc)}</dd></>}
+            {payment.collectedByName && <><dt className="text-muted-foreground">Người thu</dt><dd>{payment.collectedByName}</dd></>}
             {payment.paidAtUtc && (
               <>
                 <dt className="text-muted-foreground">Thanh toán lúc</dt>

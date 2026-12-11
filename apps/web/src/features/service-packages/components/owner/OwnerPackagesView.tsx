@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CatalogStatus, PackageListItem, PackageSearchParams } from '@spa/shared-types';
 import { useTableSearchParams } from '@/components/shared/DataTable';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { usePackageSearch } from '../../hooks/usePackageSearch';
 import { PackageDetailSheet } from './PackageDetailSheet';
 import { PackageFilterToolbar } from './PackageFilterToolbar';
@@ -57,37 +56,31 @@ export function OwnerPackagesView() {
   const [imageTarget, setImageTarget] = useState<PackageListItem | null>(null);
   const [statusTarget, setStatusTarget] = useState<PackageListItem | null>(null);
 
-  const breadcrumbTrail = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Quản trị spa', to: '/owner' },
-    { label: 'Gói dịch vụ' },
-  ];
-
   return (
-    <section className="space-y-6 rounded-2xl border bg-card p-5 shadow-xs sm:p-6 lg:p-8">
-      <OrdersBreadcrumb trail={breadcrumbTrail} />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <PageHeader
         title="Quản lý gói dịch vụ"
-        description="Quản lý các gói liệu trình nhiều buổi, thời hạn sử dụng, thứ tự thực hiện và chính sách giá ưu đãi."
-        className="border-b pb-4"
+        className="border-b pb-3"
       />
 
-      <div className="space-y-4 pt-1">
-        <PackageFilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          status={status}
-          onStatusChange={(st) => setFilter('status', st || null)}
-          hasFilters={hasFilters}
-          onReset={resetFilters}
-          onOpenCreate={() => {
-            setEditingPackageId(null);
-            setFormOpen(true);
-          }}
-        />
-
+      <div>
         <PackageTable
+          toolbar={
+            <PackageFilterToolbar
+              search={search}
+              onSearchChange={setSearch}
+              status={status}
+              onStatusChange={(st) => setFilter('status', st || null)}
+              hasFilters={hasFilters}
+              onReset={resetFilters}
+              onRefresh={() => void packagesQuery.refetch()}
+              isRefreshing={packagesQuery.isFetching && !packagesQuery.isLoading}
+              onOpenCreate={() => {
+                setEditingPackageId(null);
+                setFormOpen(true);
+              }}
+            />
+          }
           data={packagesQuery.data?.items}
           page={
             packagesQuery.data

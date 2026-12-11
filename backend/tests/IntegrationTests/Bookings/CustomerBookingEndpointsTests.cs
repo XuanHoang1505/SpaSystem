@@ -97,6 +97,109 @@ public sealed class CustomerBookingEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CounterBookingSurvivesExpiryAndCannotOpenGateway()
+    {
+        var (service, staff) = await _api.SeedServiceWithStaffAsync(price: 650_000);
+        var (token, customerId) = await _api.Booking.LoginCustomerAsync();
+        var key = Guid.NewGuid().ToString();
+
+        var (response, body) = await _api.BookNowAsync(token, service.Id, Day, At(9), staff.Id,
+            idempotencyKey: key, paymentMethod: "pay_at_spa", expectedTotal: 650_000);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body.RootElement.ToString());
+        var detail = Data(body).GetProperty("order");
+        var orderId = detail.GetProperty("id").GetGuid();
+        var appointmentId = Data(body).GetProperty("appointment").GetProperty("id").GetGuid();
+        detail.GetProperty("paymentMethod").GetString().Should().Be("pay_at_spa");
+        detail.GetProperty("paymentDueAtUtc").ValueKind.Should().Be(JsonValueKind.Null);
+        detail.GetProperty("remainingAmount").GetDecimal().Should().Be(650_000);
+        detail.GetProperty("isPayable").GetBoolean().Should().BeFalse();
+
+        var (retry, retried) = await _api.BookNowAsync(token, service.Id, Day, At(9), staff.Id, idempotencyKey: key, paymentMethod: "pay_at_spa");
+        retry.StatusCode.Should().Be(HttpStatusCode.OK);
+        Data(retried).GetProperty("appointment").GetProperty("id").GetGuid().Should().Be(appointmentId);
+        var (mismatch, mismatchBody) = await _api.BookNowAsync(token, service.Id, Day, At(9), staff.Id, idempotencyKey: key);
+        (mismatch.StatusCode, CatalogApi.ErrorCode(mismatchBody)).Should().Be((HttpStatusCode.Conflict, "idempotency_conflict"));
+        var (gateway, failure) = await _api.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/me/orders/{orderId}/payments", new { client = "web" }, token);
+        (gateway.StatusCode, CatalogApi.ErrorCode(failure)).Should().Be((HttpStatusCode.Conflict, "order_not_payable"));
+
+        _factory.Clock.Offset = TimeSpan.FromMinutes(21);
+        await _api.ExpireOrdersAsync();
+        (await OrderStatusAsync(orderId)).Should().Be(OrderStatus.PendingPayment);
+        var appt = await AppointmentAsync(appointmentId);
+        appt.Status.Should().Be(AppointmentStatus.Confirmed);
+        appt.OrderItemId.Should().NotBeNull();
+        appt.HoldExpiresAtUtc.Should().BeNull();
+        appt.ServiceEntitlementId.Should().BeNull();
+        (await SlotStartsAsync(service.Id, token)).Should().NotContain("09:00");
+        await using var db = _postgres.CreateContext();
+        (await db.Payments.CountAsync(p => p.OrderId == orderId)).Should().Be(0);
+        (await db.Notifications.CountAsync(n => n.UserId == customerId && n.ReferenceId == appointmentId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ChangedCounterTotalRollsBackReservationAndLastPromotionUse()
+    {
+        var (service, staff) = await _api.SeedServiceWithStaffAsync(price: 650_000);
+        var (token, customerId) = await _api.Booking.LoginCustomerAsync();
+        var promo = await _api.Orders.SeedPromotionAsync(usageLimit: 1);
+        var (response, body) = await _api.BookNowAsync(token, service.Id, Day, At(9), staff.Id, promo.Code,
+            paymentMethod: "pay_at_spa", expectedTotal: 650_000);
+        (response.StatusCode, CatalogApi.ErrorCode(body)).Should().Be((HttpStatusCode.Conflict, "order_total_changed"));
+        await using var db = _postgres.CreateContext();
+        (await db.Appointments.AnyAsync(row => row.CustomerId == customerId)).Should().BeFalse();
+        (await db.Orders.AnyAsync(row => row.CustomerId == customerId)).Should().BeFalse();
+        (await db.PromotionRedemptions.AnyAsync(row => row.PromotionId == promo.Id)).Should().BeFalse();
+        var (created, _) = await _api.BookNowAsync(token, service.Id, Day, At(9), staff.Id, promo.Code,
+            paymentMethod: "pay_at_spa", expectedTotal: 520_000);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        _factory.Clock.Offset = TimeSpan.FromHours(1);
+        var (next, problem) = await _api.BookNowAsync(token, service.Id, Day, At(10), staff.Id, promo.Code, paymentMethod: "pay_at_spa");
+        next.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        CatalogApi.ErrorCode(problem).Should().Be("promotion_not_applicable");
+    }
+
+    [Fact]
+    public async Task CounterBookingAllowsNearSlotSubGatewayAmountAndFreeOrder()
+    {
+        var (cheap, staff) = await _api.SeedServiceWithStaffAsync(price: 4_000);
+        var (token, customerId) = await _api.Booking.LoginCustomerAsync();
+
+        // Preview shows sub-gateway positive total; VNPay rejects it while pay_at_spa accepts it.
+        var (previewRes, previewBody) = await _api.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/me/orders/preview",
+            new { source = "buy_now", spaServiceId = cheap.Id }, token);
+        previewRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        Data(previewBody).GetProperty("grandTotal").GetDecimal().Should().Be(4_000);
+
+        var (tooSmallRes, tooSmallBody) = await _api.BookNowAsync(token, cheap.Id, Day, At(9), staff.Id, paymentMethod: "vnpay", expectedTotal: 4_000);
+        (tooSmallRes.StatusCode, CatalogApi.ErrorCode(tooSmallBody)).Should().Be((HttpStatusCode.BadRequest, "order_amount_too_small"));
+
+        // Near slot (10 min before start): VNPay rejects with slot_too_soon, pay_at_spa succeeds.
+        _api.SetVietnamNow(Day.ToDateTime(At(8, 50)));
+        var (soonRes, soonBody) = await _api.BookNowAsync(token, cheap.Id, Day, At(9), staff.Id, paymentMethod: "vnpay");
+        (soonRes.StatusCode, CatalogApi.ErrorCode(soonBody)).Should().Be((HttpStatusCode.BadRequest, "slot_too_soon"));
+
+        var (counterRes, counterBody) = await _api.BookNowAsync(token, cheap.Id, Day, At(9), staff.Id, paymentMethod: "pay_at_spa", expectedTotal: 4_000);
+        counterRes.StatusCode.Should().Be(HttpStatusCode.Created, counterBody.RootElement.ToString());
+        Data(counterBody).GetProperty("appointment").GetProperty("status").GetString().Should().Be("confirmed");
+
+        // 0 VND with pay_at_spa uses the free-order path: paid immediately, booked entitlement, one confirmation notification.
+        var promo = await _api.Orders.SeedPromotionAsync(value: 100);
+        var (freeRes, freeBody) = await _api.BookNowAsync(token, cheap.Id, Day, At(10), staff.Id, promo.Code,
+            paymentMethod: "pay_at_spa", expectedTotal: 0);
+        freeRes.StatusCode.Should().Be(HttpStatusCode.Created, freeBody.RootElement.ToString());
+        var freeOrder = Data(freeBody).GetProperty("order");
+        var freeOrderId = freeOrder.GetProperty("id").GetGuid();
+        var freeApptId = Data(freeBody).GetProperty("appointment").GetProperty("id").GetGuid();
+        freeOrder.GetProperty("status").GetString().Should().Be("paid");
+        freeOrder.GetProperty("remainingAmount").GetDecimal().Should().Be(0);
+        Data(freeBody).GetProperty("appointment").GetProperty("status").GetString().Should().Be("confirmed");
+        var freeAppt = await AppointmentAsync(freeApptId);
+        (await EntitlementOfLineAsync(freeAppt.OrderItemId!.Value)).Status.Should().Be(EntitlementStatus.Booked);
+        await using var db = _postgres.CreateContext();
+        (await db.Notifications.CountAsync(n => n.UserId == customerId && (n.ReferenceId == freeApptId || n.ReferenceId == freeOrderId))).Should().Be(1);
+    }
+
+    [Fact]
     public async Task PaymentSuccessConfirmsHold()
     {
         var (service, staff) = await _api.SeedServiceWithStaffAsync();

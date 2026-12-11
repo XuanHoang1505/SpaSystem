@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/PageHeader/PageHeader';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { OrdersBreadcrumb } from '@/features/orders';
 import { assignedTabLabels, assignedTabs, isAssignedTab } from '../assignedRange';
 import { careErrorMessage } from '../errors';
 import { useAssignedAppointments } from '../hooks/useCareQueries';
@@ -21,11 +20,7 @@ export function StaffAppointmentsView() {
       : 'Không có lịch trong khoảng ngày đã chọn.';
 
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5 lg:p-6">
-      <OrdersBreadcrumb
-        trail={[{ label: 'Trang chủ', to: '/' }, { label: 'Lịch hẹn được phân công' }]}
-      />
-
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <Tabs
         value={filters.tab}
         onValueChange={(value) => isAssignedTab(value) && filters.setTab(value)}
@@ -33,8 +28,7 @@ export function StaffAppointmentsView() {
       >
         <PageHeader
           title="Lịch hẹn được phân công"
-          description="Các buổi chăm sóc spa giao cho bạn. Chọn một lịch để xem khách, dị ứng và lập hồ sơ da."
-          className="border-b pb-4 sm:items-center"
+          className="border-b pb-3"
           actions={
             <TabsList className="grid w-full grid-cols-3 sm:w-auto">
               {assignedTabs.map((tab) => (
@@ -47,9 +41,14 @@ export function StaffAppointmentsView() {
         />
       </Tabs>
 
-      <AssignedAppointmentsFilters filters={filters} />
-
       <AssignedAppointmentsTable
+        toolbar={
+          <AssignedAppointmentsFilters
+            filters={filters}
+            onRefresh={() => void query.refetch()}
+            isRefreshing={query.isFetching && !query.isLoading}
+          />
+        }
         data={filters.params ? query.data : []}
         isLoading={filters.params !== null && query.isLoading}
         isFetching={query.isFetching}
