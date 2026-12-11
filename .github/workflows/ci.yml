@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Web & Packages (Lint / Typecheck / Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build Web
+        env:
+          VITE_API_BASE_URL: https://api.example.com
+        run: npm run web:build
+
+  backend:
+    name: Backend (.NET 9 Build & Unit Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore backend/NhuNguyetSpa.sln
+
+      - name: Build Release
+        run: dotnet build backend/NhuNguyetSpa.sln -c Release --no-restore
+
+      - name: Run Domain unit tests
+        run: dotnet test backend/tests/Domain.Tests/NhuNguyetSpa.Domain.Tests.csproj -c Release --no-build
+
+      - name: Run Application unit tests
+        run: dotnet test backend/tests/Application.Tests/NhuNguyetSpa.Application.Tests.csproj -c Release --no-build
