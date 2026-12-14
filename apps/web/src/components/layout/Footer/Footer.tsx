@@ -157,7 +157,7 @@ export function Footer() {
       <div className="border-t border-primary-foreground/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-5 text-xs text-primary-foreground/70 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
           <p className="text-center sm:text-left">
-            © 2026 {siteInfo.name}. Đồ án tốt nghiệp, nền tảng đang được phát triển.
+            © 2026 {siteInfo.name}. Bảo lưu mọi quyền.
           </p>
           <p className="flex items-center gap-2">
             Thanh toán trực tuyến qua

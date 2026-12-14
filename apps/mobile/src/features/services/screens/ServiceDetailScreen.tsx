@@ -171,8 +171,16 @@ export function ServiceDetailScreen() {
               <AppText style={styles.tagText}>{service.category}</AppText>
             </View>
             <View style={styles.tagBadge}>
-              <Star size={13} color="#df8543" fill="#df8543" />
-              <AppText style={styles.tagText}>4.9 (142)</AppText>
+              <Star
+                size={13}
+                color="#df8543"
+                fill={service.reviewCount > 0 && service.averageRating !== null ? '#df8543' : 'none'}
+              />
+              <AppText style={styles.tagText}>
+                {service.reviewCount > 0 && service.averageRating !== null
+                  ? `${service.averageRating.toFixed(1)} (${service.reviewCount})`
+                  : 'Chưa có đánh giá'}
+              </AppText>
             </View>
           </View>
 

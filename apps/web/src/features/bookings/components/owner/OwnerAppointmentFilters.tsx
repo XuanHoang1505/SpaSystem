@@ -124,7 +124,7 @@ export function OwnerAppointmentFilters({
         onChange: filters.setSearch,
         ariaLabel: 'Tìm theo tên hoặc số điện thoại khách',
         placeholder: 'Tìm tên hoặc SĐT khách…',
-        className: 'min-w-[200px] sm:max-w-[240px]',
+        className: 'w-full sm:w-auto sm:min-w-[200px] sm:max-w-[240px]',
       }}
       filters={
         <>
@@ -135,7 +135,10 @@ export function OwnerAppointmentFilters({
             onValueChange={(val) => filters.setStaff(val === 'all' ? null : val)}
             disabled={staffQuery.isError}
           >
-            <SelectTrigger aria-label="Lọc theo nhân viên" className="h-9 w-44 text-sm">
+            <SelectTrigger
+              aria-label="Lọc theo nhân viên"
+              className="h-9 min-w-[140px] flex-1 text-sm sm:w-44 sm:flex-none"
+            >
               <SelectValue placeholder="Tất cả nhân viên" />
             </SelectTrigger>
             <SelectContent>
@@ -156,7 +159,10 @@ export function OwnerAppointmentFilters({
               )
             }
           >
-            <SelectTrigger aria-label="Lọc theo trạng thái" className="h-9 w-44 text-sm">
+            <SelectTrigger
+              aria-label="Lọc theo trạng thái"
+              className="h-9 min-w-[140px] flex-1 text-sm sm:w-44 sm:flex-none"
+            >
               <SelectValue placeholder="Tất cả trạng thái" />
             </SelectTrigger>
             <SelectContent>

@@ -1288,6 +1288,11 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1300,12 +1305,6 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
-                    b.Property<int>("SortOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("sort_order");
-
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
@@ -1317,10 +1316,7 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_service_categories");
 
-                    b.ToTable("service_categories", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_service_categories_sort_order", "sort_order BETWEEN 0 AND 999");
-                        });
+                    b.ToTable("service_categories", (string)null);
                 });
 
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.ServiceEntitlement", b =>
@@ -2156,6 +2152,68 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.UserPushToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("device_name");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastSeenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at_utc");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("token");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_push_tokens");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_push_tokens_token");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_push_tokens_user_id_active")
+                        .HasFilter("is_active = true");
+
+                    b.ToTable("user_push_tokens", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_push_tokens_platform", "platform IN ('android', 'ios')");
+                        });
+                });
+
             modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.WorkSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2722,6 +2780,18 @@ namespace NhuNguyetSpa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_external_logins_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NhuNguyetSpa.Domain.Entities.UserPushToken", b =>
+                {
+                    b.HasOne("NhuNguyetSpa.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_push_tokens_users_user_id");
 
                     b.Navigation("User");
                 });

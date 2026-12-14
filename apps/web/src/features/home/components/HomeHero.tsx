@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -163,10 +163,15 @@ export function HomeHero() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 hidden md:block"
       >
-        <Wash className="-top-16 -left-56 size-[36rem] opacity-60" />
-        <LeafSprig className="-top-28 -left-14 w-52 rotate-[205deg] text-chart-2 opacity-35 lg:w-60" />
-        <LeafSprig className="-bottom-14 left-[31%] w-40 rotate-[8deg] text-chart-2 opacity-35 lg:w-48" />
-        <LeafSprig className="bottom-4 -left-10 w-28 -scale-x-100 text-primary opacity-20" />
+        <Wash className="-top-16 -left-52 size-[34rem] opacity-60" />
+        <LeafSprig
+          variant="olive"
+          className="-top-16 -left-10 w-52 rotate-[165deg] opacity-55 lg:w-64"
+        />
+        <LeafSprig
+          variant="eucalyptus"
+          className="-bottom-14 -left-8 w-40 rotate-[16deg] opacity-50 lg:w-48"
+        />
       </div>
 
       <HomeContainer className="relative z-10 pb-6 md:absolute md:inset-x-0 md:bottom-6 md:pb-0">

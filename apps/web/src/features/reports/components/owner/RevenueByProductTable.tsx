@@ -112,9 +112,6 @@ export function RevenueByProductTable({
             <span className="font-semibold text-foreground text-sm leading-snug">
               {row.productName}
             </span>
-            <span className="text-2xs text-muted-foreground font-mono mt-0.5">
-              Mã: {row.productId.slice(0, 8)}
-            </span>
           </div>
         ),
         footer: 'Tổng cộng',

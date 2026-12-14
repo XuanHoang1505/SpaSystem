@@ -24,6 +24,24 @@ function matches(value: string, search: string, keywords?: string[]) {
   return typed.every((part) => words.some((word) => word.startsWith(part))) ? 1 : 0;
 }
 
+const quickSearchPlaceholders: Record<
+  Exclude<Workspace, 'public'>,
+  { button: string; input: string }
+> = {
+  owner: {
+    button: 'Tìm trang, ví dụ "đơn hàng"…',
+    input: 'Gõ tên trang, ví dụ: lich hen, khuyen mai…',
+  },
+  staff: {
+    button: 'Tìm trang, ví dụ "lịch làm việc"…',
+    input: 'Gõ tên trang, ví dụ: lich lam viec, lich hen…',
+  },
+  customer: {
+    button: 'Tìm trang, ví dụ "lịch hẹn"…',
+    input: 'Gõ tên trang, ví dụ: lich hen, don hang…',
+  },
+};
+
 /**
  * Quick search in the workspace header (Ctrl + K / ⌘ + K): jump to any page of the sidebar menu by typing part of its
  * name, accents optional. The pages come from `navigationGroups`, so a new menu item is searchable without changes here.
@@ -32,6 +50,7 @@ export function QuickSearch({ workspace }: { workspace: Exclude<Workspace, 'publ
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const placeholders = quickSearchPlaceholders[workspace];
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -56,13 +75,13 @@ export function QuickSearch({ workspace }: { workspace: Exclude<Workspace, 'publ
         onClick={() => setOpen(true)}
         aria-label="Tìm nhanh trang"
         aria-keyshortcuts="Control+K Meta+K"
-        className="h-9 w-9 justify-start gap-2 rounded-full bg-card px-0 text-muted-foreground has-[>svg]:px-0 sm:w-full sm:max-w-sm sm:px-3 sm:has-[>svg]:px-3"
+        className="h-9 w-9 min-w-0 justify-start gap-2 rounded-full bg-card px-0 text-muted-foreground has-[>svg]:px-0 sm:w-full sm:max-w-sm sm:px-3 sm:has-[>svg]:px-3"
       >
-        <SearchIcon aria-hidden="true" className="mx-auto sm:mx-0" />
-        <span className="hidden flex-1 text-left text-sm font-normal sm:inline">
-          Tìm trang, ví dụ "đơn hàng"…
+        <SearchIcon aria-hidden="true" className="mx-auto shrink-0 sm:mx-0" />
+        <span className="hidden min-w-0 flex-1 truncate text-left text-sm font-normal sm:inline">
+          {placeholders.button}
         </span>
-        <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline">
+        <kbd className="hidden shrink-0 rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sm:inline">
           {isMac ? '⌘' : 'Ctrl'} K
         </kbd>
       </Button>
@@ -75,7 +94,7 @@ export function QuickSearch({ workspace }: { workspace: Exclude<Workspace, 'publ
         showCloseButton={false}
       >
         <Command filter={matches} label="Tìm nhanh trang">
-          <CommandInput placeholder="Gõ tên trang, ví dụ: lich hen, khuyen mai…" />
+          <CommandInput placeholder={placeholders.input} />
           <CommandList>
             <CommandEmpty>Không có trang nào khớp.</CommandEmpty>
             {navigationGroups[workspace].map((group, index) => (

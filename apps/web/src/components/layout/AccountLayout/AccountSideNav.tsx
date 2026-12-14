@@ -69,21 +69,23 @@ export function AccountSideNav() {
           ))}
         </nav>
       </div>
-      <div className="hidden space-y-3 rounded-2xl border bg-muted/50 p-5 lg:block">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-            <BotIcon className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="font-heading text-lg leading-tight">Cần tư vấn?</p>
-            <p className="text-xs text-muted-foreground">Trợ lý Như Nguyệt luôn sẵn sàng.</p>
+      {pathname !== '/ai-assistant' && (
+        <div className="hidden space-y-3 rounded-2xl border bg-muted/50 p-5 lg:block">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <BotIcon className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-heading text-lg leading-tight">Cần tư vấn?</p>
+              <p className="text-xs text-muted-foreground">Trợ lý Như Nguyệt luôn sẵn sàng.</p>
+            </div>
           </div>
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/ai-assistant">Hỏi trợ lý</Link>
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">{`Hotline: ${siteContact.hotline}`}</p>
         </div>
-        <Button asChild variant="outline" className="w-full">
-          <Link to="/ai-assistant">Hỏi trợ lý</Link>
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">{`Hotline: ${siteContact.hotline}`}</p>
-      </div>
+      )}
     </aside>
   );
 }

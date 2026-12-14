@@ -22,19 +22,24 @@ public sealed class CatalogImageServiceTests
     private const long MaxBytes = 1024;
     private readonly ISpaServiceRepository _services = Substitute.For<ISpaServiceRepository>();
     private readonly IServicePackageRepository _packages = Substitute.For<IServicePackageRepository>();
+    private readonly IServiceCategoryRepository _categories = Substitute.For<IServiceCategoryRepository>();
     private readonly IFileStorage _storage = Substitute.For<IFileStorage>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly SpaService _service = new() { Name = "Chăm sóc da" };
     private readonly ServicePackage _package = new() { Name = "Gói" };
+    private readonly ServiceCategory _category = new() { Name = "Danh mục" };
     private readonly CatalogImageService _sut;
 
     public CatalogImageServiceTests()
     {
         _services.GetByIdAsync(_service.Id, Arg.Any<CancellationToken>()).Returns(_service);
         _packages.GetByIdAsync(_package.Id, Arg.Any<CancellationToken>()).Returns(_package);
+        _categories.GetByIdAsync(_category.Id, Arg.Any<CancellationToken>()).Returns(_category);
         _storage.UploadImageAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => "https://img.test/" + call.ArgAt<string>(1) + "?v=2");
-        _sut = new CatalogImageService(_services, _packages, _storage, _unitOfWork, new ImageUploadReader(Options.Create(new ImageUploadOptions { MaxBytes = MaxBytes })));
+        _sut = new CatalogImageService(
+            _services, _packages, _categories, _storage, _unitOfWork,
+            new ImageUploadReader(Options.Create(new ImageUploadOptions { MaxBytes = MaxBytes })));
     }
 
     private static ImageUploadRequest File(byte[] bytes) => new(new MemoryStream(bytes), bytes.Length);
@@ -59,6 +64,20 @@ public sealed class CatalogImageServiceTests
 
         _package.ImageUrl.Should().Be($"https://img.test/packages/{_package.Id}?v=2");
         await _storage.Received(1).UploadImageAsync(Arg.Any<Stream>(), $"packages/{_package.Id}", "image/webp", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CategoryUploadAndDeleteUseServiceCategoriesFolder()
+    {
+        await _sut.UploadCategoryImageAsync(_category.Id, File(ImageFormatDetectorTests.Png), CancellationToken.None);
+
+        _category.ImageUrl.Should().Be($"https://img.test/service-categories/{_category.Id}?v=2");
+        await _storage.Received(1).UploadImageAsync(Arg.Any<Stream>(), $"service-categories/{_category.Id}", "image/png", Arg.Any<CancellationToken>());
+
+        await _sut.DeleteCategoryImageAsync(_category.Id, CancellationToken.None);
+
+        await _storage.Received(1).DeleteAsync($"service-categories/{_category.Id}", Arg.Any<CancellationToken>());
+        _category.ImageUrl.Should().BeNull();
     }
 
     [Fact]

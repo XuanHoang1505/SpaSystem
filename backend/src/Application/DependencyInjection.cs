@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IGoogleSignInService, GoogleSignInService>();
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<IMyNotificationService, MyNotificationService>();
+        services.AddScoped<IUserPushTokenService, UserPushTokenService>();
         services.AddScoped<IAppointmentReminderService, AppointmentReminderService>();
         services.AddScoped<IInstallmentReminderService, InstallmentReminderService>();
         // The API swaps in SignalR (BR-NTF-09); other hosts push nothing.

@@ -274,7 +274,7 @@ export function HomeScreen() {
     return apiCats.slice(0, 6).map((c, idx) => ({
       id: c.id,
       name: c.name,
-      image: getCategoryImage(c.name, idx),
+      image: c.imageUrl || getCategoryImage(c.name, idx),
     }));
   }, [categoriesQuery.data]);
 

@@ -13,9 +13,9 @@ export function AboutIntro() {
             id="about-title"
             className="pb-1 font-heading text-4xl leading-[1.1] tracking-tight text-balance sm:text-5xl"
           >
-            {siteInfo.name},
+            {siteInfo.name}
             <br />
-            <em className="font-normal text-primary">{siteInfo.tagline.toLowerCase()}.</em>
+            <em className="font-normal text-primary">{siteInfo.tagline.toLowerCase()}</em>
           </h1>
           <div className="max-w-xl space-y-4 text-base leading-relaxed text-muted-foreground">
             {demoStory.paragraphs.map((paragraph) => (

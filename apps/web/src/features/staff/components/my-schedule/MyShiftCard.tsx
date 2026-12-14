@@ -48,13 +48,13 @@ export function MyShiftCard({
       aria-label={label}
       onClick={() => onOpen(shift.id)}
       className={cn(
-        'flex w-full flex-col gap-1.5 rounded-lg border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'flex w-full flex-col gap-1.5 rounded-lg border px-2 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         cancelled
           ? 'border-dashed bg-muted/50 text-muted-foreground'
           : 'border-primary/20 bg-primary/10 hover:bg-primary/15',
       )}
     >
-      <span className="flex items-center gap-1.5 text-sm font-semibold">
+      <span className="flex items-center gap-1 text-xs font-semibold tabular-nums whitespace-nowrap xl:text-[13px]">
         <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className={cn(cancelled && 'line-through')}>{timeRange(shift)}</span>
       </span>

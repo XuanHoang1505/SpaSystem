@@ -151,6 +151,12 @@ public sealed class FullDataSeeder
         _packages = await _db.ServicePackages.Include(row => row.Items).ToDictionaryAsync(row => row.Id, cancellationToken);
         _services[NailGelServiceId].ChangeStatus(CatalogStatus.OnSale);
 
+        foreach (var (id, url) in CategoryPhotos)
+        {
+            if (categories.TryGetValue(id, out var category))
+                category.SetImage(url);
+        }
+
         foreach (var (id, url) in ServicePhotos)
             _services[id].SetImage(url);
         foreach (var (id, url) in PackagePhotos)

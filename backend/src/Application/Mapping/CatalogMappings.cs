@@ -16,7 +16,7 @@ internal static class CatalogMappings
     public static ServiceStepDto ToDto(this ServiceStep step) => new(step.SortOrder, step.Title, step.Description, step.DurationMinutes);
 
     public static ServiceCategoryDto ToDto(this ServiceCategory category, int serviceCount) => new(
-        category.Id, category.Name, category.Description, category.SortOrder, category.IsActive, serviceCount);
+        category.Id, category.Name, category.Description, category.ImageUrl, category.IsActive, serviceCount);
 
     public static string? TrimToNull(this string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

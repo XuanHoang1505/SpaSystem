@@ -2,6 +2,7 @@ import { ApiClientError, AuthApi, type ApiClient } from '@spa/api-client';
 import type { ApiResponse, AuthResult } from '@spa/shared-types';
 import { readEnvironment } from '@/config/env';
 import { clearRefreshToken, readRefreshToken, saveRefreshToken } from '@/lib/auth/tokenStorage';
+import { unregisterDevicePushToken } from '@/features/notifications/push/pushNotifications';
 import { useAuthStore } from '@/stores/authStore';
 import { createMobileApiClient } from './client';
 
@@ -93,6 +94,9 @@ export async function signOut(): Promise<void> {
   const token = await readRefreshToken();
   const { api } = getAuthApi();
   try {
+    if (useAuthStore.getState().accessToken) {
+      await unregisterDevicePushToken();
+    }
     if (api && token && useAuthStore.getState().accessToken)
       await api.logout({ refreshToken: token });
   } catch {

@@ -46,18 +46,29 @@ public sealed class CatalogImageEndpointsTests : IAsyncLifetime
         var (jpeg, jpegBody) = await Upload($"/api/v1/services/{service.Id}/image", Jpeg, "anh.png", "image/png");
         var (png, _) = await Upload($"/api/v1/services/{service.Id}/image", Png);
         var (webp, webpBody) = await Upload($"/api/v1/packages/{package.Id}/image", Webp);
+        var category = await _api.SeedCategoryAsync($"{tag} danh mục ảnh");
+        var (catUpload, catBody) = await Upload($"/api/v1/service-categories/{category.Id}/image", Png);
+        var (catDelete, _) = await _api.SendAsync(HttpMethod.Delete, $"/api/v1/service-categories/{category.Id}/image", null, _owner);
 
         jpeg.StatusCode.Should().Be(HttpStatusCode.OK);
         png.StatusCode.Should().Be(HttpStatusCode.OK);
         webp.StatusCode.Should().Be(HttpStatusCode.OK, "discontinued packages can still get an image");
+        catUpload.StatusCode.Should().Be(HttpStatusCode.OK);
+        catDelete.StatusCode.Should().Be(HttpStatusCode.NoContent);
         CatalogApi.Data(jpegBody).GetProperty("imageUrl").GetString().Should().StartWith($"https://res.cloudinary.test/services/{service.Id}");
+        CatalogApi.Data(catBody).GetProperty("imageUrl").GetString().Should().StartWith($"https://res.cloudinary.test/service-categories/{category.Id}");
         _factory.Files.Uploads.Select(upload => (upload.PublicId, upload.ContentType)).Should().Equal(
-            ($"services/{service.Id}", "image/jpeg"), ($"services/{service.Id}", "image/png"), ($"packages/{package.Id}", "image/webp"));
+            ($"services/{service.Id}", "image/jpeg"),
+            ($"services/{service.Id}", "image/png"),
+            ($"packages/{package.Id}", "image/webp"),
+            ($"service-categories/{category.Id}", "image/png"));
+        _factory.Files.Deletes.Should().Equal($"service-categories/{category.Id}");
         _factory.Files.Uploads.First().Bytes.Should().Equal(Jpeg);
         await using var context = _postgres.CreateContext();
         (await context.SpaServices.AsNoTracking().SingleAsync(row => row.Id == service.Id)).ImageUrl.Should().EndWith("?v=2");
         (await context.ServicePackages.AsNoTracking().SingleAsync(row => row.Id == package.Id)).ImageUrl
             .Should().Be(CatalogApi.Data(webpBody).GetProperty("imageUrl").GetString());
+        (await context.ServiceCategories.AsNoTracking().SingleAsync(row => row.Id == category.Id)).ImageUrl.Should().BeNull();
     }
 
     [Fact]

@@ -37,36 +37,36 @@ public sealed class ServiceCategoryEndpointsTests : IAsyncLifetime
     {
         var tag = CatalogApi.NewTag();
 
-        var (created, createdBody) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = $"  Massage   {tag} ", sortOrder = 4 }, _owner);
+        var (created, createdBody) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = $"  Massage   {tag} " }, _owner);
         var id = CatalogApi.Data(createdBody).GetProperty("id").GetGuid();
         var (updated, updatedBody) = await _api.SendJsonAsync(
-            HttpMethod.Put, $"{Path}/{id}", new { name = $"Massage body {tag}", description = "Thư giãn", sortOrder = 5, isActive = false }, _owner);
+            HttpMethod.Put, $"{Path}/{id}", new { name = $"Massage body {tag}", description = "Thư giãn", isActive = false }, _owner);
 
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         created.Headers.Location!.ToString().Should().EndWith($"{Path}/{id}");
         CatalogApi.Data(createdBody).GetProperty("name").GetString().Should().Be($"Massage {tag}");
+        CatalogApi.Data(createdBody).GetProperty("imageUrl").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
         CatalogApi.Data(createdBody).GetProperty("isActive").GetBoolean().Should().BeTrue();
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
         await using var context = _postgres.CreateContext();
         var saved = await context.ServiceCategories.AsNoTracking().SingleAsync(row => row.Id == id);
         saved.Name.Should().Be($"Massage body {tag}");
         saved.Description.Should().Be("Thư giãn");
-        saved.SortOrder.Should().Be(5);
         saved.IsActive.Should().BeFalse();
         saved.CreatedBy.Should().NotBeNull();
         CatalogApi.Data(updatedBody).GetProperty("serviceCount").GetInt32().Should().Be(0);
     }
 
     [Theory]
-    [InlineData("", 0)]
-    [InlineData("x101", 0)]
-    [InlineData("ok", 1000)]
-    [InlineData("ok", -1)]
-    public async Task CreateRejectsInvalidFields(string name, int sortOrder)
+    [InlineData("", null)]
+    [InlineData("x101", null)]
+    [InlineData("ok", "x501")]
+    public async Task CreateRejectsInvalidFields(string name, string? description)
     {
         var value = name == "x101" ? new string('a', 101) : name == "ok" ? $"{CatalogApi.NewTag()} hợp lệ" : name;
+        var desc = description == "x501" ? new string('b', 501) : description;
 
-        var (response, body) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = value, sortOrder }, _owner);
+        var (response, body) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = value, description = desc }, _owner);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         CatalogApi.ErrorCode(body).Should().NotBeNullOrEmpty();
@@ -81,7 +81,7 @@ public sealed class ServiceCategoryEndpointsTests : IAsyncLifetime
 
         var (create, createBody) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = $"CHAM SOC DA {tag}" }, _owner);
         var (rename, renameBody) = await _api.SendJsonAsync(
-            HttpMethod.Put, $"{Path}/{other.Id}", new { name = $"cham soc da {tag}", sortOrder = 0, isActive = true }, _owner);
+            HttpMethod.Put, $"{Path}/{other.Id}", new { name = $"cham soc da {tag}", isActive = true }, _owner);
 
         create.StatusCode.Should().Be(HttpStatusCode.Conflict);
         CatalogApi.ErrorCode(createBody).Should().Be("service_category_exists");
@@ -135,8 +135,10 @@ public sealed class ServiceCategoryEndpointsTests : IAsyncLifetime
         var responses = new[]
         {
             (await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = "x" }, bearer)).Response,
-            (await _api.SendJsonAsync(HttpMethod.Put, $"{Path}/{category.Id}", new { name = "x", sortOrder = 0, isActive = true }, bearer)).Response,
+            (await _api.SendJsonAsync(HttpMethod.Put, $"{Path}/{category.Id}", new { name = "x", isActive = true }, bearer)).Response,
             (await _api.SendAsync(HttpMethod.Delete, $"{Path}/{category.Id}", null, bearer)).Response,
+            (await _api.SendAsync(HttpMethod.Post, $"{Path}/{category.Id}/image", CatalogApi.ImageForm([0xFF, 0xD8, 0xFF, 0xE0]), bearer)).Response,
+            (await _api.SendAsync(HttpMethod.Delete, $"{Path}/{category.Id}/image", null, bearer)).Response,
         };
         var (anonymous, _) = await _api.SendJsonAsync(HttpMethod.Post, Path, new { name = "x" }, null);
 

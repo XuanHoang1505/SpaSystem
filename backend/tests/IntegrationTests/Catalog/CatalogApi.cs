@@ -64,7 +64,7 @@ public sealed class CatalogApi
     }
 
     /// <summary>Creates the category, or updates the one with this name (ignoring case and accents).</summary>
-    public async Task<ServiceCategory> SeedCategoryAsync(string name, bool isActive = true, int sortOrder = 0)
+    public async Task<ServiceCategory> SeedCategoryAsync(string name, bool isActive = true, string? imageUrl = null)
     {
         await using var context = _postgres.CreateContext();
         var category = await FindCategoryAsync(context, name);
@@ -74,7 +74,8 @@ public sealed class CatalogApi
             context.ServiceCategories.Add(category);
         }
         category.IsActive = isActive;
-        category.SortOrder = sortOrder;
+        if (imageUrl is not null)
+            category.SetImage(imageUrl);
         await context.SaveChangesAsync();
         return category;
     }
