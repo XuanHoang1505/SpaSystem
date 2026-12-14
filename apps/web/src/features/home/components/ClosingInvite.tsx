@@ -13,7 +13,7 @@ export function ClosingInvite() {
             id="home-invite"
             className="font-heading text-3xl leading-[1.15] tracking-tight text-accent-foreground md:text-5xl"
           >
-            Dành cho mình một buổi chiều thư thái.
+            Dành cho mình một buổi chiều thư thái
           </h2>
           <p className="max-w-md text-muted-foreground">
             Chọn dịch vụ, khung giờ và kỹ thuật viên bạn muốn, mọi thứ còn lại để spa lo.
