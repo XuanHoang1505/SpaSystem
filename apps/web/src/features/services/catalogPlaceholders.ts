@@ -1,19 +1,9 @@
 /**
  * TẠM THỜI: nội dung giao diện mà API chưa có (theo mẫu Stitch SCR-W02). Mọi chỗ hardcode của
  * danh mục nằm ở đây để xóa một lần khi có dữ liệu thật:
- * - điểm ★ và số đánh giá → UC-SPA-29 (đánh giá);
  * - bộ lọc thời lượng, tình trạng da → API chưa có tham số;
  * - dải cam kết → nội dung giới thiệu spa (UC-SPA-08).
  */
-
-/** Điểm ★ giả, cố định theo id để không đổi giữa các lần render. */
-export function placeholderRating(id: string): { score: number; count: number } {
-  let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return { score: 4.6 + (hash % 5) / 10, count: 40 + (hash % 180) };
-}
-
-export const formatRating = (score: number) => score.toFixed(1).replace('.', ',');
 
 /** Bộ lọc thời lượng (phút): chỉ hiển thị, chưa gửi lên API. */
 export const placeholderDurations = [45, 60, 75, 90] as const;

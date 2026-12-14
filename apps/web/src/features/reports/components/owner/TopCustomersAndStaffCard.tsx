@@ -56,7 +56,7 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
 
   return (
     <Card className="overflow-hidden rounded-xl border border-border/70 bg-card p-0 shadow-xs">
-      <CardHeader className="border-b border-border/40 bg-muted/15 px-5 py-4 pb-3">
+      <CardHeader className="border-b border-border/40 bg-muted/15 px-4 py-4 pb-3 sm:px-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary shadow-2xs">
@@ -74,15 +74,21 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-4 pb-5 sm:px-5">
         <Tabs defaultValue="customers" className="space-y-4">
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-lg bg-muted/70 p-1 sm:inline-flex sm:w-fit">
-            <TabsTrigger value="customers" className="min-w-0 gap-1.5 text-xs font-medium">
-              <CrownIcon className="size-3.5 text-amber-500" />
+            <TabsTrigger
+              value="customers"
+              className="min-w-0 gap-1.5 px-2.5 text-xs font-medium sm:flex-none sm:px-3"
+            >
+              <CrownIcon className="size-3.5 shrink-0 text-amber-500" />
               <span className="truncate">Top khách hàng</span>
             </TabsTrigger>
-            <TabsTrigger value="staff" className="min-w-0 gap-1.5 text-xs font-medium">
-              <UserCheckIcon className="size-3.5 text-emerald-600" />
+            <TabsTrigger
+              value="staff"
+              className="min-w-0 gap-1.5 px-2.5 text-xs font-medium sm:flex-none sm:px-3"
+            >
+              <UserCheckIcon className="size-3.5 shrink-0 text-emerald-600" />
               <span className="truncate">Kỹ thuật viên</span>
             </TabsTrigger>
           </TabsList>
@@ -119,8 +125,8 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
                       key={c.id}
                       className="group flex flex-col gap-1.5 rounded-xl border border-border/50 bg-muted/10 p-3 transition-colors hover:border-border hover:bg-muted/20"
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                           <div
                             className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                               rank === 1
@@ -135,22 +141,22 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
                             #{rank}
                           </div>
 
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary sm:size-9">
                             {getInitials(c.name)}
                           </div>
 
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-foreground">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span className="truncate text-sm font-semibold text-foreground">
                                 {c.name}
                               </span>
                               {rank === 1 && (
-                                <span className="py-0.2 inline-flex items-center rounded-full bg-amber-500/15 px-2 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                                <span className="py-0.2 inline-flex shrink-0 items-center rounded-full bg-amber-500/15 px-2 text-[10px] font-bold text-amber-800 dark:text-amber-300">
                                   VIP 1
                                 </span>
                               )}
                             </div>
-                            <div className="text-2xs text-muted-foreground">
+                            <div className="hidden text-2xs text-muted-foreground sm:block">
                               {c.phone ? `${c.phone} • ` : ''}
                               <span className="font-medium text-foreground">
                                 {c.orderCount} đơn
@@ -159,8 +165,12 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
                           </div>
                         </div>
 
-                        <div className="text-right">
-                          <div className="font-heading text-sm font-bold text-foreground">
+                        <div className="flex items-center justify-between gap-2 sm:block sm:shrink-0 sm:text-right">
+                          <div className="min-w-0 truncate text-xs text-muted-foreground sm:hidden">
+                            {c.phone ? `${c.phone} • ` : ''}
+                            <span className="font-medium text-foreground">{c.orderCount} đơn</span>
+                          </div>
+                          <div className="shrink-0 whitespace-nowrap font-heading text-sm font-bold text-foreground">
                             {formatCurrency(c.totalSpent)}
                           </div>
                         </div>
@@ -212,24 +222,26 @@ export function TopCustomersAndStaffCard({ fromDate, toDate }: TopCustomersAndSt
                       key={s.id}
                       className="group flex flex-col gap-1.5 rounded-xl border border-border/50 bg-muted/10 p-3 transition-colors hover:border-border hover:bg-muted/20"
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                           <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs font-medium text-muted-foreground">
                             {rank}
                           </div>
 
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-xs font-bold text-emerald-700 dark:text-emerald-400 sm:size-9">
                             {getInitials(s.name)}
                           </div>
 
-                          <div>
-                            <span className="text-sm font-semibold text-foreground">{s.name}</span>
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-foreground">
+                              {s.name}
+                            </span>
                             <div className="text-2xs text-muted-foreground">Kỹ thuật viên</div>
                           </div>
                         </div>
 
-                        <div className="text-right">
-                          <span className="inline-flex items-center rounded-full bg-emerald-600/15 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                        <div className="flex justify-end sm:shrink-0 sm:text-right">
+                          <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full bg-emerald-600/15 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                             {formatNumber(s.completedCount)} lượt phục vụ
                           </span>
                         </div>

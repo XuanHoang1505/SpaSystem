@@ -38,12 +38,11 @@ export function Header() {
               {title}
             </NavLink>
           ))}
-          <NavLink
-            to="/account"
-            className={navLinkClasses(isCustomerActive)}
-          >
-            Cá nhân
-          </NavLink>
+          {isAuthenticated && (
+            <NavLink to="/account" className={navLinkClasses(isCustomerActive)}>
+              Cá nhân
+            </NavLink>
+          )}
         </nav>
         <div className="flex items-center gap-2 sm:gap-2.5">
           {isAuthenticated && (

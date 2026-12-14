@@ -23,15 +23,15 @@ export function WorkspaceLayout({
       <SkipLink />
       <WorkspaceSidebar workspace={workspace} />
       {/* min-w-0: a flex item may otherwise grow to its widest child (a table), scrolling the whole page sideways. */}
-      <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 outline-none">
-        <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b bg-sidebar px-4">
-          <SidebarTrigger className="-ml-1" aria-label="Mở hoặc thu gọn menu" />
-          <Separator orientation="vertical" className="mx-1 h-5!" />
-          <TodayLabel className="hidden items-center gap-2 text-sm text-muted-foreground md:flex lg:w-48" />
-          <div className="flex flex-1 justify-end sm:justify-center">
+      <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 overflow-x-clip outline-none">
+        <header className="sticky top-0 z-30 flex h-13 min-w-0 items-center gap-2 border-b bg-sidebar px-3 sm:px-4">
+          <SidebarTrigger className="-ml-1 shrink-0" aria-label="Mở hoặc thu gọn menu" />
+          <Separator orientation="vertical" className="mx-1 h-5! shrink-0" />
+          <TodayLabel className="hidden min-w-0 shrink items-center gap-2 text-sm text-muted-foreground md:flex xl:w-48" />
+          <div className="flex min-w-0 flex-1 justify-end sm:justify-center">
             <QuickSearch workspace={workspace} />
           </div>
-          <div className="flex items-center gap-1 lg:w-48 lg:justify-end">
+          <div className="flex shrink-0 items-center gap-1 xl:w-48 xl:justify-end">
             <ThemeToggle />
             <NotificationBell />
             <Separator orientation="vertical" className="mx-1 h-5!" />

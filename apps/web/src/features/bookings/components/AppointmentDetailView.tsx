@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { siteInfo } from '@/config/siteInfo';
 import { EmptyState } from '@/components/shared/EmptyState/EmptyState';
 import { AccountPage } from '@/components/layout/AccountLayout/AccountPage';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
@@ -269,18 +270,16 @@ export function AppointmentDetailView({ appointmentId }: { appointmentId: string
               </h3>
             </div>
             <div className="space-y-2 text-sm">
-              <p className="font-medium text-foreground">Như Nguyệt Spa & Chăm Sóc Da</p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Số 123 Nam Kỳ Khởi Nghĩa, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh
-              </p>
+              <p className="font-medium text-foreground">{siteInfo.name}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{siteInfo.address}</p>
               <div className="flex flex-wrap gap-2 pt-2 text-xs">
                 <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-muted-foreground">
                   <ClockIcon className="size-3" aria-hidden="true" />
-                  09:00 – 20:30 hàng ngày
+                  {siteInfo.openingHours}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-muted-foreground">
                   <PhoneIcon className="size-3" aria-hidden="true" />
-                  Hotline: 1900 6886
+                  {`Hotline: ${siteInfo.phone}`}
                 </span>
               </div>
             </div>
@@ -330,7 +329,7 @@ export function AppointmentDetailView({ appointmentId }: { appointmentId: string
               </p>
             </div>
             <Button asChild size="sm" variant="default" className="shrink-0 font-medium">
-              <a href="tel:19006886">Gọi 1900 6886</a>
+              <a href={`tel:${siteInfo.phone.replace(/\s+/g, '')}`}>{`Gọi ${siteInfo.phone}`}</a>
             </Button>
           </div>
         </div>

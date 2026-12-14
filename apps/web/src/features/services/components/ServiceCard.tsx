@@ -7,13 +7,12 @@ import { AddToCartButton } from '@/features/orders';
 import { ImageWithFallback } from '@/components/shared/ImageWithFallback/ImageWithFallback';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
 import { formatCurrency, formatDuration } from '@/lib/formatting/formatters';
-import { formatRating, placeholderRating } from '../catalogPlaceholders';
 import { catalogStatusBadge } from '../catalogStatus';
 
-/** Thẻ dịch vụ SCR-W02 (mẫu Stitch). Mô tả ngắn từ `shortDescription` (Q-71); ★ vẫn là dữ liệu tạm. */
+/** Thẻ dịch vụ SCR-W02 (mẫu Stitch). Mô tả ngắn từ `shortDescription` (Q-71); đánh giá lấy từ API. */
 export function ServiceCard({ service }: { service: ServiceListItem }) {
   const to = `/services/${service.id}`;
-  const rating = placeholderRating(service.id);
+  const hasReviews = service.reviewCount > 0 && service.averageRating !== null;
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40">
       <Link
@@ -43,14 +42,23 @@ export function ServiceCard({ service }: { service: ServiceListItem }) {
             <ClockIcon className="size-3.5" aria-hidden="true" />
             {formatDuration(service.durationMinutes)}
           </span>
-          <span className="flex items-center gap-1">
-            <StarIcon
-              className="size-3.5 fill-current text-status-warning-foreground"
-              aria-hidden="true"
-            />
-            <span className="font-medium text-foreground">{formatRating(rating.score)}</span>(
-            {rating.count})
-          </span>
+          {hasReviews ? (
+            <span className="flex items-center gap-1">
+              <StarIcon
+                className="size-3.5 fill-current text-status-warning-foreground"
+                aria-hidden="true"
+              />
+              <span className="font-medium text-foreground">
+                {service.averageRating!.toFixed(1)}
+              </span>
+              ({service.reviewCount})
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <StarIcon className="size-3.5 text-status-warning-foreground" aria-hidden="true" />
+              Chưa có đánh giá
+            </span>
+          )}
         </div>
         <h3
           className="truncate font-heading text-lg font-semibold tracking-tight"
