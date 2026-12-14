@@ -36,3 +36,15 @@ export interface NotificationListQuery {
 }
 
 export type NotificationListParams = NotificationListQuery & PaginationParams;
+
+export type PushPlatform = 'android' | 'ios';
+
+export interface RegisterPushTokenRequest {
+  token: string;
+  platform: PushPlatform;
+  deviceName?: string | null;
+}
+
+export interface UnregisterPushTokenRequest {
+  token: string;
+}

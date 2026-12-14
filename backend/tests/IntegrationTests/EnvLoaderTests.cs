@@ -32,6 +32,13 @@ public sealed class EnvLoaderTests
     [InlineData("SMS_INFINIREACH_FROM_NUMBER", "Sms:InfiniReach:FromNumber")]
     [InlineData("SMS_INFINIREACH_BASE_URL", "Sms:InfiniReach:BaseUrl")]
     [InlineData("SMS_INFINIREACH_CHANNEL", "Sms:InfiniReach:Channel")]
+    [InlineData("PUSH_ENABLED", "PushNotifications:Enabled")]
+    [InlineData("PUSH_PROVIDER", "PushNotifications:Provider")]
+    [InlineData("PUSH_TIMEOUT_SECONDS", "PushNotifications:TimeoutSeconds")]
+    [InlineData("PUSH_MAX_TOKENS_PER_USER", "PushNotifications:MaxTokensPerUser")]
+    [InlineData("PUSH_BATCH_SIZE", "PushNotifications:BatchSize")]
+    [InlineData("PUSH_EXPO_ENDPOINT", "PushNotifications:Expo:Endpoint")]
+    [InlineData("PUSH_EXPO_ACCESS_TOKEN", "PushNotifications:Expo:AccessToken")]
     [InlineData("PATH", null)]
     [InlineData("JWT_", null)]
     public void MapsUpperSnakeCaseVariablesToConfigurationKeys(string envKey, string? configKey) =>

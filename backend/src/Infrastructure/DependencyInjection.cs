@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IRevenueReportRepository, RevenueReportRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IUserPushTokenRepository, UserPushTokenRepository>();
         services.AddSingleton<IRevenueReportExporter, ClosedXmlRevenueReportExporter>();
 
         // Validated when first resolved (no ValidateOnStart): a missing JWT_KEY must not stop health checks or Swagger.
@@ -226,6 +227,20 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(sms.TimeoutSeconds);
         });
         services.AddTransient<ISmsSender, RoutingSmsSender>();
+        services.AddOptions<PushNotificationOptions>()
+            .Bind(configuration.GetSection(PushNotificationOptions.SectionName))
+            .Validate(PushNotificationOptions.IsValid,
+                "PushNotifications:Provider must be 'log' or 'expo', TimeoutSeconds 3–60, MaxTokensPerUser 1–50, BatchSize 1–100 and Expo:Endpoint must be an absolute URL.")
+            .ValidateOnStart();
+        services.AddSingleton<IMobilePushQueue, MobilePushQueue>();
+        services.AddSingleton<LoggingMobilePushSender>();
+        services.AddHttpClient<ExpoMobilePushSender>((provider, client) =>
+        {
+            var push = provider.GetRequiredService<IOptions<PushNotificationOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(push.TimeoutSeconds);
+        });
+        services.AddTransient<IMobilePushSender, RoutingMobilePushSender>();
+        services.AddHostedService<MobilePushBackgroundService>();
         services.AddHostedService<AppointmentReminderJob>();
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DevelopmentSeeder>();
