@@ -81,11 +81,6 @@ export const serviceCategoryFormSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal('')),
-  sortOrder: z.coerce
-    .number()
-    .int('Thứ tự hiển thị phải là số nguyên.')
-    .min(0, 'Thứ tự hiển thị phải lớn hơn hoặc bằng 0.')
-    .default(0),
   isActive: z.boolean().default(true),
 });
 

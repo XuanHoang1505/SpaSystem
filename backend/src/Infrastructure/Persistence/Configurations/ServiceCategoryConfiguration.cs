@@ -14,13 +14,12 @@ internal sealed class ServiceCategoryConfiguration : IEntityTypeConfiguration<Se
 
     public void Configure(EntityTypeBuilder<ServiceCategory> builder)
     {
-        builder.ToTable("service_categories", table =>
-            table.HasCheckConstraint("ck_service_categories_sort_order", "sort_order BETWEEN 0 AND 999"));
+        builder.ToTable("service_categories");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Name).HasMaxLength(100);
         builder.Property(x => x.Description).HasMaxLength(500);
-        builder.Property(x => x.SortOrder).HasDefaultValue(0);
+        builder.Property(x => x.ImageUrl).HasMaxLength(500);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
     }
 }

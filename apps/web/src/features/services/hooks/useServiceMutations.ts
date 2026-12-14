@@ -109,3 +109,26 @@ export function useDeleteCategory() {
     },
   });
 }
+
+export function useUploadCategoryImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File | Blob }) =>
+      callCatalog((api) => api.uploadCategoryImage(id, file)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.categories });
+      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.all });
+    },
+  });
+}
+
+export function useDeleteCategoryImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => callCatalogVoid((api) => api.deleteCategoryImage(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.categories });
+      queryClient.invalidateQueries({ queryKey: catalogQueryKeys.all });
+    },
+  });
+}

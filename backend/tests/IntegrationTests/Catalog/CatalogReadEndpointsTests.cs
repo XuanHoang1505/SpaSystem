@@ -199,17 +199,17 @@ public sealed class CatalogReadEndpointsTests : IAsyncLifetime
     public async Task CategoriesListHidesHiddenAndEmptyCategoriesFromGuests()
     {
         var tag = CatalogApi.NewTag();
-        await _api.SeedCategoryAsync($"{tag} B bán", sortOrder: 2);
-        await _api.SeedCategoryAsync($"{tag} A bán", sortOrder: 2);
-        await _api.SeedCategoryAsync($"{tag} Đầu", sortOrder: 1);
+        await _api.SeedCategoryAsync($"{tag} B bán");
+        await _api.SeedCategoryAsync($"{tag} A bán");
+        await _api.SeedCategoryAsync($"{tag} Đầu");
         await _api.SeedServiceAsync($"{tag} a", category: $"{tag} B bán");
         await _api.SeedServiceAsync($"{tag} b", category: $"{tag} B bán");
         await _api.SeedServiceAsync($"{tag} b2", category: $"{tag} B bán", status: CatalogStatus.Discontinued);
         await _api.SeedServiceAsync($"{tag} c", category: $"{tag} A bán");
         await _api.SeedServiceAsync($"{tag} d", category: $"{tag} Đầu");
-        await _api.SeedCategoryAsync($"{tag} Ngừng", sortOrder: 0);
+        await _api.SeedCategoryAsync($"{tag} Ngừng");
         await _api.SeedServiceAsync($"{tag} e", category: $"{tag} Ngừng", status: CatalogStatus.Discontinued);
-        await _api.SeedCategoryAsync($"{tag} Ẩn", isActive: false, sortOrder: 3);
+        await _api.SeedCategoryAsync($"{tag} Ẩn", isActive: false);
         var hiddenService = await _api.SeedServiceAsync($"{tag} f vẫn bán", category: $"{tag} Ẩn");
         var owner = await _api.LoginAsync(UserRole.Owner);
 
@@ -218,9 +218,10 @@ public sealed class CatalogReadEndpointsTests : IAsyncLifetime
         var (detail, _) = await _api.GetAsync($"/api/v1/services/{hiddenService.Id}");
         var (_, search) = await _api.GetAsync($"/api/v1/services?search={Uri.EscapeDataString(tag + " f")}");
 
-        Categories(guest).Should().Equal(($"{tag} Đầu", 1), ($"{tag} A bán", 1), ($"{tag} B bán", 2));
+        // Ordered by serviceCount DESC, then name ASC (BR-CAT-14).
+        Categories(guest).Should().Equal(($"{tag} B bán", 2), ($"{tag} A bán", 1), ($"{tag} Đầu", 1));
         Categories(ownerBody).Should().Equal(
-            ($"{tag} Ngừng", 1), ($"{tag} Đầu", 1), ($"{tag} A bán", 1), ($"{tag} B bán", 3), ($"{tag} Ẩn", 1));
+            ($"{tag} B bán", 3), ($"{tag} A bán", 1), ($"{tag} Ẩn", 1), ($"{tag} Đầu", 1), ($"{tag} Ngừng", 1));
         detail.StatusCode.Should().Be(HttpStatusCode.OK, "a hidden category only leaves the filter (CAT-T40)");
         CatalogApi.Names(search).Should().Contain($"{tag} f vẫn bán");
 

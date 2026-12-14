@@ -15,6 +15,18 @@ internal static class FullSeedContent
 
     public static readonly Guid NailGelServiceId = Guid.Parse("0c000000-0000-0000-0000-000000000123");
 
+    public static readonly Dictionary<Guid, string> CategoryPhotos = new()
+    {
+        [CatalogSeedIds.CategoryFace] = Photo("1570172619644-dfd03ed5d881"),
+        [CatalogSeedIds.CategoryTreatment] = Photo("1552693673-1bf958298935"),
+        [CatalogSeedIds.CategoryMassage] = Photo("1544161515-4ab6ce6db874"),
+        [CatalogSeedIds.CategoryHairWash] = Photo("1595476108010-b4d1f102b1b1"),
+        [CatalogSeedIds.CategoryBody] = Photo("1540555700478-4be289fbecef"),
+        [CatalogSeedIds.CategoryWaxing] = Photo("1610992015732-2449b76344bc"),
+        [CatalogSeedIds.CategorySteam] = Photo("1583416750470-965b2707b355"),
+        [CatalogSeedIds.CategoryNails] = Photo("1604654894610-df63bc536371"),
+    };
+
     public static readonly Dictionary<Guid, string> ServicePhotos = new()
     {
         [CatalogSeedIds.FaceDeepClean] = Photo("1616394584738-fc6e612e71b9"),

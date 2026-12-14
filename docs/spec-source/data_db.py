@@ -43,7 +43,7 @@ TABLES = [
   "id|uuid|N|PK|Mã danh mục|Id",
   "name|varchar(100)|N|UQ f_unaccent(lower(name))|Tên danh mục|TenDanhMuc",
   "description|varchar(500)|Y||Mô tả ngắn|MoTa",
-  "sort_order|integer|N|CHECK 0..999; mặc định 0|Thứ tự hiển thị|ThuTu",
+  "image_url|varchar(500)|Y||Ảnh đại diện danh mục|HinhAnh",
   "is_active|boolean|N|mặc định true|Đang hiển thị trong bộ lọc|DangHienThi",
   *AUDIT]),
  ("CAT","spa_services","SpaService","DichVu","Dịch vụ chăm sóc da lẻ",DA,"Sprint 1",[
@@ -294,6 +294,16 @@ TABLES = [
   "dedup_key|varchar(150)|Y|UQ (user_id, dedup_key) khi khác null|Khóa chống trùng, ví dụ nhắc lịch (ĐX, BR-NTF-06)|",
   "read_at_utc|timestamptz|Y||Thời điểm đọc (null = chưa đọc)|DocLuc",
   "created_at_utc|timestamptz|N||Thời điểm tạo|NgayTao"]),
+ ("NTF","user_push_tokens","UserPushToken","(PushTokenThietBi — đề xuất)","Token thiết bị mobile nhận push notification (UC-SPA-34, Q-99)",DX,"Sprint 3",[
+  "id|uuid|N|PK|Mã bản ghi token|",
+  "user_id|uuid|N|FK → users.id (ON DELETE RESTRICT); IDX (user_id) khi is_active = true|Chủ sở hữu hiện tại của thiết bị|",
+  "token|varchar(255)|N|UQ (token)|Expo Push Token duy nhất của thiết bị|",
+  "platform|varchar(30)|N|CHECK enum PushPlatform|Hệ điều hành thiết bị (android, ios)|",
+  "device_name|varchar(120)|Y||Tên thiết bị hiển thị (nếu có)|",
+  "is_active|boolean|N|DEFAULT true|Còn nhận push (true) hay đã đăng xuất / hết hiệu lực (false)|",
+  "last_seen_at_utc|timestamptz|N||Lần gần nhất thiết bị đăng ký/làm mới token|",
+  "created_at_utc|timestamptz|N||Thời điểm tạo|",
+  "updated_at_utc|timestamptz|N||Thời điểm cập nhật|"]),
  # ----- Đề xuất bổ sung
  ("AUTH","otp_codes","OtpCode","(MaOtp — đề xuất)","OTP đăng ký / quên mật khẩu (UC-SPA-01, 03)",DX,"Sprint 1",[
   "id|uuid|N|PK|Mã|",
@@ -372,6 +382,7 @@ ENUMS = [
  ("reviews","status","ReviewStatus",[("HienThi","Visible","visible"),("An","Hidden","hidden")],""),
  ("notifications","type","NotificationType",[("LichHen","Appointment","appointment"),("ThanhToan","Payment","payment"),("LieuTrinh","Treatment","treatment"),("KhuyenMai","Promotion","promotion"),("HeThong","System","system")],""),
  ("notifications","reference_type","NotificationReferenceType",[("(đề xuất)","Appointment","appointment"),("(đề xuất)","Order","order"),("(đề xuất)","TreatmentPlan","treatment_plan"),("(đề xuất)","Review","review"),("(đề xuất)","WorkSchedule","work_schedule")],"Đối tượng thông báo trỏ tới (UC-SPA-34)"),
+ ("user_push_tokens","platform","PushPlatform",[("(đề xuất)","Android","android"),("(đề xuất)","Ios","ios")],"Nền tảng thiết bị nhận push notification (UC-SPA-34, Q-99)"),
  ("otp_codes","purpose","OtpPurpose",[("(đề xuất)","Registration","registration"),("(đề xuất)","PasswordReset","password_reset")],""),
  ("user_external_logins","provider","ExternalLoginProvider",[("(đề xuất)","Google","google")],"Đăng nhập bằng Google trên web (Q-84)"),
  ("care_products","category","CareProductCategory",[("(đề xuất)","Cleanser","cleanser"),("(đề xuất)","Toner","toner"),("(đề xuất)","Exfoliant","exfoliant"),("(đề xuất)","Serum","serum"),("(đề xuất)","Mask","mask"),("(đề xuất)","Moisturizer","moisturizer"),("(đề xuất)","Sunscreen","sunscreen"),("(đề xuất)","MassageOil","massage_oil"),("(đề xuất)","HairCare","hair_care"),("(đề xuất)","BodyCare","body_care"),("(đề xuất)","Other","other")],"Loại sản phẩm chăm sóc (UC-SPA-35)"),
@@ -396,7 +407,7 @@ UC_TABLES = {
  "UC-SPA-28":("appointments","service_entitlements, treatment_sessions, customer_packages, treatment_plans, notifications"),
  "UC-SPA-29":("reviews","spa_services, service_packages"),"UC-SPA-30":("reviews","service_entitlements, customer_packages, treatment_sessions"),"UC-SPA-31":("reviews",""),
  "UC-SPA-32":("ai_chat_messages","spa_services, service_packages, appointments, customer_packages"),
- "UC-SPA-33":("payments","orders, order_items"),"UC-SPA-34":("notifications",""),
+ "UC-SPA-33":("payments","orders, order_items"),"UC-SPA-34":("notifications","user_push_tokens"),
  "UC-SPA-35":("care_products","appointment_products"),"UC-SPA-36":("appointment_products","care_products, appointments"),
 }
 

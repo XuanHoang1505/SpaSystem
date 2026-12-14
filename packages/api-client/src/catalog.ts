@@ -127,6 +127,23 @@ export class CatalogApi {
     );
   }
 
+  uploadCategoryImage(id: string, file: File | Blob, signal?: AbortSignal) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.client.post<FormData, ApiResponse<CatalogImageUploadResponse>>(
+      `${base}/service-categories/${encodeURIComponent(id)}/image`,
+      formData,
+      { signal },
+    );
+  }
+
+  deleteCategoryImage(id: string, signal?: AbortSignal) {
+    return this.client.delete<void>(
+      `${base}/service-categories/${encodeURIComponent(id)}/image`,
+      { signal },
+    );
+  }
+
   searchPackages(params: PackageSearchParams, signal?: AbortSignal) {
     return this.client.get<ApiResponse<PagedResponse<PackageListItem>>>(`${base}/packages`, {
       query: asQuery(params),

@@ -8,7 +8,6 @@ public sealed class ServiceCategoryFieldsValidator : AbstractValidator<IServiceC
 {
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 500;
-    public const int MaxSortOrder = 999;
 
     public ServiceCategoryFieldsValidator()
     {

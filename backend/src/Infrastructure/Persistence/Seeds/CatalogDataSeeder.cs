@@ -47,16 +47,16 @@ public sealed class CatalogDataSeeder
         var today = SpaTime.Today(_clock.UtcNow);
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
-        var face = await CategoryAsync(CatalogSeedIds.CategoryFace, "Chăm sóc da mặt", "Làm sạch, cấp ẩm và phục hồi da mặt.", 1, true, cancellationToken);
-        var treatment = await CategoryAsync(CatalogSeedIds.CategoryTreatment, "Trị liệu da chuyên sâu", "Liệu trình cho da mụn, da xỉn màu, da lão hóa.", 2, true, cancellationToken);
-        var massage = await CategoryAsync(CatalogSeedIds.CategoryMassage, "Massage body", "Thư giãn cơ thể với đá nóng và tinh dầu.", 3, true, cancellationToken);
-        var hair = await CategoryAsync(CatalogSeedIds.CategoryHairWash, "Gội đầu dưỡng sinh", "Gội đầu thảo mộc kết hợp massage đầu, cổ, vai.", 4, true, cancellationToken);
-        var body = await CategoryAsync(CatalogSeedIds.CategoryBody, "Chăm sóc cơ thể", "Tẩy tế bào chết, ủ trắng, đắp bùn khoáng.", 5, true, cancellationToken);
-        var waxing = await CategoryAsync(CatalogSeedIds.CategoryWaxing, "Triệt lông", "Triệt lông nhẹ nhàng cho từng vùng.", 6, true, cancellationToken);
+        var face = await CategoryAsync(CatalogSeedIds.CategoryFace, "Chăm sóc da mặt", "Làm sạch, cấp ẩm và phục hồi da mặt.", Image("dm-da-mat"), true, cancellationToken);
+        var treatment = await CategoryAsync(CatalogSeedIds.CategoryTreatment, "Trị liệu da chuyên sâu", "Liệu trình cho da mụn, da xỉn màu, da lão hóa.", Image("dm-tri-lieu"), true, cancellationToken);
+        var massage = await CategoryAsync(CatalogSeedIds.CategoryMassage, "Massage body", "Thư giãn cơ thể với đá nóng và tinh dầu.", Image("dm-massage"), true, cancellationToken);
+        var hair = await CategoryAsync(CatalogSeedIds.CategoryHairWash, "Gội đầu dưỡng sinh", "Gội đầu thảo mộc kết hợp massage đầu, cổ, vai.", Image("dm-goi-dau"), true, cancellationToken);
+        var body = await CategoryAsync(CatalogSeedIds.CategoryBody, "Chăm sóc cơ thể", "Tẩy tế bào chết, ủ trắng, đắp bùn khoáng.", Image("dm-co-the"), true, cancellationToken);
+        var waxing = await CategoryAsync(CatalogSeedIds.CategoryWaxing, "Triệt lông", "Triệt lông nhẹ nhàng cho từng vùng.", Image("dm-triet-long"), true, cancellationToken);
         // Hidden: leaves the guest filter, its service stays visible (BR-CAT-12).
-        var steam = await CategoryAsync(CatalogSeedIds.CategorySteam, "Xông hơi thảo dược", "Danh mục đang ẩn (dữ liệu thử).", 7, false, cancellationToken);
-        // Empty: guests never see it, the owner can delete it (BR-CAT-13).
-        await CategoryAsync(CatalogSeedIds.CategoryNails, "Nail & mi", "Danh mục chưa có dịch vụ (dữ liệu thử).", 8, true, cancellationToken);
+        var steam = await CategoryAsync(CatalogSeedIds.CategorySteam, "Xông hơi thảo dược", "Danh mục đang ẩn (dữ liệu thử).", Image("dm-xong-hoi"), false, cancellationToken);
+        // Empty & no image: guests never see it, the owner can delete it (BR-CAT-13).
+        await CategoryAsync(CatalogSeedIds.CategoryNails, "Nail & mi", "Danh mục chưa có dịch vụ (dữ liệu thử).", imageUrl: null, true, cancellationToken);
 
         var s = new Dictionary<Guid, SpaService>();
         async Task Add(Guid id, ServiceCategory category, string name, int minutes, decimal price, string description,
@@ -252,7 +252,7 @@ public sealed class CatalogDataSeeder
     /// the unique index), else new.
     /// </summary>
     private async Task<ServiceCategory> CategoryAsync(
-        Guid id, string name, string description, int sortOrder, bool isActive, CancellationToken cancellationToken)
+        Guid id, string name, string description, string? imageUrl, bool isActive, CancellationToken cancellationToken)
     {
         var category = await _context.ServiceCategories.FirstOrDefaultAsync(row => row.Id == id, cancellationToken)
             ?? await _context.ServiceCategories.FirstOrDefaultAsync(
@@ -264,7 +264,10 @@ public sealed class CatalogDataSeeder
         }
         category.Name = name;
         category.Description = description;
-        category.SortOrder = sortOrder;
+        if (imageUrl is null)
+            category.RemoveImage();
+        else
+            category.SetImage(imageUrl);
         category.IsActive = isActive;
         await _context.SaveChangesAsync(cancellationToken);
         return category;

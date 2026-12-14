@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangleIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, ImagePlusIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { ApiClientError, catalogErrorCodes, errorCodeOf } from '@spa/api-client';
 import type {
   CreateServiceCategoryRequest,
@@ -36,6 +36,8 @@ import {
   type ServiceCategoryFormValues,
 } from '../../schemas';
 
+import { ServiceCategoryImageDialog } from './ServiceCategoryImageDialog';
+
 export interface ServiceCategoriesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,9 +56,13 @@ export function ServiceCategoriesDialog({
 
   const [formMode, setFormMode] = useState<'idle' | 'create' | 'edit'>('idle');
   const [editingCategory, setEditingCategory] = useState<ServiceCategory | null>(null);
+  const [imageCategoryId, setImageCategoryId] = useState<string | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<ServiceCategory | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const imageCategory = imageCategoryId
+    ? (categories.find((c) => c.id === imageCategoryId) ?? null)
+    : null;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -73,7 +79,6 @@ export function ServiceCategoriesDialog({
     defaultValues: {
       name: '',
       description: '',
-      sortOrder: 0,
       isActive: true,
     },
   });
@@ -86,7 +91,6 @@ export function ServiceCategoriesDialog({
     reset({
       name: '',
       description: '',
-      sortOrder: categories.length > 0 ? Math.max(...categories.map((c) => c.sortOrder)) + 1 : 0,
       isActive: true,
     });
     setFormMode('create');
@@ -102,7 +106,6 @@ export function ServiceCategoriesDialog({
     reset({
       name: category.name,
       description: category.description ?? '',
-      sortOrder: category.sortOrder,
       isActive: category.isActive,
     });
     setFormMode('edit');
@@ -126,7 +129,6 @@ export function ServiceCategoriesDialog({
         const body: UpdateServiceCategoryRequest = {
           name: values.name.trim(),
           description: values.description?.trim() || null,
-          sortOrder: Number(values.sortOrder),
           isActive: Boolean(values.isActive),
         };
         await updateMutation.mutateAsync({
@@ -139,7 +141,6 @@ export function ServiceCategoriesDialog({
         const body: CreateServiceCategoryRequest = {
           name: values.name.trim(),
           description: values.description?.trim() || null,
-          sortOrder: Number(values.sortOrder),
           isActive: Boolean(values.isActive),
         };
         await createMutation.mutateAsync(body);
@@ -283,35 +284,17 @@ export function ServiceCategoriesDialog({
               </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="cat-name" className="text-xs">
-                  Tên danh mục <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="cat-name"
-                  placeholder="Ví dụ: Chăm sóc da mặt"
-                  className="h-9 text-sm"
-                  {...register('name')}
-                />
-                {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="cat-sortOrder" className="text-xs">
-                  Thứ tự hiển thị
-                </Label>
-                <Input
-                  id="cat-sortOrder"
-                  type="number"
-                  min={0}
-                  className="h-9 text-sm"
-                  {...register('sortOrder')}
-                />
-                {errors.sortOrder && (
-                  <p className="text-xs text-destructive">{errors.sortOrder.message}</p>
-                )}
-              </div>
+            <div className="space-y-1">
+              <Label htmlFor="cat-name" className="text-xs">
+                Tên danh mục <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="cat-name"
+                placeholder="Ví dụ: Chăm sóc da mặt"
+                className="h-9 text-sm"
+                {...register('name')}
+              />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-1">
@@ -382,28 +365,53 @@ export function ServiceCategoriesDialog({
                   key={cat.id}
                   className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-sm sm:flex-nowrap"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">{cat.name}</span>
-                      <StatusBadge
-                        label={cat.isActive ? 'Hoạt động' : 'Tạm ẩn'}
-                        tone={cat.isActive ? 'success' : 'neutral'}
-                        className="text-[11px]"
-                      />
-                    </div>
-                    {cat.description && (
-                      <p className="truncate text-xs text-muted-foreground">{cat.description}</p>
-                    )}
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>Thứ tự: <strong>{cat.sortOrder}</strong></span>
-                      <span>•</span>
-                      <span>
-                        Dịch vụ liên kết: <strong>{cat.serviceCount}</strong>
-                      </span>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setImageCategoryId(cat.id)}
+                      title="Cập nhật ảnh đại diện danh mục"
+                      className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 transition-opacity hover:opacity-85"
+                    >
+                      {cat.imageUrl ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <ImagePlusIcon className="size-4 text-muted-foreground" />
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">{cat.name}</span>
+                        <StatusBadge
+                          label={cat.isActive ? 'Hoạt động' : 'Tạm ẩn'}
+                          tone={cat.isActive ? 'success' : 'neutral'}
+                          className="text-[11px]"
+                        />
+                      </div>
+                      {cat.description && (
+                        <p className="truncate text-xs text-muted-foreground">{cat.description}</p>
+                      )}
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span>
+                          Dịch vụ liên kết: <strong>{cat.serviceCount}</strong>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1 self-end sm:self-center">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setImageCategoryId(cat.id)}
+                      className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      <ImagePlusIcon className="size-3.5" />
+                      Ảnh
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -444,6 +452,13 @@ export function ServiceCategoriesDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ServiceCategoryImageDialog
+        category={imageCategory}
+        open={Boolean(imageCategory)}
+        onOpenChange={(next) => {
+          if (!next) setImageCategoryId(null);
+        }}
+      />
     </Dialog>
   );
 }
