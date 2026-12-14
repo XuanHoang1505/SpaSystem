@@ -10,7 +10,6 @@ import { getTodayVnDate } from '@/features/bookings/utils/bookingHelpers';
 import { formatFullVnDate, isCurrentlyInShift } from '../utils/scheduleHelpers';
 import { useMyWorkSchedules } from '../hooks/useMyWorkSchedules';
 import { useAssignedAppointments } from '@/features/care/hooks/useAssignedAppointments';
-import { LogOutButton } from '@/features/auth/components/LogOutButton';
 import { NotificationBellButton } from '@/features/notifications';
 import {
   CalendarDays,
@@ -48,7 +47,7 @@ export function StaffDashboardScreen() {
   return (
     <AppScreen scroll={false} style={styles.screen}>
       {/* Header with Greeting & Date */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) }]}>
+      <View style={[styles.header, { paddingTop: insets.top > 0 ? insets.top + 8 : 14 }]}>
         <View style={styles.headerTextGroup}>
           <AppText style={styles.greetingText}>Xin chào,</AppText>
           <AppText accessibilityRole="header" style={styles.userName}>
@@ -219,11 +218,6 @@ export function StaffDashboardScreen() {
               </Pressable>
             </View>
           </View>
-
-          {/* Log Out */}
-          <View style={styles.logoutWrap}>
-            <LogOutButton />
-          </View>
         </View>
       </ScrollView>
     </AppScreen>
@@ -241,11 +235,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     paddingHorizontal: 16,
-    paddingBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   headerTextGroup: {
+    flex: 1,
+    marginRight: 12,
     gap: 2,
   },
   greetingText: {
@@ -485,8 +481,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
-  },
-  logoutWrap: {
-    marginTop: 8,
   },
 });

@@ -1,6 +1,7 @@
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@components/common/AppText';
 import { colors } from '@/theme/colors';
+import { containerCardRole } from '@/lib/accessibility/cardRole';
 import type { CareHistoryItem } from '@spa/shared-types';
 import { Clock, Phone, Sparkles, AlertTriangle, FileText, ChevronRight, CheckCircle2, FlaskConical } from 'lucide-react-native';
 
@@ -25,7 +26,7 @@ export function CareHistoryCard({ item, onPress }: Props) {
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      accessibilityRole="button"
+      accessibilityRole={containerCardRole}
       accessibilityLabel={`Buổi chăm sóc ${service.name} cho khách ${customer.fullName}`}
     >
       {/* Header: Date, Time & Completed indicator */}
@@ -61,7 +62,10 @@ export function CareHistoryCard({ item, onPress }: Props) {
         <AppText style={styles.customerName}>{customer.fullName}</AppText>
         {customer.phoneNumber ? (
           <Pressable
-            onPress={handleCall}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleCall();
+            }}
             hitSlop={8}
             style={styles.phoneLink}
             accessibilityRole="button"

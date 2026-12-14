@@ -20,6 +20,7 @@ export default function StaffLayout() {
           name="dashboard"
           options={{
             title: 'Tổng quan',
+            headerShown: false,
             tabBarIcon: tabIcon(LayoutDashboard),
           }}
         />
