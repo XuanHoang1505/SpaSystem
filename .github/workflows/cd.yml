@@ -1,0 +1,237 @@
+name: CD (Build GHCR & Deploy VPS)
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_migrations_applied:
+        description: 'Tôi đã backup & áp SQL migration mới trên VPS (bỏ qua cảnh báo dừng migration)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  prepare:
+    name: Prepare & Detect EF Migrations
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      owner_lower: ${{ steps.meta.outputs.owner_lower }}
+      spa_domain: ${{ steps.meta.outputs.spa_domain }}
+      has_migrations: ${{ steps.migrations.outputs.has_migrations }}
+      migration_files: ${{ steps.migrations.outputs.migration_files }}
+    steps:
+      - name: Resolve target commit
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            TARGET_SHA="${{ github.event.workflow_run.head_sha }}"
+          else
+            TARGET_SHA="${{ github.sha }}"
+          fi
+          echo "sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${TARGET_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          echo "owner_lower=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          DOMAIN="${{ vars.SPA_DOMAIN }}"
+          if [ -z "$DOMAIN" ]; then
+            DOMAIN="nhunguyetspa.duckdns.org"
+          fi
+          echo "spa_domain=${DOMAIN}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout target commit (with parent for diff)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.sha }}
+          fetch-depth: 2
+
+      - name: Check for EF Core migration changes
+        id: migrations
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.confirm_migrations_applied }}" = "true" ]; then
+            echo "has_migrations=false" >> "$GITHUB_OUTPUT"
+            echo "migration_files=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            CHANGED=$(git diff --name-only HEAD~1 HEAD -- backend/src/Infrastructure/Persistence/Migrations/ || true)
+          else
+            CHANGED=""
+          fi
+
+          if [ -n "$CHANGED" ]; then
+            echo "has_migrations=true" >> "$GITHUB_OUTPUT"
+            FILES_ONELINE=$(echo "$CHANGED" | tr '\n' ',' | sed 's/,$//')
+            echo "migration_files=${FILES_ONELINE}" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_migrations=false" >> "$GITHUB_OUTPUT"
+            echo "migration_files=" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-push:
+    name: Build & Push Docker Images (GHCR)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/spasystem-api:${{ needs.prepare.outputs.short_sha }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/spasystem-api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=https://${{ needs.prepare.outputs.spa_domain }}
+            VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/spasystem-web:${{ needs.prepare.outputs.short_sha }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lower }}/spasystem-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  migration-gate:
+    name: Stop Deploy — New EF Migration Detected
+    needs: [prepare, build-and-push]
+    if: ${{ needs.prepare.outputs.has_migrations == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report required manual migration
+        shell: bash
+        run: |
+          {
+            echo "## ⚠️ Tạm dừng tự động deploy vì phát hiện EF Core Migration mới"
+            echo ""
+            echo "Docker images cho phiên bản \`${{ needs.prepare.outputs.short_sha }}\` **đã được build và đẩy sẵn lên GHCR**."
+            echo ""
+            echo "### Các file migration thay đổi:"
+            echo "${{ needs.prepare.outputs.migration_files }}" | tr ',' '\n' | sed 's/^/- `/' | sed 's/$/`/'
+            echo ""
+            echo "### Các bước thực hiện trên VPS trước khi deploy tiếp:"
+            echo '```bash'
+            echo 'ssh spa'
+            echo 'cd /srv/spa/app && git pull --ff-only origin main'
+            echo '/srv/spa/bin/backup-db.sh'
+            echo 'COMPOSE_PARALLEL_LIMIT=1 dc build migrate'
+            echo 'dc --profile tools run --rm --no-deps migrate'
+            echo 'less /srv/spa/shared/migrations/migrations.sql'
+            echo 'dc stop caddy api'
+            echo 'dc exec -T db psql -U spa_admin -d nhunguyetspa -v ON_ERROR_STOP=1 < /srv/spa/shared/migrations/migrations.sql'
+            echo '```'
+            echo ""
+            echo "Sau khi áp migration thành công, quay lại **Actions → CD → Run workflow**, tích chọn **\"Tôi đã backup & áp SQL migration mới trên VPS\"** để hoàn tất deploy!"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Phát hiện EF migration mới (${{ needs.prepare.outputs.migration_files }}). Đã dừng auto-deploy để review và áp SQL thủ công trên VPS."
+          exit 1
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: [prepare, build-and-push]
+    if: ${{ needs.prepare.outputs.has_migrations != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          APP_VERSION: ${{ needs.prepare.outputs.short_sha }}
+          SPA_DOMAIN: ${{ needs.prepare.outputs.spa_domain }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Thiếu GitHub Secrets (VPS_HOST, VPS_USER hoặc VPS_SSH_KEY)."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" \
+            "APP_VERSION='${APP_VERSION}' SPA_DOMAIN='${SPA_DOMAIN}' bash -s" <<'REMOTE'
+          set -Eeuo pipefail
+          dc() {
+            docker compose --env-file /srv/spa/shared/compose.env -f /srv/spa/app/compose.production.yml "$@"
+          }
+
+          cd /srv/spa/app
+          PREV_VERSION=$(grep '^APP_VERSION=' /srv/spa/shared/compose.env | cut -d= -f2 || echo "unknown")
+          echo "Previous APP_VERSION: ${PREV_VERSION}"
+          echo "Deploying APP_VERSION: ${APP_VERSION}"
+
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          if [ -x /srv/spa/bin/backup-db.sh ]; then
+            /srv/spa/bin/backup-db.sh
+          fi
+
+          sed -i "s/^APP_VERSION=.*/APP_VERSION=${APP_VERSION}/" /srv/spa/shared/compose.env
+
+          dc pull api web
+          dc up -d --no-build api web caddy
+
+          echo "Waiting for https://${SPA_DOMAIN}/health/ready ..."
+          READY=0
+          for i in $(seq 1 20); do
+            if curl -fsS "https://${SPA_DOMAIN}/health/ready" >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::API health check failed after deploy!"
+            dc ps
+            dc logs --tail=80 api
+            exit 1
+          fi
+
+          echo "Deploy succeeded! Live: https://${SPA_DOMAIN}"
+          dc ps
+          REMOTE
