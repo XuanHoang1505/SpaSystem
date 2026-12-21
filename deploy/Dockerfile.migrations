@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/dotnet/sdk:9.0
+WORKDIR /src
+COPY global.json ./
+COPY .config/dotnet-tools.json ./.config/dotnet-tools.json
+COPY backend/ ./backend/
+RUN dotnet tool restore
+RUN dotnet restore backend/src/API/NhuNguyetSpa.API.csproj
+ENTRYPOINT ["dotnet", "ef"]

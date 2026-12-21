@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using NhuNguyetSpa.API.Configuration;
 using NhuNguyetSpa.API.Extensions;
 using NhuNguyetSpa.Application;
@@ -6,6 +8,19 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 EnvLoader.Load(builder);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    var proxyAddress = builder.Configuration["ReverseProxy:KnownProxy"];
+    if (!string.IsNullOrWhiteSpace(proxyAddress))
+    {
+        var proxy = IPAddress.Parse(proxyAddress);
+        options.KnownProxies.Add(proxy);
+        options.KnownProxies.Add(proxy.MapToIPv6());
+    }
+});
 builder.Host.UseSerilog((context, configuration) => configuration.ReadFrom.Configuration(context.Configuration));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -34,6 +49,7 @@ if (args.Contains(SeedCommand.SeedNotificationsArgument))
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseApiExceptionHandling();
 app.UseApiStatusCodes();

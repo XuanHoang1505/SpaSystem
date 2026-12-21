@@ -1,0 +1,114 @@
+name: spa-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nhunguyetspa
+      POSTGRES_USER: spa_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U spa_admin -d nhunguyetspa']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  api:
+    image: spa-api:${APP_VERSION:?Set APP_VERSION}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - /srv/spa/shared/api.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: '8080'
+      CONNECTION_STRING: Host=db;Port=5432;Database=nhunguyetspa;Username=spa_app;Password=${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}
+      Cors__AllowedOrigins__0: https://${SPA_DOMAIN:?Set SPA_DOMAIN}
+      AllowedHosts: ${SPA_DOMAIN:?Set SPA_DOMAIN}
+      AuthCookie__Secure: 'true'
+      Swagger__Enabled: 'false'
+      ReverseProxy__KnownProxy: '172.30.50.2'
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    image: spa-web:${APP_VERSION:?Set APP_VERSION}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_BASE_URL: https://${SPA_DOMAIN:?Set SPA_DOMAIN}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SPA_DOMAIN: ${SPA_DOMAIN:?Set SPA_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.50.2
+    depends_on:
+      - api
+      - web
+    logging: *logging
+
+  migrate:
+    profiles: ['tools']
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.migrations
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      CONNECTION_STRING: Host=db;Port=5432;Database=nhunguyetspa;Username=spa_admin;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - /srv/spa/shared/migrations:/out
+    command:
+      - migrations
+      - script
+      - --idempotent
+      - --project
+      - backend/src/Infrastructure
+      - --startup-project
+      - backend/src/API
+      - --configuration
+      - Release
+      - --output
+      - /out/migrations.sql
+    logging: *logging
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          ip_range: 172.30.50.128/25
