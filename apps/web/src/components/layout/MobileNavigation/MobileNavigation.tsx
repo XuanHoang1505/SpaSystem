@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { MenuIcon } from 'lucide-react';
+import { MenuIcon, UserIcon } from 'lucide-react';
 import { navigation } from '@/config/navigation';
 import { MobileAccountActions } from '@/features/auth/components/AccountMenu';
 import { Button } from '@/components/ui/button';
@@ -12,11 +12,17 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/lib/utils';
 
 export function MobileNavigation() {
   const [open, setOpen] = useState(false);
+  const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
   const close = () => setOpen(false);
+  const menuItems = isAuthenticated
+    ? [...navigation.public, { path: '/account', title: 'Cá nhân', icon: UserIcon }]
+    : navigation.public;
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -30,25 +36,23 @@ export function MobileNavigation() {
           <SheetDescription className="sr-only">Menu điều hướng</SheetDescription>
         </SheetHeader>
         <nav aria-label="Menu di động" className="flex flex-col gap-1 px-4">
-          {[...navigation.public, { path: '/account', title: 'Cá nhân', icon: undefined }].map(
-            ({ path, title, icon: Icon }) => (
-              <NavLink
-                key={path}
-                to={path}
-                end
-                onClick={close}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium',
-                    isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
-                  )
-                }
-              >
-                {Icon && <Icon className="size-4" aria-hidden="true" />}
-                {title}
-              </NavLink>
-            ),
-          )}
+          {menuItems.map(({ path, title, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              end
+              onClick={close}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium',
+                  isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+                )
+              }
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              {title}
+            </NavLink>
+          ))}
           <MobileAccountActions onNavigate={close} />
         </nav>
       </SheetContent>

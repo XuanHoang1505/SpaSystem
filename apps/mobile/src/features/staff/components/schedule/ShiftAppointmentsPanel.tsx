@@ -3,6 +3,7 @@ import { AppText } from '@components/common/AppText';
 import { EmptyState } from '@components/common/EmptyState';
 import { AppLoader } from '@components/common/AppLoader';
 import { colors } from '@/theme/colors';
+import { containerCardRole } from '@/lib/accessibility/cardRole';
 import type { ShiftAppointment } from '@spa/shared-types';
 import { useMyWorkScheduleDetail } from '../../hooks/useMyWorkScheduleDetail';
 import { formatFullVnDate } from '../../utils/scheduleHelpers';
@@ -123,7 +124,7 @@ function AppointmentItem({
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={containerCardRole}
       accessibilityLabel={`Lịch hẹn ${service.name} cho khách ${customer.fullName}`}
     >
       <View style={styles.cardHeader}>
@@ -170,7 +171,10 @@ function AppointmentItem({
           <AppText style={styles.customerName}>{customer.fullName}</AppText>
           {customer.phoneNumber ? (
             <Pressable
-              onPress={handleCall}
+              onPress={(e) => {
+                e.stopPropagation();
+                handleCall();
+              }}
               hitSlop={8}
               style={styles.phoneLink}
               accessibilityRole="button"

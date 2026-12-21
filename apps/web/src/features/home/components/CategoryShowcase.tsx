@@ -104,7 +104,7 @@ function CategoryTile({
         className="group relative block size-full overflow-hidden rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <ImageWithFallback
-          src={demoPhotoFor(category.name, index)}
+          src={category.imageUrl ?? demoPhotoFor(category.name, index)}
           alt=""
           fallbackIcon={SparklesIcon}
           className="size-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"

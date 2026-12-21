@@ -9,6 +9,7 @@ using NhuNguyetSpa.Application.DTOs.Orders;
 using NhuNguyetSpa.Application.Interfaces.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Application.UseCases.Payments;
@@ -39,16 +40,20 @@ public sealed class OrderServiceListCancelTests
     private OrderService Create()
     {
         var clock = StaffTestDoubles.Clock();
+        var notifications = Substitute.For<INotificationPublisher>();
         var packages = Substitute.For<IServicePackageRepository>();
         var carts = Substitute.For<ICartRepository>();
+        var gateway = Substitute.For<IPaymentGateway>();
         var issuer = new EntitlementIssuer(Substitute.For<IRepository<ServiceEntitlement>>(), Substitute.For<IRepository<CustomerPackage>>(),
-            Substitute.For<IRepository<TreatmentPlan>>(), packages, carts, _appointments, NullLogger<EntitlementIssuer>.Instance);
+            Substitute.For<IRepository<TreatmentPlan>>(), packages, carts, _appointments, NullLogger<EntitlementIssuer>.Instance, notifications);
         var orderOptions = Options.Create(new OrderOptions());
+        var bookingOptions = Options.Create(new BookingOptions());
         return new OrderService(carts, Substitute.For<ISpaServiceRepository>(), packages, _orders, Substitute.For<IRepository<PromotionRedemption>>(),
-            new PromotionApplier(Substitute.For<IPromotionRepository>(), clock), issuer, Substitute.For<IPaymentGateway>(), _unitOfWork, _user, clock,
-            orderOptions, Options.Create(new PaymentOptions()), new OrderRequestValidator(),
-            new OrderCancellation(_orders, _appointments, _unitOfWork, clock, orderOptions), new OrderListQueryValidator(),
-            new CancelOrderRequestValidator());
+            new PromotionApplier(Substitute.For<IPromotionRepository>(), clock), issuer, gateway, _unitOfWork, _user, clock,
+            orderOptions, bookingOptions, Options.Create(new PaymentOptions()), new OrderRequestValidator(),
+            new OrderCancellation(_orders, _appointments, _unitOfWork, clock, orderOptions, bookingOptions, notifications), new OrderListQueryValidator(),
+            new CancelOrderRequestValidator(),
+            new InstallmentPlanning(packages, gateway, clock, Options.Create(new InstallmentOptions())));
     }
 
     private static (MyOrderListItemDto, OrderActionFacts) Row(OrderStatus status, int dueInMinutes) =>

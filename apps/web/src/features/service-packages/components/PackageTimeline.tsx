@@ -3,7 +3,6 @@ import { CalendarDaysIcon, HourglassIcon, InfoIcon, SparklesIcon } from 'lucide-
 import type { PackageItem } from '@spa/shared-types';
 import { ImageWithFallback } from '@/components/shared/ImageWithFallback/ImageWithFallback';
 import { StatusBadge } from '@/components/shared/StatusBadge/StatusBadge';
-import { catalogStatusBadge } from '@/features/services';
 import { cn } from '@/lib/utils';
 
 /**
@@ -57,7 +56,11 @@ export function PackageTimeline({ items }: { items: readonly PackageItem[] }) {
                     </span>
                   )}
                   {item.serviceStatus === 'discontinued' && (
-                    <StatusBadge {...catalogStatusBadge.discontinued} status={item.serviceStatus} />
+                    <StatusBadge
+                      label="Chỉ bán theo gói"
+                      tone="neutral"
+                      status={item.serviceStatus}
+                    />
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">

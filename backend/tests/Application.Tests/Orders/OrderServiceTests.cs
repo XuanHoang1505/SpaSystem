@@ -8,6 +8,7 @@ using NhuNguyetSpa.Application.DTOs.Orders;
 using NhuNguyetSpa.Application.Interfaces.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Orders;
 using NhuNguyetSpa.Application.UseCases.Payments;
@@ -60,12 +61,16 @@ public sealed class OrderServiceTests
     private OrderService Create()
     {
         var clock = StaffTestDoubles.Clock();
+        var notifications = Substitute.For<INotificationPublisher>();
+        var orderOptions = Options.Create(new OrderOptions());
+        var bookingOptions = Options.Create(new BookingOptions());
         var issuer = new EntitlementIssuer(_entitlements, Substitute.For<IRepository<CustomerPackage>>(), Substitute.For<IRepository<TreatmentPlan>>(),
-            _packages, _carts, Substitute.For<IAppointmentRepository>(), NullLogger<EntitlementIssuer>.Instance);
+            _packages, _carts, Substitute.For<IAppointmentRepository>(), NullLogger<EntitlementIssuer>.Instance, notifications);
         return new OrderService(_carts, _services, _packages, _orders, _redemptions, new PromotionApplier(_promotions, clock), issuer, _gateway,
-            _unitOfWork, _user, clock, Options.Create(new OrderOptions()), Options.Create(new PaymentOptions()), new OrderRequestValidator(),
-            new OrderCancellation(_orders, Substitute.For<IAppointmentRepository>(), _unitOfWork, clock, Options.Create(new OrderOptions())),
-            new OrderListQueryValidator(), new CancelOrderRequestValidator());
+            _unitOfWork, _user, clock, orderOptions, bookingOptions, Options.Create(new PaymentOptions()), new OrderRequestValidator(),
+            new OrderCancellation(_orders, Substitute.For<IAppointmentRepository>(), _unitOfWork, clock, orderOptions, bookingOptions, notifications),
+            new OrderListQueryValidator(), new CancelOrderRequestValidator(),
+            new InstallmentPlanning(_packages, _gateway, clock, Options.Create(new InstallmentOptions())));
     }
 
     private void Promotion(decimal value = 20, decimal? max = 100_000, decimal minOrder = 0)

@@ -1,3 +1,5 @@
+import { siteInfo } from '@/config/siteInfo';
+
 /**
  * Quy định đặt lịch/thanh toán hiển thị trong "Câu hỏi thường gặp". Chưa có API trả các giá trị này, nên giữ ở đây và
  * cập nhật cùng `backend/src/API/appsettings.json` khi đổi:
@@ -33,7 +35,7 @@ export const catalogPolicies = {
 
 export const allowedImageMimeTypes = catalogPolicies.allowedImageMimeTypes;
 
-/** Thông tin liên hệ hiển thị cho khách. Số điện thoại là số mẫu của Stitch: thay số thật trước khi dùng. */
+/** Thông tin liên hệ hiển thị cho khách, dùng thống nhất từ `siteInfo`. */
 export const siteContact = {
-  hotline: '1900 6886',
+  hotline: siteInfo.phone,
 } as const;

@@ -49,8 +49,8 @@ export const ownerScreens = [
  */
 export function useCommonTabScreenOptions() {
   const insets = useSafeAreaInsets();
-  const bottomPadding = insets.bottom > 0 ? insets.bottom : 8;
-  const tabHeight = (Platform.OS === 'ios' ? 58 : 64) + bottomPadding;
+  const bottomPadding = insets.bottom > 0 ? insets.bottom : 10;
+  const tabHeight = (Platform.OS === 'ios' ? 62 : 66) + bottomPadding;
 
   return {
     tabBarActiveTintColor: colors.primaryPressed,
@@ -85,17 +85,22 @@ export function useCommonTabScreenOptions() {
           style: {
             color: focused ? colors.primaryPressed : color,
             fontSize: 11,
+            lineHeight: 16,
             fontWeight: focused ? '700' : '500',
             marginTop: 2,
+            paddingTop: 1,
+            paddingBottom: 2,
           },
         },
         children,
       ),
     tabBarIconStyle: {
       marginTop: 0,
+      flexGrow: 0,
     },
     tabBarItemStyle: {
       paddingVertical: 2,
+      justifyContent: 'center' as const,
     },
     headerStyle: { backgroundColor: colors.background },
     headerTintColor: colors.primary,

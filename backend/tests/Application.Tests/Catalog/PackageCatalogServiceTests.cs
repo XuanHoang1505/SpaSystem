@@ -5,6 +5,7 @@ using NhuNguyetSpa.Application.DTOs.Catalog;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
 using NhuNguyetSpa.Application.UseCases.Catalog;
+using NhuNguyetSpa.Application.UseCases.Reviews;
 using NhuNguyetSpa.Application.Validators.Catalog;
 using NhuNguyetSpa.Domain.Entities;
 using NhuNguyetSpa.Domain.Enums;
@@ -35,7 +36,8 @@ public sealed class PackageCatalogServiceTests
 
     private PackageCatalogService Create(string? role) => new(
         _packages, _services, CatalogTestDoubles.Viewer(role), _unitOfWork, new CreatePackageRequestValidator(),
-        new UpdatePackageRequestValidator(), new ChangeCatalogStatusRequestValidator(), new PackageFilterValidator());
+        new UpdatePackageRequestValidator(), new ChangeCatalogStatusRequestValidator(), new PackageFilterValidator(),
+        new CatalogRatings(Substitute.For<IReviewRepository>()));
 
     private static PackageDetailDto Detail(Guid id) =>
         new(id, "Gói", null, 1, 30, 1, null, CatalogStatus.OnSale, null, null, CatalogTestDoubles.Now, null, []);

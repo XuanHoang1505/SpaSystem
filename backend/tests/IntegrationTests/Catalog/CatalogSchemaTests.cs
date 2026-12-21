@@ -47,7 +47,7 @@ public sealed class CatalogSchemaTests
 
         await migrator.MigrateAsync();
 
-        var names = await context.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM service_categories ORDER BY sort_order").ToListAsync();
+        var names = await context.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM service_categories ORDER BY name").ToListAsync();
         names.Should().BeEquivalentTo(["Chăm sóc da", "Massage"], "spellings differing in case, accents or spaces become one category");
         var skin = await context.ServiceCategories.SingleAsync(row => row.Name == "Chăm sóc da");
         var grouped = await context.SpaServices.Where(row => row.CategoryId == skin.Id).Select(row => row.Name).ToListAsync();

@@ -66,6 +66,18 @@ public static class EnvLoader
             ["INFINIREACH_CHANNEL"] = "InfiniReach:Channel",
         };
 
+    private static readonly IReadOnlyDictionary<string, string> PushKeyAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ENABLED"] = "Enabled",
+            ["PROVIDER"] = "Provider",
+            ["TIMEOUT_SECONDS"] = "TimeoutSeconds",
+            ["MAX_TOKENS_PER_USER"] = "MaxTokensPerUser",
+            ["BATCH_SIZE"] = "BatchSize",
+            ["EXPO_ENDPOINT"] = "Expo:Endpoint",
+            ["EXPO_ACCESS_TOKEN"] = "Expo:AccessToken",
+        };
+
     private static readonly IReadOnlyDictionary<string, string> NoAliases = new Dictionary<string, string>();
 
     public static void Load(WebApplicationBuilder builder)
@@ -121,6 +133,7 @@ public static class EnvLoader
         if (TryResolvePrefixedKey(envKey, "CLOUDINARY_", "Cloudinary", CloudinaryKeyAliases, out var cloudinaryKey)) return cloudinaryKey;
         if (TryResolvePrefixedKey(envKey, "VNPAY_", "Vnpay", VnpayKeyAliases, out var vnpayKey)) return vnpayKey;
         if (TryResolvePrefixedKey(envKey, "SMS_", "Sms", SmsKeyAliases, out var smsKey)) return smsKey;
+        if (TryResolvePrefixedKey(envKey, "PUSH_", "PushNotifications", PushKeyAliases, out var pushKey)) return pushKey;
         return null;
     }
 

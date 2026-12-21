@@ -7,6 +7,7 @@ using NhuNguyetSpa.Application.Common.Security;
 using NhuNguyetSpa.Application.DTOs.Bookings;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Bookings;
 using NhuNguyetSpa.Application.Validators;
@@ -52,7 +53,7 @@ public sealed class AppointmentManagementServiceTests
             TreatmentSession = new TreatmentSession { Status = TreatmentSessionStatus.Booked },
         };
         _appointments.GetForUpdateAsync(_appointment.Id, Arg.Any<CancellationToken>()).Returns((_appointment, _serviceId));
-        _appointments.GetDetailAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Detail(call.Arg<Guid>(), _member.Id));
+        _appointments.GetDetailAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>(), Arg.Any<bool>()).Returns(call => Detail(call.Arg<Guid>(), _member.Id));
         _appointments.GetOccupyingForStaffOnAsync(default!, default, default, default, default).ReturnsForAnyArgs([]);
         _appointments.GetCustomerOccupyingOnAsync(default, default, default, default, default).ReturnsForAnyArgs([]);
         Register(_member);
@@ -90,7 +91,8 @@ public sealed class AppointmentManagementServiceTests
         return new AppointmentManagementService(
             _appointments, _staff, _shifts, _unitOfWork, user ?? StaffTestDoubles.User(Roles.Owner), clock, options,
             new PagedQueryValidator(), new AppointmentListQueryValidator(options), new RescheduleAppointmentRequestValidator(),
-            new AssignAppointmentStaffRequestValidator(), new CancelAppointmentRequestValidator(), new MarkNoShowRequestValidator());
+            new AssignAppointmentStaffRequestValidator(), new CancelAppointmentRequestValidator(), new MarkNoShowRequestValidator(),
+            Substitute.For<INotificationPublisher>());
     }
 
     private Task Reschedule(DateOnly date, TimeOnly start) =>

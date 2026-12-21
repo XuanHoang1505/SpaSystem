@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NhuNguyetSpa.API.Authorization;
 using NhuNguyetSpa.API.Responses;
+using NhuNguyetSpa.Application.Common.Options;
 using NhuNguyetSpa.Application.DTOs.Catalog;
 using NhuNguyetSpa.Application.Interfaces.Services.Catalog;
 
@@ -12,8 +13,13 @@ namespace NhuNguyetSpa.API.Controllers;
 public sealed class ServiceCategoriesController : ApiController
 {
     private readonly IServiceCategoryService _categories;
+    private readonly ICatalogImageService _images;
 
-    public ServiceCategoriesController(IServiceCategoryService categories) => _categories = categories;
+    public ServiceCategoriesController(IServiceCategoryService categories, ICatalogImageService images)
+    {
+        _categories = categories;
+        _images = images;
+    }
 
     [HttpGet]
     [AllowAnonymous]
@@ -56,6 +62,37 @@ public sealed class ServiceCategoriesController : ApiController
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         await _categories.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/image")]
+    [Authorize(Policy = Permissions.CatalogManage)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageUploadOptions.HardLimitBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadOptions.HardLimitBytes)]
+    [ProducesResponseType<ApiResponse<ImageUrlDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UploadImage(Guid id, IFormFile? file, CancellationToken cancellationToken)
+    {
+        await using var content = file?.OpenReadStream();
+        return HandleResult(await _images.UploadCategoryImageAsync(id, new ImageUploadRequest(content, file?.Length ?? 0), cancellationToken));
+    }
+
+    [HttpDelete("{id:guid}/image")]
+    [Authorize(Policy = Permissions.CatalogManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> DeleteImage(Guid id, CancellationToken cancellationToken)
+    {
+        await _images.DeleteCategoryImageAsync(id, cancellationToken);
         return NoContent();
     }
 }

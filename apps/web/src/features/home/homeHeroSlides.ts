@@ -1,4 +1,4 @@
-﻿import massageImage from '@/assets/images/home-hero.webp';
+import massageImage from '@/assets/images/home-hero.webp';
 import facialImage from '@/assets/images/home-hero-facial.jpg';
 import spaImage from '@/assets/images/auth-spa.jpg';
 
@@ -7,8 +7,8 @@ export const homeHeroSlides = [
   {
     id: 'welcome',
     eyebrow: 'NHƯ NGUYỆT SPA',
-    title: 'Chăm sóc sắc đẹp,',
-    emphasis: 'lan tỏa bình an.',
+    title: 'Chăm sóc sắc đẹp',
+    emphasis: 'lan tỏa bình an',
     description:
       'Trải nghiệm không gian thư giãn và liệu trình chăm sóc da cùng đội ngũ kỹ thuật viên của Như Nguyệt Spa.',
     image: massageImage,
@@ -19,8 +19,8 @@ export const homeHeroSlides = [
   {
     id: 'skin-care',
     eyebrow: 'CHĂM SÓC LÀN DA',
-    title: 'Dịu dàng chăm sóc,',
-    emphasis: 'rạng rỡ mỗi ngày.',
+    title: 'Dịu dàng chăm sóc',
+    emphasis: 'rạng rỡ mỗi ngày',
     description:
       'Lắng nghe làn da của bạn, khám phá dịch vụ chăm sóc phù hợp và chọn khung giờ thuận tiện để ghé spa.',
     image: facialImage,
@@ -31,8 +31,8 @@ export const homeHeroSlides = [
   {
     id: 'relaxation',
     eyebrow: 'KHÔNG GIAN THƯ GIÃN',
-    title: 'Một khoảng riêng,',
-    emphasis: 'dành cho bạn.',
+    title: 'Một khoảng riêng',
+    emphasis: 'dành cho bạn',
     description:
       'Tạm gác những bận rộn, dành thời gian nghỉ ngơi và tìm hiểu các gói chăm sóc nhiều buổi tại Như Nguyệt Spa.',
     image: spaImage,

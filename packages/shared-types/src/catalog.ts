@@ -10,7 +10,7 @@ export interface ServiceCategory {
   id: string;
   name: string;
   description: string | null;
-  sortOrder: number;
+  imageUrl: string | null;
   isActive: boolean;
   serviceCount: number;
 }
@@ -178,14 +178,12 @@ export interface ChangeCatalogStatusRequest {
 export interface CreateServiceCategoryRequest {
   name: string;
   description?: string | null;
-  sortOrder?: number;
   isActive?: boolean;
 }
 
 export interface UpdateServiceCategoryRequest {
   name: string;
   description?: string | null;
-  sortOrder: number;
   isActive: boolean;
 }
 

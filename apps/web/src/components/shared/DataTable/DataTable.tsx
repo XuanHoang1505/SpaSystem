@@ -361,18 +361,20 @@ export function DataTable<TData>({
   const topBar = (toolbar || columnSettingsEnabled) && (
     <div
       className={cn(
-        'mb-3 flex flex-wrap items-start gap-2.5',
-        toolbar ? 'justify-between' : 'justify-end',
+        'mb-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-start',
+        toolbar ? 'sm:justify-between' : 'sm:justify-end',
       )}
     >
       {toolbar && <div className="min-w-0 flex-1">{toolbar}</div>}
       {columnSettingsEnabled && (
-        <DataTableColumnsButton
-          visibleCount={columnPrefs.visibleCount}
-          totalCount={columnPrefs.totalCount}
-          isCustomized={columnPrefs.isCustomized}
-          onClick={() => setColumnsDrawerOpen(true)}
-        />
+        <div className="flex shrink-0 justify-end">
+          <DataTableColumnsButton
+            visibleCount={columnPrefs.visibleCount}
+            totalCount={columnPrefs.totalCount}
+            isCustomized={columnPrefs.isCustomized}
+            onClick={() => setColumnsDrawerOpen(true)}
+          />
+        </div>
       )}
     </div>
   );

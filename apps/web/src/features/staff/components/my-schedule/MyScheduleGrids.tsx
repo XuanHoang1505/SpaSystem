@@ -112,13 +112,22 @@ export function MyMonthGrid({ date, today, shifts, onOpen }: GridProps) {
 }
 
 function DayHeading({ day, today }: { day: string; today: string }) {
+  const isToday = day === today;
   return (
-    <h3 className="flex items-baseline justify-between gap-2 text-sm">
-      <span className={cn('font-semibold', day === today && 'text-primary')}>
+    <h3 className="flex min-h-6 items-center justify-between gap-1 text-sm">
+      <span className={cn('truncate font-semibold whitespace-nowrap', isToday && 'text-primary')}>
         {weekdayName(day)}
       </span>
-      <span className="text-xs text-muted-foreground">
-        {day === today ? `Hôm nay, ${dayMonth(day)}` : dayMonth(day)}
+      <span
+        className={cn(
+          'shrink-0 text-xs tabular-nums whitespace-nowrap',
+          isToday
+            ? 'rounded-full bg-primary/15 px-1.5 py-0.5 font-semibold text-primary'
+            : 'py-0.5 text-muted-foreground',
+        )}
+        title={isToday ? `Hôm nay, ${dayMonth(day)}` : undefined}
+      >
+        {dayMonth(day)}
       </span>
     </h3>
   );

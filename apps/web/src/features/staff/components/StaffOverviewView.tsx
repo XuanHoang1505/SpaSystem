@@ -524,18 +524,20 @@ export function StaffOverviewView() {
                   return (
                     <li
                       key={cert.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background/60 p-3"
+                      className="flex flex-col gap-2 rounded-xl border bg-background/60 p-3 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="truncate text-sm font-medium text-foreground">{cert.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="text-sm leading-snug font-medium text-foreground sm:truncate">
+                          {cert.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground sm:truncate">
                           {cert.issuer ?? 'Chứng chỉ chuyên môn'}
                           {cert.expiresOn
                             ? ` · Hết hạn ${formatLocalDate(cert.expiresOn)}`
                             : ' · Không thời hạn'}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <StatusBadge label={validity.label} tone={validity.tone} />
                         <StatusBadge label={reviewBadge.label} tone={reviewBadge.tone} />
                       </div>

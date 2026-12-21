@@ -35,15 +35,16 @@ export const mobileNotificationTypeColors: Record<NotificationType, { bg: string
  * Maps notification reference to mobile screen route.
  */
 export function getMobileNotificationTargetRoute(
-  notification: NotificationDto,
+  notification: Pick<NotificationDto, 'referenceType' | 'referenceId'>,
   role?: UserRole | null,
 ): string | null {
   if (!notification.referenceType) return null;
   // Open the exact record when the notice names one; the list is only a fallback.
   const id = notification.referenceId ? encodeURIComponent(notification.referenceId) : null;
 
-  // The owner manages appointments, orders and plans on the web: the mobile app has no owner screen for them.
-  if (role === 'owner') return null;
+  if (role === 'owner') {
+    return notification.referenceType === 'appointment' ? '/(owner)/bookings' : null;
+  }
 
   switch (notification.referenceType) {
     case 'appointment':

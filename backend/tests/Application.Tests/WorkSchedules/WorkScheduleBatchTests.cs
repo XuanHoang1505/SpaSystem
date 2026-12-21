@@ -1,10 +1,12 @@
 using FluentAssertions;
 using FluentValidation.TestHelper;
 using Microsoft.Extensions.Options;
+using NhuNguyetSpa.Application.Common.Interfaces;
 using NhuNguyetSpa.Application.Common.Options;
 using NhuNguyetSpa.Application.DTOs.WorkSchedules;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.WorkSchedules;
 using NhuNguyetSpa.Application.Validators.WorkSchedules;
@@ -46,7 +48,8 @@ public sealed class WorkScheduleBatchTests
 
     private WorkScheduleService Create() => new(_shifts, _staff, Substitute.For<IAppointmentRepository>(), _unitOfWork, StaffTestDoubles.Clock(),
         Options, new WorkScheduleQueryValidator(Options), new CreateWorkScheduleRequestValidator(), new UpdateWorkScheduleRequestValidator(),
-        new ChangeWorkScheduleStatusRequestValidator(), new CreateWorkScheduleBatchRequestValidator(Options));
+        new ChangeWorkScheduleStatusRequestValidator(), new CreateWorkScheduleBatchRequestValidator(Options),
+        Substitute.For<INotificationPublisher>(), Substitute.For<ICurrentUserService>());
 
     private static CreateWorkScheduleBatchRequest Batch(IReadOnlyList<Guid>? staff, DateOnly from, DateOnly to, IReadOnlyList<DayOfWeek>? weekdays = null,
         TimeOnly? start = null, TimeOnly? end = null) => new(staff, from, to, weekdays, start ?? Eight, end ?? Noon);

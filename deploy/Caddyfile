@@ -1,0 +1,12 @@
+{$SPA_DOMAIN} {
+    encode zstd gzip
+
+    @backend path /api /api/* /hubs /hubs/* /health /health/*
+    handle @backend {
+        reverse_proxy api:8080
+    }
+
+    handle {
+        reverse_proxy web:80
+    }
+}

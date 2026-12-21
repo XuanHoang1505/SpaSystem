@@ -32,8 +32,11 @@ const rebookableStatuses: readonly MyAppointmentListItem['status'][] = [
 ];
 
 function sourceLabel(appointment: MyAppointmentListItem): string {
-  if (appointment.treatmentSession)
-    return `Liệu trình ${appointment.treatmentSession.packageName} · Buổi ${appointment.treatmentSession.sequenceNumber}`;
+  if (appointment.treatmentSession) {
+    const pkgName = appointment.treatmentSession.packageName.trim();
+    const label = /^liệu trình\b/i.test(pkgName) ? pkgName : `Liệu trình ${pkgName}`;
+    return `${label} · Buổi ${appointment.treatmentSession.sequenceNumber}`;
+  }
   return appointment.source === 'entitlement' ? 'Dịch vụ đã mua' : 'Đặt ngay';
 }
 

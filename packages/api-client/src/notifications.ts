@@ -4,6 +4,8 @@ import type {
   NotificationDto,
   UnreadNotificationCountDto,
   NotificationListParams,
+  RegisterPushTokenRequest,
+  UnregisterPushTokenRequest,
 } from '@spa/shared-types';
 import type { ApiClient, RequestOptions } from './index';
 
@@ -64,6 +66,28 @@ export class MyNotificationsApi {
   ): Promise<ApiResponse<UnreadNotificationCountDto>> {
     return this.client.get<ApiResponse<UnreadNotificationCountDto>>(
       '/api/v1/me/notifications/unread-count',
+      options,
+    );
+  }
+
+  registerPushToken(
+    request: RegisterPushTokenRequest,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return this.client.put<RegisterPushTokenRequest, void>(
+      '/api/v1/me/push-tokens',
+      request,
+      options,
+    );
+  }
+
+  unregisterPushToken(
+    request: UnregisterPushTokenRequest,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return this.client.post<UnregisterPushTokenRequest, void>(
+      '/api/v1/me/push-tokens/unregister',
+      request,
       options,
     );
   }

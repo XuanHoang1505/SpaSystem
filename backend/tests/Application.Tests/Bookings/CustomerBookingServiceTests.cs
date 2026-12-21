@@ -11,6 +11,7 @@ using NhuNguyetSpa.Application.DTOs.Purchases;
 using NhuNguyetSpa.Application.Interfaces.Payments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Interfaces.Services.Orders;
 using NhuNguyetSpa.Application.Tests.Orders;
 using NhuNguyetSpa.Application.Tests.Staff;
@@ -79,18 +80,21 @@ public sealed class CustomerBookingServiceTests
     private CustomerBookingService Create()
     {
         var clock = StaffTestDoubles.Clock();
+        var notifications = Substitute.For<INotificationPublisher>();
+        var packages = Substitute.For<IServicePackageRepository>();
         var issuer = new EntitlementIssuer(Substitute.For<IRepository<ServiceEntitlement>>(), Substitute.For<IRepository<CustomerPackage>>(),
-            Substitute.For<IRepository<TreatmentPlan>>(), Substitute.For<IServicePackageRepository>(), Substitute.For<ICartRepository>(),
-            _appointments, NullLogger<EntitlementIssuer>.Instance);
-        var placement = new OrderPlacement(Substitute.For<ICartRepository>(), _services, Substitute.For<IServicePackageRepository>(), _orders,
+            Substitute.For<IRepository<TreatmentPlan>>(), packages, Substitute.For<ICartRepository>(),
+            _appointments, NullLogger<EntitlementIssuer>.Instance, notifications);
+        var placement = new OrderPlacement(Substitute.For<ICartRepository>(), _services, packages, _orders,
             Substitute.For<IRepository<PromotionRedemption>>(), new PromotionApplier(Substitute.For<IPromotionRepository>(), clock), issuer,
-            _gateway, _unitOfWork, clock, Options.Create(new OrderOptions()));
+            _gateway, _unitOfWork, clock, Options.Create(new OrderOptions()),
+            new InstallmentPlanning(packages, _gateway, clock, Options.Create(new InstallmentOptions())));
         var reserver = new BookingSlotReserver(_staff, _shifts, _appointments, clock);
         var reader = new MyAppointmentReader(_appointments, clock, Options.Create(new BookingOptions()));
         return new CustomerBookingService(_services, _purchases, _appointments, _orders, _orderService, placement, reserver, reader, _unitOfWork, _user,
             clock, Options.Create(new OrderOptions()), Options.Create(new OrderExpiryOptions()),
             new BookNowRequestValidator(clock, Options.Create(new BookingOptions())),
-            new BookAppointmentRequestValidator(clock, Options.Create(new BookingOptions())));
+            new BookAppointmentRequestValidator(clock, Options.Create(new BookingOptions())), notifications);
     }
 
     private BookNowRequest BookNow(Guid? staffId = null) => new(_serviceId, Day, new TimeOnly(9, 0), staffId ?? _an.StaffMemberId, null);
@@ -118,7 +122,7 @@ public sealed class CustomerBookingServiceTests
     {
         await Create().BookNowAsync(BookNow(), null, default);
 
-        _addedAppointments.Single().HoldExpiresAtUtc.Should().Be(_addedOrders.Single().PaymentDueAtUtc.AddMinutes(5));
+        _addedAppointments.Single().HoldExpiresAtUtc.Should().Be(_addedOrders.Single().PaymentDueAtUtc!.Value.AddMinutes(5));
         _addedOrders.Single().PaymentDueAtUtc.Should().Be(Now.AddMinutes(15));
     }
 

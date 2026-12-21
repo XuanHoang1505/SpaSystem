@@ -26,9 +26,9 @@ public sealed class ServiceCategoryRepository : Repository<ServiceCategory>, ISe
         if (publicOnly)
             rows = rows.Where(row => row.Category.IsActive && row.Count > 0);
         return await rows
-            .OrderBy(row => row.Category.SortOrder).ThenBy(row => row.Category.Name).ThenBy(row => row.Category.Id)
+            .OrderByDescending(row => row.Count).ThenBy(row => row.Category.Name).ThenBy(row => row.Category.Id)
             .Select(row => new ServiceCategoryDto(
-                row.Category.Id, row.Category.Name, row.Category.Description, row.Category.SortOrder, row.Category.IsActive, row.Count))
+                row.Category.Id, row.Category.Name, row.Category.Description, row.Category.ImageUrl, row.Category.IsActive, row.Count))
             .ToListAsync(cancellationToken);
     }
 

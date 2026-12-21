@@ -5,6 +5,7 @@ using NhuNguyetSpa.Application.DTOs.Purchases;
 using NhuNguyetSpa.Application.DTOs.Treatments;
 using NhuNguyetSpa.Application.Interfaces.Persistence;
 using NhuNguyetSpa.Application.Interfaces.Repositories;
+using NhuNguyetSpa.Application.Interfaces.Services.Notifications;
 using NhuNguyetSpa.Application.Tests.Staff;
 using NhuNguyetSpa.Application.UseCases.Treatments;
 using NhuNguyetSpa.Application.Validators;
@@ -92,5 +93,6 @@ internal sealed class TreatmentTestBed
 
     public TreatmentManagementService Create() => new(Treatments, Purchases, Appointments, StaffMembers, UnitOfWork, User, StaffTestDoubles.Clock(),
         Microsoft.Extensions.Options.Options.Create(Options), new PagedQueryValidator(), new TreatmentListQueryValidator(),
-        new UpdateTreatmentPlanRequestValidator(), new UpdateTreatmentSessionRequestValidator(), new TreatmentReasonRequestValidator());
+        new UpdateTreatmentPlanRequestValidator(), new UpdateTreatmentSessionRequestValidator(), new TreatmentReasonRequestValidator(),
+        Substitute.For<INotificationPublisher>(), Substitute.For<IOrderRepository>(), Substitute.For<IAppointmentProductRepository>());
 }

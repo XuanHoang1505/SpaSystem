@@ -16,6 +16,7 @@ export function ServiceCard({
   onBookPress?: () => void;
 }) {
   const isDiscontinued = service.status === 'discontinued';
+  const hasReviews = service.reviewCount > 0 && service.averageRating !== null;
 
   return (
     <Pressable
@@ -55,8 +56,16 @@ export function ServiceCard({
               </AppText>
             </View>
             <View style={styles.ratingBadge}>
-              <Star size={12} color="#df8543" fill="#df8543" />
-              <AppText style={styles.ratingText}>4.9 (128)</AppText>
+              <Star
+                size={12}
+                color="#df8543"
+                fill={hasReviews ? '#df8543' : 'none'}
+              />
+              <AppText style={styles.ratingText}>
+                {hasReviews
+                  ? `${service.averageRating!.toFixed(1)} (${service.reviewCount})`
+                  : 'Chưa đánh giá'}
+              </AppText>
             </View>
           </View>
 

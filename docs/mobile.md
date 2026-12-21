@@ -52,3 +52,9 @@ npm run mobile:export
 ```
 
 Jest dùng jest-expo và Testing Library Native; mock fetch và safe-area metrics. Bundle Android export kiểm tra Metro resolve workspace source và aliases rồi kết thúc. Không cần development server chạy vô hạn. Emulator smoke test cần Android emulator/Expo Go tương thích; bundle export không chứng minh mọi thao tác trên thiết bị vật lý. `src/test/setup.ts` mock `expo-router` (`router.push`/`replace`), `expo-image-picker`, `expo-image-manipulator` (trả một JPEG 512 px cố định), `expo-file-system` (`File` giả có `uri`, `name`, `type`) và `@react-native-community/datetimepicker` (`date-picker` chọn 03/04/1992, `date-picker-cancel` giả nút Hủy của Android); `src/test/mockApi.ts` giả `fetch` theo "METHOD /path". Jest trỏ `lucide-react-native` sang bản CommonJS (Jest không biên dịch `.mjs`; Metro vẫn dùng bản ESM).
+
+## Mobile Push Notification (UC-SPA-34, Q-99)
+
+- `PushNotificationBootstrap` (trong `AppProviders.tsx`) xin quyền thông báo sau khi đăng nhập, tạo Android channel `default` (`MAX`), lấy Expo Push Token (`expo-notifications` + `expo-device`) và gửi `PUT /api/v1/me/push-tokens`; khi đăng xuất (`signOut`) gọi `POST /api/v1/me/push-tokens/unregister` rồi xóa token cục bộ.
+- Chạm vào push notification (foreground, background hoặc cold start) sẽ đánh dấu đã đọc (`POST /me/notifications/{id}/read`) và điều hướng qua `getMobileNotificationTargetRoute` (fallback `/notifications`).
+- **Yêu cầu chạy push thật (Expo SDK 57)**: Expo Go không còn hỗ trợ Android remote push từ SDK 53+. Cần tạo EAS project (`eas init` → điền `extra.eas.projectId` trong `app.json` hoặc `EXPO_PUBLIC_EAS_PROJECT_ID`), tải `google-services.json` + upload FCM v1 Service Account Key lên EAS Credentials, build Development Build (`eas build --profile development --platform android`), và bật backend `PUSH_ENABLED=true`, `PUSH_PROVIDER=expo`.
