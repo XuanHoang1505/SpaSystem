@@ -25,7 +25,7 @@ services:
     logging: *logging
 
   api:
-    image: spa-api:${APP_VERSION:?Set APP_VERSION}
+    image: ${IMAGE_REGISTRY:-ghcr.io/xuanhoang1505}/spasystem-api:${APP_VERSION:?Set APP_VERSION}
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -47,7 +47,7 @@ services:
     logging: *logging
 
   web:
-    image: spa-web:${APP_VERSION:?Set APP_VERSION}
+    image: ${IMAGE_REGISTRY:-ghcr.io/xuanhoang1505}/spasystem-web:${APP_VERSION:?Set APP_VERSION}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
