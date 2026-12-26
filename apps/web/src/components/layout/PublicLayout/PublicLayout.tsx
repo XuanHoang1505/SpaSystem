@@ -1,4 +1,5 @@
-import { Outlet, useLocation } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useSettleLogout } from '@/features/auth/hooks/useSettleLogout';
 import { useThemeScope } from '@/stores/themeScopeStore';
@@ -12,9 +13,22 @@ const fullWidthPaths = new Set(['/', '/about', '/contact']);
 export function PublicLayout() {
   useThemeScope('light-only');
   useSettleLogout();
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPath = useRef<string | null>(null);
+
+  // Reset before the browser can anchor the new page to the shared footer.
+  useLayoutEffect(() => {
+    const changedPage = previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (changedPage && navigationType !== 'POP' && !hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, hash, navigationType]);
+
   // The brand pages (home, about, contact) run edge to edge (full-width bands and photos) and set their own content
   // width per section.
-  const fullWidth = fullWidthPaths.has(useLocation().pathname);
+  const fullWidth = fullWidthPaths.has(pathname);
   return (
     <div className="flex min-h-svh flex-col">
       <SkipLink />
